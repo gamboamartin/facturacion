@@ -2,9 +2,10 @@
 
 namespace base_movil\v1\src;
 
+use config\generales; // O el namespace correspondiente a la clase generales de tu proyecto
 use gamboamartin\errores\errores;
 use gamboamartin\facturacion\models\base_movil_dispositivo;
-use config\generales; // O el namespace correspondiente a la clase generales de tu proyecto
+use gamboamartin\facturacion\models\base_movil_incidencia;
 use PDO;
 
 class app_dispositivo
@@ -12,6 +13,7 @@ class app_dispositivo
     private errores $errores;
     private PDO $link;
     private app_screens $screens;
+    private app_sesion $sesion;
     private generales $generales;
 
 
@@ -20,6 +22,7 @@ class app_dispositivo
         $this->errores = new errores();
         $this->link = $link;
         $this->screens = new app_screens($link);
+        $this->sesion = new app_sesion($link);
         $this->generales = new generales();
     }
 
@@ -262,6 +265,14 @@ class app_dispositivo
 
         // 8. Caso: Hardware ACTIVO -> Transicionar a pantalla login
         if ($estado === 'activo') {
+            $dispositivo_id = (int)($dispositivo['base_movil_dispositivo_id'] ?? $dispositivo['id'] ?? 0);
+            if ($dispositivo_id > 0) {
+                $modelo->actualiza_handshake(id: $dispositivo_id, ip_tunel: $ip_mostrar);
+                if (errores::$error) {
+                    errores::$error = false;
+                }
+            }
+
             if ($es_form_submit) {
                 return array(
                     'autorizado' => true,
@@ -288,6 +299,148 @@ class app_dispositivo
         $err = $this->errores->error(mensaje: 'Error: estado de hardware indeterminado', data: $dispositivo);
         $err['http_code'] = 400;
         return $err;
+    }
+
+    /**
+     * Sincroniza en lote incidencias y telemetría de hardware reportadas por el dispositivo.
+     */
+    public function sincroniza_incidencias(): array
+    {
+        $claims = $this->sesion->valida_token();
+        if (isset($claims['error'])) {
+            errores::$error = false;
+            return $this->error_http(401, 'Sesión no válida o expirada');
+        }
+
+        $usuario_id = (int)$claims['sub'];
+        $this->sesion->usuario_para_modelos(usuario_id: $usuario_id);
+
+        $raw_input = file_get_contents('php://input');
+        $body = json_decode((string)$raw_input, true);
+        if (!is_array($body)) {
+            return $this->error_http(400, 'Error el body debe ser un objeto JSON');
+        }
+
+        $uuid = $this->obten_parametro_payload($body, 'uuid');
+        if ($uuid === '') {
+            return $this->error_http(400, 'Error el payload debe contener un "uuid" valido');
+        }
+
+        $incidencias = $body['incidencias'] ?? array();
+        if (!is_array($incidencias) || $incidencias === array()) {
+            return $this->error_http(400, 'Error el payload debe contener un arreglo "incidencias" no vacio');
+        }
+
+        $modelo_disp = new base_movil_dispositivo(link: $this->link);
+        if (errores::$error) {
+            return $this->error_http(500, 'Error al inicializar base_movil_dispositivo');
+        }
+
+        $filtro = array('base_movil_dispositivo.uuid' => $uuid);
+        $r_busqueda = $modelo_disp->filtro_and(filtro: $filtro);
+        if (errores::$error || !is_object($r_busqueda) || !isset($r_busqueda->n_registros)) {
+            return $this->error_http(500, 'Error al consultar dispositivo en base de datos');
+        }
+
+        if ((int)$r_busqueda->n_registros === 0) {
+            return $this->error_http(404, 'Dispositivo no encontrado');
+        }
+
+        $dispositivo = (array)$r_busqueda->registros[0];
+        $dispositivo_id = (int)($dispositivo['base_movil_dispositivo_id'] ?? $dispositivo['id'] ?? 0);
+        if ($dispositivo_id <= 0) {
+            return $this->error_http(500, 'Error id de dispositivo invalido');
+        }
+
+        $this->link->beginTransaction();
+        $modelo_inc = new base_movil_incidencia(link: $this->link);
+        if (errores::$error) {
+            $this->link->rollBack();
+            return $this->error_http(500, 'Error al inicializar base_movil_incidencia');
+        }
+
+        $insertados = 0;
+        foreach ($incidencias as $item) {
+            if (!is_array($item)) {
+                $this->link->rollBack();
+                return $this->error_http(400, 'Error el elemento de incidencia debe ser un objeto');
+            }
+
+            $tipo = trim((string)($item['tipo_incidencia'] ?? $item['tipo'] ?? ''));
+            if ($tipo === '') {
+                $this->link->rollBack();
+                return $this->error_http(400, 'Error cada incidencia debe tener "tipo_incidencia"');
+            }
+
+            $fecha_dispositivo = trim((string)($item['fecha_hora_dispositivo'] ?? $item['fecha_hora'] ?? ''));
+            if ($fecha_dispositivo === '') {
+                $fecha_dispositivo = date('Y-m-d H:i:s');
+            }
+
+            $registro = array(
+                'base_movil_dispositivo_id' => $dispositivo_id,
+                'adm_usuario_id'            => $usuario_id,
+                'tipo_incidencia'           => $tipo,
+                'fecha_hora_dispositivo'    => $fecha_dispositivo,
+                'fecha_hora_servidor'       => date('Y-m-d H:i:s'),
+            );
+
+            if (isset($item['nivel_severidad'])) {
+                $registro['nivel_severidad'] = trim((string)$item['nivel_severidad']);
+            }
+            if (isset($item['severidad']) && !isset($registro['nivel_severidad'])) {
+                $registro['nivel_severidad'] = trim((string)$item['severidad']);
+            }
+
+            if (isset($item['latitud'])) {
+                $registro['latitud'] = (float)$item['latitud'];
+            }
+            if (isset($item['lat']) && !isset($registro['latitud'])) {
+                $registro['latitud'] = (float)$item['lat'];
+            }
+
+            if (isset($item['longitud'])) {
+                $registro['longitud'] = (float)$item['longitud'];
+            }
+            if (isset($item['lng']) && !isset($registro['longitud'])) {
+                $registro['longitud'] = (float)$item['lng'];
+            }
+
+            if (isset($item['datos_diagnostico'])) {
+                $diag = $item['datos_diagnostico'];
+                $registro['datos_diagnostico'] = is_string($diag) ? $diag : json_encode($diag);
+            }
+            if (isset($item['diagnostico']) && !isset($registro['datos_diagnostico'])) {
+                $diag = $item['diagnostico'];
+                $registro['datos_diagnostico'] = is_string($diag) ? $diag : json_encode($diag);
+            }
+
+            $modelo_inc->registro = $registro;
+            $r_alta = $modelo_inc->alta_bd();
+            if (errores::$error) {
+                $this->link->rollBack();
+                return $this->error_http(500, 'Error al registrar incidencia en base de datos');
+            }
+
+            $insertados++;
+        }
+
+        $this->link->commit();
+
+        return array(
+            'sincronizado' => true,
+            'registros_procesados' => $insertados,
+        );
+    }
+
+    /**
+     * Error del framework + codigo HTTP para el router.
+     */
+    private function error_http(int $http_code, string $mensaje, array $data = array()): array
+    {
+        $error = $this->errores->error(mensaje: $mensaje, data: $data);
+        $error['http_code'] = $http_code;
+        return $error;
     }
 
     /**

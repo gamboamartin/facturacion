@@ -64,6 +64,7 @@ $rutas = array(
     'registra_push_token' => app_push::class,
     'envia_notificacion_prueba' => app_push::class,
     'valida_dispositivo' => app_dispositivo::class,
+    'sincroniza_incidencias' => app_dispositivo::class,
 );
 
 if (!isset($rutas[$method])) {
