@@ -10,6 +10,33 @@ let txt_descuento = $("#descuento");
 let txt_subtotal = $("#subtotal");
 let txt_total = $("#total");
 
+// Los metadatos del option son la fuente de la descripción, no su etiqueta visible.
+(function () {
+    let producto_anterior;
+    function sincronizar_descripcion() {
+        if (sl_com_producto.is(':disabled') || txt_descripcion.is(':disabled,[readonly]')) {
+            return;
+        }
+        const producto_actual = String(sl_com_producto.val() || '');
+        if (producto_actual === producto_anterior) {
+            return;
+        }
+        const inicial = producto_anterior === undefined;
+        producto_anterior = producto_actual;
+        if (inicial && String(txt_descripcion.val() || '').trim() !== '') {
+            return;
+        }
+        const descripcion = sl_com_producto.find('option:selected').attr('data-com_producto_descripcion');
+        txt_descripcion.val(/^[1-9][0-9]*$/.test(producto_actual) && typeof descripcion === 'string' ? descripcion : '');
+    }
+    sl_com_producto.on('change.descripcionPartida changed.bs.select.descripcionPartida refreshed.bs.select.descripcionPartida', sincronizar_descripcion);
+    sl_com_producto.closest('form').on('reset.descripcionPartida', function () {
+        producto_anterior = undefined;
+        setTimeout(sincronizar_descripcion, 0);
+    });
+    sincronizar_descripcion();
+})();
+
 /*
 let seccion = getParameterByName('seccion');
 let accion = getParameterByName('accion');
@@ -105,14 +132,15 @@ dt.on('draw', function () {
  */
 
 sl_com_producto.change(function () {
+    if ($(this).is(':disabled')) {
+        return;
+    }
     let selected = $(this).find('option:selected');
-    let descripcion = selected.data(`com_producto_descripcion`);
     let unidad = selected.data(`cat_sat_unidad_descripcion`);
     let impuesto = selected.data(`cat_sat_obj_imp_descripcion`);
     let tipo_factor = selected.data(`cat_sat_tipo_factor_descripcion`);
     let factor = selected.data(`cat_sat_factor_factor`);
 
-    txt_descripcion.val(descripcion);
     txt_unidad.val(unidad);
     txt_impuesto.val(impuesto);
     txt_tipo_factor.val(tipo_factor);
