@@ -1,0 +1,33 @@
+{
+  "id": "base_movil_incidencia_esquema",
+  "estado_esperado": "PASS_BASE_MOVIL_INCIDENCIA_ESQUEMA",
+  "casos": [
+    "sql_solo_lectura_y_tipos_padres",
+    "crear_tabla_vacia_y_validar",
+    "reaplicar_preserva_filas_y_no_reclama_creacion",
+    "tabla_preexistente_compatible_sin_ddl",
+    "datos_diagnostico_admite_texto_y_omisiones",
+    "fk_rechaza_dispositivo_inexistente",
+    "fk_rechaza_usuario_inexistente",
+    "columnas_faltantes_rechazadas_sin_alterar",
+    "restricciones_json_no_previstas_rechazadas",
+    "fk_duplicada_no_sustituye_usuario",
+    "nulabilidad_diferente_rechazada",
+    "bigint_y_signedness_padres_compatibles",
+    "padre_incompatible_no_crea_tabla",
+    "transaccion_abierta_no_se_confirma_por_ddl",
+    "orm_real_payload_minimo_api"
+  ],
+  "fuentes": {
+    "tools/migrations/_esquema_base_movil_incidencia.php": "b75e64e1193d2125ca8b985952a31f717278b3aae269901570b150b2895a6770",
+    "orm/base_movil_incidencia.php": "5c6f312b6117c66a9d9e04bd4c3e6933fd1950c10ab08f475adc0bc9974d09a1",
+    "api/base_movil/src/app_dispositivo.php": "8059bf9a8240f1c3be0e4222893fc60ee89e115eb65650440345fea6a145c45a"
+  },
+  "alcance": "Migración DDL y ORM real con datos ficticios en BD dedicada vacía sin red, SQL estricto; no HTTP/JWT/VPN ni usuarios/permisos reales.",
+  "precondiciones": {
+    "base_qa": "qa_base_movil_incidencia_20261201",
+    "skip_networking": true,
+    "base_inicialmente_vacia": true,
+    "sql_mode": "STRICT_ALL_TABLES,NO_ENGINE_SUBSTITUTION"
+  }
+}

@@ -67,6 +67,24 @@ async function fixture(browser, seccion, opts = {}) {
 }
 
 async function comprobarDescargas(f, tipos, nombres) {
+    // La vista termina al enviar los blobs; Chromium puede emitir download después.
+    if (f.estado.descargas.length < tipos.length) {
+        await new Promise((resolve, reject) => {
+            const comprobar = () => {
+                if (f.estado.descargas.length >= tipos.length) {
+                    clearTimeout(limite);
+                    f.page.off('download', comprobar);
+                    resolve();
+                }
+            };
+            const limite = setTimeout(() => {
+                f.page.off('download', comprobar);
+                reject(new Error('No llegaron todas las descargas esperadas en 15 segundos.'));
+            }, 15000);
+            f.page.on('download', comprobar);
+            comprobar();
+        });
+    }
     assert.equal(f.estado.descargas.length, tipos.length);
     for (let i = 0; i < tipos.length; i++) {
         const d = f.estado.descargas[i];
