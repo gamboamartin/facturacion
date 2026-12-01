@@ -4,6 +4,11 @@
 use config\views;
 use gamboamartin\template_1\nav;
 
+require_once __DIR__ . '/menu_service.php';
+$secciones_menu = secciones_menu_con_listado(
+    $controlador->link, $controlador->secciones_permitidas, (int)($_SESSION['grupo_id'] ?? 0)
+);
+
 ?>
 
 <div class="pull-left menu" style="padding: 0!important;">
@@ -17,7 +22,7 @@ use gamboamartin\template_1\nav;
         <!-- Links -->
         <div class="collapse navbar-collapse" id="main-menu">
             <ul class="nav navbar-nav clearfix">
-                <?php $nav =  (new nav())->lis_menu_principal(links: $links_menu, secciones: $controlador->secciones_permitidas); ?>
+                <?php $nav =  (new nav())->lis_menu_principal(links: $links_menu, secciones: $secciones_menu); ?>
                 <?php
                 if(\gamboamartin\errores\errores::$error){
                     $error = (new \gamboamartin\errores\errores())->error(mensaje: 'Error al generar nav', data: $nav);

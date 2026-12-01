@@ -4,9 +4,14 @@
 use gamboamartin\template_1\nav;
 
 require_once __DIR__ . '/../logo_service.php';
+require_once __DIR__ . '/menu_service.php';
+
+$secciones_sidebar = secciones_menu_con_listado(
+    $controlador->link, $controlador->secciones_permitidas, (int)($_SESSION['grupo_id'] ?? 0)
+);
 
 $nav_html = (new nav())->lis_menu_principal(
-    links: $links_menu, secciones: $controlador->secciones_permitidas);
+    links: $links_menu, secciones: $secciones_sidebar);
 if (\gamboamartin\errores\errores::$error) {
     $error = (new \gamboamartin\errores\errores())->error(mensaje: 'Error al generar nav', data: $nav_html);
     print_r($error);
@@ -30,7 +35,7 @@ if (trim($nav_html) === '') {
     return;
 }
 $sidebar_logo = logo_empresa_url_framework($controlador->link);
-$sidebar_total = count($controlador->secciones_permitidas);
+$sidebar_total = count($secciones_sidebar);
 $sidebar_escape = static fn(string $value): string => htmlspecialchars($value, ENT_QUOTES, 'UTF-8');
 $sidebar_root = dirname(__DIR__, 2);
 ?>
