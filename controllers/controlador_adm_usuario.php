@@ -13,6 +13,41 @@ use gamboamartin\facturacion\models\adm_usuario;
 
 class controlador_adm_usuario extends \gamboamartin\acl\controllers\controlador_adm_usuario
 {
+    public function __construct(\PDO $link, \gamboamartin\template_1\html $html = new \gamboamartin\template_1\html(),
+                                stdClass $paths_conf = new stdClass())
+    {
+        parent::__construct(link: $link, html: $html, paths_conf: $paths_conf);
+        if (!errores::$error) {
+            $campos_view = $this->modelo->campos_view;
+            $this->modelo = new adm_usuario(link: $link);
+            $this->modelo->campos_view = $campos_view;
+        }
+    }
+
+    protected function campos_view(): array
+    {
+        $campos = parent::campos_view();
+        if ($this->accion === 'modifica') {
+            // El hash almacenado nunca debe enviarse al navegador.
+            unset($campos['password']);
+        }
+        return $campos;
+    }
+
+    public function modifica(bool $header, bool $ws = false): array|stdClass
+    {
+        $resultado = parent::modifica(header: $header, ws: $ws);
+        if (errores::$error) {
+            return $resultado;
+        }
+        $password = $this->html_base->password(disabled: false, id_css: 'password', name: 'password',
+            place_holder: 'Dejar vacío para conservar la contraseña actual', required: false, value: '');
+        $label = $this->html_base->div_label(html: $password, label: 'Nueva contraseña (opcional)');
+        $this->inputs->password = $this->html_base->div_group(cols: 6, html: $label);
+        $this->forms_inputs_modifica .= $this->inputs->password;
+        return $resultado;
+    }
+
     public function modifica_telefono(bool $header, bool $ws = false): array|stdClass
     {
         $rs = $this->base_modifica_custom();

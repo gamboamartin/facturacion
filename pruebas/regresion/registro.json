@@ -781,6 +781,28 @@
         "testConfiguracionLegacyInvalidaNoActivaAsesor",
         "testIdNumericoLegacyConservado"
       ]
+    },
+    {
+      "id": "usuarios_acceso",
+      "ejecutor": "ejecutar_phpunit.py",
+      "comprobaciones_esperadas": 8,
+      "fuentes": {
+        "orm/adm_usuario.php": "88c3f338abfbf435dd7891216d3e41cca7137347aa10fee583d955383abf9607",
+        "controllers/controlador_adm_usuario.php": "89edbd677afc5aff47b413b38c1032d031d77337f40f69fb2ab9fa6a4e5d57c2",
+        "pruebas/regresion/usuarios_acceso/soporte.php": "065206b3e95cf3c63db821a7336a8e93784bc76c81cd2ea0ac698c7b209fdd51"
+      },
+      "limites": "Contratos unitarios de contraseña, edición y conservación del perfil; no certifica SQL ni renderizado heredado.",
+      "clase_phpunit": "usuarios_acceso/PasswordUsuarioTest.php",
+      "casos": [
+        "testAltaHashCompatibleConLoginPreservaPerfil",
+        "testAltaTextoHexadecimalTambienSeHashea",
+        "testCambioDePasswordNoConfundeTextoHexadecimalConHash",
+        "testEdicionVaciaConservaPasswordYNoCambiaPerfil",
+        "testEstadoSinPasswordNoIntervieneLaCredencial",
+        "testFormularioAnteriorNoDuplicaHash",
+        "testRegistroAnteriorTextoPlanoSeNormalizaAlEditarPassword",
+        "testAltaSinPasswordRechazaSinIncluirSecretos"
+      ]
     }
   ],
   "suites_complementarias": [
