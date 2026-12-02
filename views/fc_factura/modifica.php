@@ -3,7 +3,8 @@
 
 <link rel="stylesheet" href="css/fc_factura/form-responsive.css?v=1">
 <link rel="stylesheet" href="css/fc_factura/modifica.css?v=4">
-<div id="vista_fc_factura_modifica" class="fc-modifica fc-invoice-form fc-edit">
+<link rel="stylesheet" href="css/fc_factura/captura.css?v=1">
+<div id="vista_fc_factura_modifica" class="fc-modifica fc-invoice-form fc-edit fc-capture">
 <header class="fc-edit-heading"><span>FACTURACIÓN</span><h1>Modificar factura</h1><p>Revisa el comprobante, sus partidas y los correos asociados.</p></header>
 <?php echo $controlador->inputs->registro_id; ?>
 
@@ -15,11 +16,13 @@
             <?php include (new views())->ruta_templates . "head/title.php"; ?>
             <?php include (new views())->ruta_templates . "head/subtitulo.php"; ?>
             <?php include (new views())->ruta_templates . "mensajes.php"; ?>
-            <div class="fc-edit-fields">
-<?php echo $controlador->form_data_fc; ?>
-</div>
+            <?php $fcEsModificacion = true; include __DIR__ . '/../../templates/inputs/fc_factura/datos_comprobante.php'; ?>
             <?php include __DIR__ . '/../../templates/inputs/fc_factura/informacion_global.php'; ?>
-            <?php include (new views())->ruta_templates . 'botons/submit/modifica_bd.php'; ?>
+            <div class="control-group btn-modifica">
+                <div class="controls">
+                    <button type="submit" class="btn btn-success">Guardar cambios</button><br>
+                </div>
+            </div>
 
         </form>
     </div>
@@ -34,26 +37,26 @@
 
 <div class="partidas" style="margin-top: 20px;">
     <div class="col-lg-12">
-        <div class="widget  widget-box box-container form-main widget-form-cart" id="form">
+        <div class="widget widget-box box-container form-main widget-form-cart" id="fc-partida-panel">
             <div class="widget-header" style="display: flex;justify-content: space-between;align-items: center;">
                 <h2>Agregar partida</h2>
             </div>
             <form method="post" action="#" class="form-additional" id="frm-partida">
 
-                <div class="fc-edit-fields">
-<?php echo $controlador->inputs->partidas->com_producto_id; ?>
-                <?php echo $controlador->inputs->partidas->unidad; ?>
-                <?php //echo $controlador->inputs->partidas->impuesto; ?>
-                <?php echo $controlador->inputs->partidas->cuenta_predial; ?>
-                <?php echo $controlador->inputs->partidas->cat_sat_obj_imp_id; ?>
-                <?php echo $controlador->inputs->partidas->descripcion; ?>
-                <?php echo $controlador->inputs->partidas->cantidad; ?>
-                <?php echo $controlador->inputs->partidas->valor_unitario; ?>
-                <?php echo $controlador->inputs->partidas->subtotal; ?>
-                <?php echo $controlador->inputs->partidas->descuento; ?>
-                <?php echo $controlador->inputs->partidas->total; ?>
-                <?php echo $controlador->inputs->partidas->cat_sat_conf_imps_id; ?>
-</div>
+                <p class="fc-capture-help">Selecciona un producto, revisa su descripción y captura la cantidad. Los importes se calculan automáticamente.</p>
+                <div class="fc-capture-grid fc-line-grid">
+                    <?php
+                    $fcCamposPartida = [
+                        'com_producto_id' => 'completo', 'descripcion' => 'completo',
+                        'unidad' => 'medio', 'cuenta_predial' => 'medio',
+                        'cat_sat_obj_imp_id' => 'medio', 'cat_sat_conf_imps_id' => 'medio',
+                        'cantidad' => 'corto', 'valor_unitario' => 'corto', 'descuento' => 'corto',
+                        'subtotal' => 'corto', 'total' => 'total',
+                    ];
+                    foreach ($fcCamposPartida as $fcCampo => $fcAncho): ?>
+                        <div class="fc-capture-field fc-field-<?php echo $fcAncho; ?> fc-field-<?php echo $fcCampo; ?>"><?php echo $controlador->inputs->partidas->$fcCampo; ?></div>
+                    <?php endforeach; ?>
+                </div>
 
 
                 <div class="control-group btn-alta">
@@ -75,7 +78,7 @@
 
     <div class="widget widget-box box-container widget-mylistings">
         <div class="widget-header" style="display: flex;justify-content: space-between;align-items: center;">
-            <h2>Partidas</h2>
+            <h2>Partidas de la factura</h2>
         </div>
 
         <div class="table table-responsive" id="row-partida">
@@ -160,7 +163,7 @@
     <div class="widget widget-box box-container widget-mylistings">
         <div class="widget-header"
              style="display: flex;justify-content: space-between;align-items: center;">
-            <h2>Correos</h2>
+            <h2>Correos asociados</h2>
         </div>
         <div class="table-responsive">
             <table class="table table-striped">

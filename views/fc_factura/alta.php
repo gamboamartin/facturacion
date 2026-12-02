@@ -3,11 +3,12 @@
 use config\views; ?>
 <link rel="stylesheet" href="css/fc_factura/alta.css?v=3">
 <link rel="stylesheet" href="css/fc_factura/form-responsive.css?v=1">
-<div class="fc-alta fc-invoice-form">
+<link rel="stylesheet" href="css/fc_factura/captura.css?v=1">
+<div id="vista_fc_factura_alta" class="fc-alta fc-invoice-form fc-capture">
 <div class="fc-alta-heading">
     <span class="fc-alta-eyebrow">FACTURACIÓN</span>
     <h1>Nueva factura</h1>
-    <p>Completa los datos del comprobante para continuar con sus conceptos.</p>
+    <p>Primero guarda los datos del comprobante; después agrega los productos o servicios.</p>
 </div>
 <div class="widget widget-box box-container form-main widget-form-cart fc-alta-form" id="form">
 
