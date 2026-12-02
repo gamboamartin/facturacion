@@ -19,6 +19,15 @@ class ContrasteAltaComplementoPago(unittest.TestCase):
   for fg,bg in [('#302246','#fff'),('#302246','#f0e9ff'),('#fff','#7138e2'),('#6d6579','#fff')]:
    self.assertIn('color: '+fg+';',css);self.assertIn('background: '+bg+';',css)
    a,b=sorted([lum(fg),lum(bg)]);self.assertGreaterEqual((b+.05)/(a+.05),4.5)
- def test_vista_solo_version_css(self):
-  p=ROOT/'views/fc_complemento_pago/alta.php';self.assertEqual(p.read_text().replace('<link rel="stylesheet" href="css/fc_complemento_pago/alta-contraste.css?v=1">\n', ""),(HISTORICO/p.relative_to(ROOT)).read_text())
+ def test_vista_conserva_contraste_y_contrato_del_formulario(self):
+  # El rediseño funcional sustituye la antigua restricción de cambiar solo CSS.
+  # Las reglas de contraste anteriores siguen verificadas en los otros dos casos.
+  vista=(ROOT/'views/fc_complemento_pago/alta.php').read_text()
+  self.assertIn('css/fc_complemento_pago/alta-contraste.css?v=',vista)
+  self.assertIn('$controlador->link_alta_bd',vista)
+  self.assertIn('method="post"',vista)
+  self.assertIn('$controlador->include_inputs_alta',vista)
+  self.assertIn('enctype="multipart/form-data"',vista)
+  self.assertIn('$controlador->seccion',vista)
+  self.assertIn('$controlador->accion',vista)
 if __name__=='__main__':unittest.main()

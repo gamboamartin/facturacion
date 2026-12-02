@@ -9,29 +9,56 @@ let sl_cat_sat_uso_cfdi = $("#cat_sat_uso_cfdi_id");
 let sl_com_sucursal = $("#com_sucursal_id");
 
 
-let sl_com_producto = $("#com_producto_id");
+let sl_com_producto = $("#frm-partida #com_producto_id");
 let sl_com_tipo_cambio = $("#com_tipo_cambio_id");
-let sl_cat_sat_conf_imps_id = $("#cat_sat_conf_imps_id");
-let sl_cat_sat_obj_imp_id = $("#cat_sat_obj_imp_id");
-let txt_descripcion = $("#descripcion");
-let txt_unidad = $("#unidad");
-let txt_impuesto = $("#impuesto");
-let txt_tipo_factor = $("#tipo_factor");
-let txt_factor = $("#factor");
-let txt_cantidad = $("#cantidad");
-let txt_valor_unitario = $("#valor_unitario");
-let txt_descuento = $(".partidas #descuento");
-let txt_subtotal = $(".partidas #subtotal");
-let txt_total = $(".partidas #total");
-let txt_cuenta_predial = $("#cuenta_predial");
+let sl_cat_sat_conf_imps_id = $("#frm-partida #cat_sat_conf_imps_id");
+let sl_cat_sat_obj_imp_id = $("#frm-partida #cat_sat_obj_imp_id");
+let txt_descripcion = $("#frm-partida [name='descripcion']").first();
+let txt_unidad = $("#frm-partida #unidad");
+let txt_impuesto = $("#frm-partida #impuesto");
+let txt_tipo_factor = $("#frm-partida #tipo_factor");
+let txt_factor = $("#frm-partida #factor");
+let txt_cantidad = $("#frm-partida #cantidad");
+let txt_valor_unitario = $("#frm-partida #valor_unitario");
+let txt_descuento = $("#frm-partida #descuento");
+let txt_subtotal = $("#frm-partida #subtotal");
+let txt_total = $("#frm-partida #total");
+let txt_cuenta_predial = $("#frm-partida #cuenta_predial");
 let txt_fecha = $("#fecha");
 let btn_alta_partida = $("#btn-alta-partida");
 let entidad_partida = 'fc_partida';
 let hidden_registro_id = $("input[name='registro_id']");
 let entidad_factura = 'fc_factura';
 
+// Los metadatos del option son la fuente de la descripción, no su etiqueta visible.
+(function () {
+    let producto_anterior;
+    function sincronizar_descripcion() {
+        if (sl_com_producto.is(':disabled') || txt_descripcion.is(':disabled,[readonly]')) {
+            return;
+        }
+        const producto_actual = String(sl_com_producto.val() || '');
+        if (producto_actual === producto_anterior) {
+            return;
+        }
+        const inicial = producto_anterior === undefined;
+        producto_anterior = producto_actual;
+        if (inicial && String(txt_descripcion.val() || '').trim() !== '') {
+            return;
+        }
+        const descripcion = sl_com_producto.find('option:selected').attr('data-com_producto_descripcion');
+        txt_descripcion.val(/^[1-9][0-9]*$/.test(producto_actual) && typeof descripcion === 'string' ? descripcion : '');
+    }
+    sl_com_producto.on('change.descripcionPartida changed.bs.select.descripcionPartida refreshed.bs.select.descripcionPartida', sincronizar_descripcion);
+    sl_com_producto.closest('form').on('reset.descripcionPartida', function () {
+        producto_anterior = undefined;
+        setTimeout(sincronizar_descripcion, 0);
+    });
+    sincronizar_descripcion();
+})();
 
-var valor_unitario = document.getElementById('valor_unitario');
+
+var valor_unitario = txt_valor_unitario.get(0);
 var maskOptions_valor_unitario = {
     mask: Number,
     scale: 2,
@@ -41,7 +68,10 @@ var maskOptions_valor_unitario = {
     normalizeZeros: true,
     radix: '.'
 };
-IMask(valor_unitario, maskOptions_valor_unitario);
+// La máscara mejora la captura; su ausencia no debe impedir cargar el producto.
+if (typeof IMask === 'function' && valor_unitario) {
+    IMask(valor_unitario, maskOptions_valor_unitario);
+}
 
 var maskOptions_descuento = {
     mask: Number,
@@ -52,9 +82,11 @@ var maskOptions_descuento = {
     normalizeZeros: true,
     radix: '.'
 };
-document.querySelectorAll('#descuento').forEach(function(el) {
-    IMask(el, maskOptions_descuento);
-});
+if (typeof IMask === 'function') {
+    txt_descuento.each(function () {
+        IMask(this, maskOptions_descuento);
+    });
+}
 
 sl_com_sucursal.change(function () {
     let selected = $(this).find('option:selected');
@@ -78,6 +110,14 @@ ejecuciones_partida(entidad_factura,entidad_partida);
 
 btn_alta_partida.click(function () {
     const $boton = $(this);
+    const etiqueta_boton = $boton.text();
+    function notificar_error_partida(mensaje) {
+        if (document.getElementById('fc-editor-status')) {
+            document.dispatchEvent(new CustomEvent('fc:partida-error', {detail: {mensaje: mensaje}}));
+        } else {
+            alert(mensaje);
+        }
+    }
 
     if ($boton.prop('disabled')) {
         return false;
@@ -96,53 +136,53 @@ btn_alta_partida.click(function () {
     let cat_sat_conf_imps_id = sl_cat_sat_conf_imps_id.val();
     let registro_id = hidden_registro_id.val();
 
-    if(cantidad <=0.0){
-        alert('La cantidad debe ser mayor a 0');
+    if (!Number.isFinite(Number(cantidad)) || Number(cantidad) <= 0) {
+        notificar_error_partida('La cantidad debe ser mayor a 0');
         txt_cantidad.focus();
         $boton.prop('disabled', false);
-        $boton.text('Alta');
+        $boton.text(etiqueta_boton);
         return false;
     }
     if(valor_unitario <= 0.0){
-        alert('La valor unitario debe ser mayor a 0');
+        notificar_error_partida('El valor unitario debe ser mayor a 0');
         txt_valor_unitario.focus();
         $boton.prop('disabled', false);
-        $boton.text('Alta');
+        $boton.text(etiqueta_boton);
         return false;
     }
     if (!/^\d+(\.\d{1,2})?$/.test(valor_unitario)) {
-        alert('El valor unitario no tiene el formato correcto');
+        notificar_error_partida('El valor unitario no tiene el formato correcto');
         txt_valor_unitario.focus();
         $boton.prop('disabled', false);
-        $boton.text('Alta');
+        $boton.text(etiqueta_boton);
         return false;
     }
-    if(com_producto_id === ''){
-        alert('La seleccione un producto');
+    if (!/^[1-9][0-9]*$/.test(String(com_producto_id))) {
+        notificar_error_partida('Selecciona un producto');
         sl_com_producto.focus();
         $boton.prop('disabled', false);
-        $boton.text('Alta');
+        $boton.text(etiqueta_boton);
         return false;
     }
-    if(cat_sat_obj_imp_id === ''){
-        alert('La seleccione una Configuracion');
+    if (!/^[1-9][0-9]*$/.test(String(cat_sat_obj_imp_id))) {
+        notificar_error_partida('Selecciona la configuración de impuestos');
         sl_cat_sat_obj_imp_id.focus();
         $boton.prop('disabled', false);
-        $boton.text('Alta');
+        $boton.text(etiqueta_boton);
         return false;
     }
-    if(cat_sat_conf_imps_id === ''){
-        alert('La seleccione una Configuracion');
+    if (!/^[1-9][0-9]*$/.test(String(cat_sat_conf_imps_id))) {
+        notificar_error_partida('Selecciona la configuración de impuestos');
         sl_cat_sat_conf_imps_id.focus();
         $boton.prop('disabled', false);
-        $boton.text('Alta');
+        $boton.text(etiqueta_boton);
         return false;
     }
     if(descripcion === ''){
-        alert('Integre una descripcion');
+        notificar_error_partida('Escribe la descripción del concepto');
         txt_descripcion.focus();
         $boton.prop('disabled', false);
-        $boton.text('Alta');
+        $boton.text(etiqueta_boton);
         return false;
     }
     if(descuento === ''){
@@ -150,10 +190,10 @@ btn_alta_partida.click(function () {
     }
 
     if (!/^\d+(\.\d{1,2})?$/.test(descuento)) {
-        alert('El descuento no tiene el formato correcto');
+        notificar_error_partida('El descuento no tiene el formato correcto');
         txt_valor_unitario.focus();
         $boton.prop('disabled', false);
-        $boton.text('Alta');
+        $boton.text(etiqueta_boton);
         return false;
     }
 
@@ -163,10 +203,10 @@ btn_alta_partida.click(function () {
 
     if(aplica_predial === 'activo'){
         if(txt_cuenta_predial.val() === ''){
-            alert('Agregue una cuenta predial');
+            notificar_error_partida('Agregue una cuenta predial');
             txt_cuenta_predial.focus();
             $boton.prop('disabled', false);
-            $boton.text('Alta');
+            $boton.text(etiqueta_boton);
             return false;
         }
     }
@@ -185,17 +225,30 @@ btn_alta_partida.click(function () {
         // especifica si será una petición POST o GET
         type : 'POST',
 
-        // el tipo de información que se espera de respuesta
+        dataType: 'json',
 
 
         // código a ejecutar si la petición es satisfactoria;
         // la respuesta es pasada como argumento a la función
         success : function(json) {
-            console.log(json);
-            alert(json.mensaje);
+            const fila = json && typeof json.registro_puro === 'object' && json.registro_puro;
+            const producto = json && json.registro_obj;
+            const campos_producto = ['com_producto_codigo', 'cat_sat_unidad_descripcion', 'cat_sat_obj_imp_descripcion'];
+            const decimal_valido = valor => (typeof valor === 'number' && Number.isFinite(valor)) ||
+                (typeof valor === 'string' && /^[+-]?(?:\d+(?:\.\d*)?|\.\d+)$/.test(valor.trim()) && Number.isFinite(Number(valor)));
+            const importes = ['cantidad', 'valor_unitario', 'sub_total_base', 'total_traslados', 'total_retenciones', 'sub_total', 'descuento', 'total'];
+            if (!fila || json.error === true || Number(json.error) === 1 ||
+                !/^[1-9][0-9]*$/.test(String(json.registro_id)) ||
+                String(fila.id) !== String(json.registro_id) || typeof fila.descripcion !== 'string' ||
+                !producto || !campos_producto.every(campo => typeof producto[campo] === 'string') ||
+                !importes.every(campo => decimal_valido(fila[campo]))) {
+                notificar_error_partida('No se pudo agregar la partida. Revisa los datos e intenta de nuevo. La captura se conservó.');
+                return;
+            }
 
             sl_com_producto.val(-1);
             sl_com_producto.selectpicker('refresh');
+            sl_com_producto.trigger('change.descripcionPartida');
             txt_descripcion.val('');
             txt_cantidad.val(1);
             txt_valor_unitario.val(0);
@@ -230,41 +283,36 @@ btn_alta_partida.click(function () {
             $("#total").val(_total);
 
 
-            if(!isNaN(json.error)){
-                alert(url);
-                if(json.error === 1) {
-                    return false;
-                    $boton.prop('disabled', false);
-                    $boton.text('Alta');
-                }
-            }
-
-
             let fc_partida_id = json.registro_id;
 
 
-            let td_fc_partida_descripcion_html = td_fc_partida_descripcion(json);
+            // Los helpers heredados construyen HTML: escapar solo la copia de presentación.
+            const escapar_html_partida = valor => String(valor).replace(/[&<>"']/g,
+                caracter => ({'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'}[caracter]));
+            const datos_html = {registro_puro: {...fila, descripcion: escapar_html_partida(fila.descripcion)},
+                registro_obj: Object.fromEntries(campos_producto.map(campo => [campo, escapar_html_partida(producto[campo])]))};
+            let td_fc_partida_descripcion_html = td_fc_partida_descripcion(datos_html);
 
 
             let td_fc_partida_cantidad =td_input('fc_partida_cantidad','cantidad',json.registro_puro.cantidad);
             let td_fc_partida_valor_unitario =td_input('fc_partida_valor_unitario','valor_unitario',json.registro_puro.valor_unitario);
 
-            let td_fc_partida_importe = "<td><input type='text' class='form-control form-control-sm' disabled value='"+json.registro_puro.sub_total_base+"' /></td>";
+            let td_fc_partida_importe = "<td class='td_fc_partida_sub_total_base'><input type='text' class='form-control form-control-sm' disabled value='"+json.registro_puro.sub_total_base+"' /></td>";
 
 
             let td_fc_partida_descuento =td_input('fc_partida_descuento','descuento',json.registro_puro.descuento);
 
 
-            let td_fc_partida_sub_total = "<tr><td><b>Sub Total: </b>"+json.registro_puro.sub_total+"</td>";
-            let td_fc_partida_traslados = "<td><b>Traslados: </b>"+json.registro_puro.total_traslados+"</td>";
-            let td_fc_partida_retenciones = "<td><b>Retenciones: </b>"+json.registro_puro.total_retenciones+"</td>";
-            let td_fc_partida_total = "<td><b>Total: </b>"+json.registro_puro.total+"</td>";
+            let td_fc_partida_sub_total = "<td class='td_fc_partida_sub_total'><b>Sub Total: </b>"+json.registro_puro.sub_total+"</td>";
+            let td_fc_partida_traslados = "<td class='td_fc_partida_traslados'><b>Traslados: </b>"+json.registro_puro.total_traslados+"</td>";
+            let td_fc_partida_retenciones = "<td class='td_fc_partida_retenciones'><b>Retenciones: </b>"+json.registro_puro.total_retenciones+"</td>";
+            let td_fc_partida_total = "<td class='td_fc_partida_total'><b>Total: </b>"+json.registro_puro.total+"</td>";
 
             let tr_tags =tr_tags_partida();
             let tr_inputs_montos = "<tr class='tr_data_partida'>"+td_fc_partida_cantidad+td_fc_partida_valor_unitario+td_fc_partida_importe+td_fc_partida_descuento+"</tr>";
 
-            let tr_data_producto_html = tr_data_producto(json);
-            let tr_montos = tr_inputs_montos+"<tr>"+td_fc_partida_sub_total+td_fc_partida_traslados+td_fc_partida_retenciones+td_fc_partida_total+"</tr>";
+            let tr_data_producto_html = tr_data_producto(datos_html);
+            let tr_montos = tr_inputs_montos+"<tr class='tr_data_partida_rs'>"+td_fc_partida_sub_total+td_fc_partida_traslados+td_fc_partida_retenciones+td_fc_partida_total+"</tr>";
             let tr_buttons = "<tr class='tr_elimina_partida'>"+
                 "<td colspan='5' class='td_elimina_partida'>"+
                 "<button type='button' class='btn btn-danger col-md-12 elimina_partida' data-fc_partida_factura_id='"+json.registro_puro.id+"' value='elimina' name='btn_action_next'>Elimina</button>"+
@@ -277,12 +325,15 @@ btn_alta_partida.click(function () {
                 "</tbody>" +
                 "</table>"+
                 "</form>";
-            console.log(json.registro_obj);
             $("#row-partida").prepend(table_full);
 
             ejecuciones_partida(entidad_factura,entidad_partida);
             $boton.prop('disabled', false);
-            $boton.text('Alta');
+            $boton.text(etiqueta_boton);
+            document.dispatchEvent(new CustomEvent('fc:partida-agregada'));
+            if (!document.getElementById('fc-editor-status')) {
+                alert('Partida agregada correctamente');
+            }
 
         },
 
@@ -291,25 +342,16 @@ btn_alta_partida.click(function () {
         // el objeto de la petición en crudo y código de estatus de la petición
         error : function(xhr, status) {
 
-            alert('Disculpe, existió un problema');
-            console.log(xhr);
-            console.log(status);
-            sl_com_producto.val(-1);
-            sl_com_producto.selectpicker('refresh');
-            txt_descripcion.val('');
-            txt_cantidad.val(1);
-            txt_valor_unitario.val(0);
-            txt_subtotal.val(0);
-            txt_total.val(0);
+            notificar_error_partida('No se pudo guardar la partida. La captura se conservó; vuelve a intentarlo.');
             $boton.prop('disabled', false);
-            $boton.text('Alta');
+            $boton.text(etiqueta_boton);
 
         },
 
         // código a ejecutar sin importar si la petición falló o no
         complete : function(xhr, status) {
             $boton.prop('disabled', false);
-            $boton.text('Alta');
+            $boton.text(etiqueta_boton);
         }
     });
 
@@ -323,52 +365,39 @@ sl_cat_sat_moneda.change(function () {
 });
 
 sl_com_producto.change(function () {
-    let selected = $(this).find('option:selected');
-    let descripcion = selected.data(`com_producto_descripcion`);
-    let unidad = selected.data(`cat_sat_unidad_descripcion`);
-    let impuesto = selected.data(`cat_sat_obj_imp_descripcion`);
-    let obj_imp = selected.data(`cat_sat_obj_imp_id`);
-    let tipo_factor = selected.data(`cat_sat_tipo_factor_descripcion`);
-    let factor = selected.data(`cat_sat_factor_factor`);
-    let aplica_predial = selected.data('com_producto_aplica_predial');
-    let precio = selected.data('com_producto_precio');
-    let cat_sat_conf_imps_id = selected.data('cat_sat_conf_imps_id');
-    let txt_cantidad = $("#cantidad");
-    let txt_valor_unitario = $("#valor_unitario");
-
-
-
-
-
-    txt_cuenta_predial.prop( "disabled", true );
-    if(aplica_predial === 'activo'){
-        txt_cuenta_predial.prop( "disabled", false );
+    if ($(this).is(':disabled')) {
+        return;
     }
-    //if(parseInt(cat_sat_conf_imps_id) !== 1) {
-        sl_cat_sat_conf_imps_id.val(cat_sat_conf_imps_id);
-        sl_cat_sat_conf_imps_id.selectpicker('refresh');
+    const selected = $(this).find('option:selected');
+    const producto_valido = /^[1-9][0-9]*$/.test(String($(this).val() || ''));
+    const dato = function (campo) {
+        return producto_valido ? selected.attr('data-' + campo) : undefined;
+    };
+    const precio_catalogo = dato('com_producto_precio');
+    const precio = Number(precio_catalogo);
+    const precio_valido = typeof precio_catalogo === 'string' && precio_catalogo.trim() !== '' &&
+        Number.isFinite(precio) && precio >= 0;
+    const aplica_predial = dato('com_producto_aplica_predial') === 'activo';
 
-        sl_cat_sat_obj_imp_id.val(obj_imp);
-        sl_cat_sat_obj_imp_id.selectpicker('refresh');
-    //}
+    txt_cuenta_predial.prop('disabled', !aplica_predial);
+    if (!aplica_predial) {
+        txt_cuenta_predial.val('');
+    }
+    sl_cat_sat_conf_imps_id.val(dato('cat_sat_conf_imps_id') || '');
+    sl_cat_sat_conf_imps_id.selectpicker('refresh');
+    sl_cat_sat_obj_imp_id.val(dato('cat_sat_obj_imp_id') || '');
+    sl_cat_sat_obj_imp_id.selectpicker('refresh');
 
-    txt_descripcion.val(descripcion);
-    txt_unidad.val(unidad);
-    txt_impuesto.val(impuesto);
-    txt_tipo_factor.val(tipo_factor);
-    txt_factor.val(factor);
-    txt_valor_unitario.val(precio);
+    txt_unidad.val(dato('cat_sat_unidad_descripcion') || '');
+    txt_impuesto.val(dato('cat_sat_obj_imp_descripcion') || '');
+    txt_tipo_factor.val(dato('cat_sat_tipo_factor_descripcion') || '');
+    txt_factor.val(dato('cat_sat_factor_factor') || '');
+    txt_valor_unitario.val(precio_valido ? precio_catalogo : '');
 
-
-    let cantidad = txt_cantidad.val();
-    let subtotal = precio * cantidad;
-    let descuento = $("#frm-partida #descuento").val();
-    let total = subtotal-descuento;
-
-
-    $("#frm-partida #subtotal").val(subtotal);
-    $("#frm-partida #total").val(total);
-
+    const subtotal = precio_valido ? precio * Number(txt_cantidad.val()) : 0;
+    const descuento = Number(txt_descuento.val());
+    txt_subtotal.val(subtotal);
+    txt_total.val(precio_valido ? subtotal - descuento : 0);
 });
 
 txt_cantidad.on('input', function () {

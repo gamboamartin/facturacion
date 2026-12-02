@@ -1,0 +1,130 @@
+/* Editor de factura: presentación progresiva, sin cambiar las reglas fiscales. */
+#vista_fc_factura_modifica.fc-editor {
+    --fc-editor-accent: #6932d9;
+    --fc-editor-border: #e5deef;
+    --fc-editor-muted: #756b86;
+    max-width: 1400px;
+    padding: 0 8px 28px;
+}
+.fc-editor [hidden], .fc-editor-finish[hidden] { display: none !important; }
+.fc-editor .fc-editor-heading { display: flex; justify-content: space-between; align-items: center; gap: 24px; margin: 8px 0 22px; }
+.fc-editor .fc-editor-eyebrow { display: block; color: #7652a6; font-size: 10px; line-height: 1.5; font-weight: 750; letter-spacing: .13em; }
+.fc-editor .fc-editor-heading h1 { margin: 6px 0; font-size: 30px; line-height: 1.2; font-weight: 750; color: #29213d; }
+.fc-editor .fc-editor-heading p { margin: 0; color: var(--fc-editor-muted); line-height: 1.6; }
+.fc-editor .fc-editor-link { flex-shrink: 0; color: #6130c3; font-size: 13px; font-weight: 650; padding: 10px 0; }
+.fc-editor .fc-editor-overview { display: grid; grid-template-columns: minmax(0, 1.7fr) minmax(0, 1fr) minmax(0, 1fr); gap: 24px; padding: 25px 28px; margin-bottom: 18px; background: linear-gradient(110deg, #f5f0ff 0%, #fff 70%); border: 1px solid var(--fc-editor-border); border-radius: 18px; }
+.fc-editor .fc-editor-overview > div { min-width: 0; }
+.fc-editor .fc-editor-overview strong { display: block; color: #302246; font-size: 16px; font-weight: 700; margin: 7px 0; overflow-wrap: anywhere; }
+.fc-editor .fc-editor-muted { color: var(--fc-editor-muted); font-size: 12px; line-height: 1.6; }
+.fc-editor .fc-editor-overview-total { text-align: right; }
+.fc-editor .fc-editor-overview-total strong { font-size: 31px; font-variant-numeric: tabular-nums; line-height: 1.15; color: #5a25b5; }
+.fc-editor .fc-editor-disclosure { clear: both; border: 1px solid var(--fc-editor-border); border-radius: 14px; background: #fff; margin: 0 0 20px; min-width: 0; }
+.fc-editor .fc-editor-disclosure > summary { display: flex; align-items: center; gap: 13px; padding: 18px 22px; list-style: none; cursor: pointer; color: #352648; }
+.fc-editor .fc-editor-disclosure > summary::-webkit-details-marker { display: none; }
+.fc-editor .fc-editor-disclosure > summary::after { content: '+'; font-size: 23px; font-weight: 400; color: #7850b1; margin-left: auto; }
+.fc-editor .fc-editor-disclosure[open] > summary::after { content: '−'; }
+.fc-editor .fc-editor-disclosure > summary > span { min-width: 0; }
+.fc-editor .fc-editor-disclosure > summary strong { display: block; font-size: 15px; }
+.fc-editor .fc-editor-disclosure > summary strong + span { display: block; font-size: 12px; color: var(--fc-editor-muted); margin-top: 3px; }
+.fc-editor .fc-editor-section-icon { display: inline-grid; place-content: center; flex: 0 0 36px; height: 36px; border-radius: 10px; background: #f3edfe; color: #7138d5; font-size: 12px; font-weight: 700; }
+.fc-editor .fc-editor-disclosure-hint { font-size: 12px; color: #7850b1; margin-left: auto; white-space: nowrap; }
+.fc-editor .fc-editor-disclosure-body { padding: 0 22px 20px; }
+.fc-editor #form { border: 0; border-radius: 0; box-shadow: none; padding: 0; margin: 0; }
+.fc-editor #form .fc-capture-section:first-of-type { padding-top: 8px; }
+.fc-editor #form .top-title { padding-bottom: 10px; }
+.fc-editor .fc-editor-save { display: flex; align-items: center; justify-content: space-between; gap: 16px; padding-top: 20px; }
+.fc-editor .fc-editor-save p { margin: 0; font-size: 12px; color: var(--fc-editor-muted); }
+.fc-editor .fc-editor-lines { clear: both; padding: 25px 26px 12px; border: 1px solid var(--fc-editor-border); background: #fff; border-radius: 17px; margin-bottom: 20px; }
+.fc-editor .fc-editor-section-heading { display: flex; align-items: center; justify-content: space-between; gap: 20px; margin-bottom: 22px; }
+.fc-editor .fc-editor-section-heading h2 { display: flex; align-items: center; gap: 9px; font-size: 21px; font-weight: 750; color: #302246; margin: 5px 0 6px; }
+.fc-editor .fc-editor-section-heading p { color: var(--fc-editor-muted); font-size: 12px; line-height: 1.6; margin: 0; }
+.fc-editor .fc-editor-section-heading > .btn { flex-shrink: 0; }
+.fc-editor .fc-editor-count { display: inline-flex; align-items: center; justify-content: center; min-width: 24px; height: 24px; padding: 0 6px; background: #f1ebfd; border-radius: 7px; color: #6a32c6; font-size: 12px; }
+.fc-editor #row-partida { margin-bottom: 0; }
+.fc-editor #row-partida .data-partida { width: 100%; margin-bottom: 16px; background: #fff; }
+.fc-editor #row-partida .tr_fc_partida_descripcion td { padding: 13px; background: #fcfaff; }
+.fc-editor #row-partida .tr_fc_partida_descripcion input { min-height: 46px; font-size: 14px; font-weight: 600; background: #fff; }
+.fc-editor #row-partida .table-striped > tbody > tr:nth-of-type(odd) { background: #fcfbfe; }
+.fc-editor #row-partida td { color: #4a3f59; font-size: 12px; }
+.fc-editor #row-partida b { color: #49325e; }
+.fc-editor #row-partida .tr_elimina_partida .btn { min-height: 34px; min-width: 100px; padding: 6px 12px; font-size: 12px; border-color: #e9ced2; background: #fff; color: #ac3547; }
+.fc-editor .fc-editor-inline-help { color: var(--fc-editor-muted); margin: 4px 0 0; padding-bottom: 4px; font-size: 11px; }
+.fc-editor .fc-editor-empty { text-align: center; padding: 34px 20px; margin-bottom: 12px; border: 1px dashed #dcd0ef; border-radius: 12px; background: #fdfbff; }
+.fc-editor .fc-editor-empty-icon { display: grid; place-content: center; margin: 0 auto 12px; width: 44px; height: 44px; border-radius: 13px; background: #f0e8ff; font-size: 25px; color: #7743c6; }
+.fc-editor .fc-editor-empty strong { display: block; font-size: 17px; }
+.fc-editor .fc-editor-empty p { color: var(--fc-editor-muted); font-size: 12px; margin: 8px 0 16px; }
+.fc-editor .fc-editor-secondary-grid { display: grid; grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr); gap: 18px; align-items: start; }
+#vista_fc_factura_modifica.fc-editor .fc-document-actions { border: 0; border-radius: 0; margin: 0 !important; background: none; }
+.fc-editor .fc-editor-secondary-grid .buttons-form { gap: 8px; }
+.fc-editor .fc-editor-secondary-grid .buttons-form > .btn { flex: 1 1 180px; }
+.fc-editor .fc-editor-secondary-grid .buttons-form a { font-size: 12px; }
+.fc-editor .fc-editor-finish { clear: both; display: flex; align-items: center; justify-content: space-between; gap: 20px; padding: 20px 24px; background: #302246; border-radius: 15px; color: #fff; }
+.fc-editor .fc-editor-finish .fc-editor-eyebrow { color: #c5b3e2; }
+.fc-editor .fc-editor-finish strong { display: block; font-size: 19px; margin-top: 3px; }
+.fc-editor .fc-editor-finish p { margin: 5px 0 0; color: #d5cadf; font-size: 12px; }
+.fc-editor #fc-primary-action { flex: 0 0 auto; }
+.fc-editor #fc-primary-action .fc-editor-issue { display: inline-flex; align-items: center; justify-content: center; min-width: 150px; min-height: 48px; background: #fff; color: #4f2894; border: 1px solid #fff; font-weight: 750; border-radius: 10px; }
+.fc-editor .fc-editor-notice { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; margin: 0 0 16px; padding: 14px 18px; background: #fff9e9; border: 1px solid #eddda7; border-radius: 12px; color: #6c531b; font-size: 12px; }
+.fc-editor .fc-editor-notice .btn { margin-left: auto; font-size: 12px; min-height: 36px; padding: 8px 12px; }
+.fc-editor .fc-editor-sr-only { position: absolute; width: 1px; height: 1px; margin: -1px; padding: 0; overflow: hidden; clip: rect(0, 0, 0, 0); border: 0; }
+.fc-editor :is(button, a, summary):focus-visible { outline: 3px solid #8752df; outline-offset: 3px; }
+.fc-editor .fc-editor-dialog { max-width: min(920px, calc(100vw - 40px)); width: 920px; max-height: calc(100dvh - 40px); margin: auto; padding: 0; border: 0; border-radius: 18px; background: #fff; color: #302246; box-shadow: 0 30px 100px #22103e55; overflow-y: auto; }
+.fc-editor .fc-editor-dialog::backdrop { background: #1e143b99; backdrop-filter: blur(3px); }
+.fc-editor .fc-editor-dialog #fc-partida-panel { margin: 0; padding: 26px; border: 0; box-shadow: none; }
+.fc-editor .fc-editor-dialog-heading { display: flex; align-items: center; justify-content: space-between; gap: 15px; margin-bottom: 18px; }
+.fc-editor .fc-editor-dialog-heading h2 { margin: 5px 0 0; color: #302246; font-size: 23px; font-weight: 750; }
+.fc-editor .fc-editor-close { display: inline-grid; place-content: center; width: 36px; height: 36px; padding: 0; border: 1px solid #e5dcef; border-radius: 10px; background: #fff; color: #675573; font-size: 25px; line-height: 1; }
+.fc-editor .fc-editor-dialog-footer { display: flex; align-items: center; justify-content: flex-end; gap: 12px; padding-top: 22px; }
+.fc-editor .fc-editor-secondary { background: #fff; border: 1px solid #dfd5ec; color: #654d83; }
+.fc-editor .fc-editor-dialog .fc-capture-grid { gap: 16px; }
+.fc-editor .fc-editor-dialog .fc-field-total { padding: 12px; }
+.fc-editor .fc-editor-dialog .bootstrap-select .dropdown-menu { z-index: 1060; }
+.fc-editor .fc-editor-dialog .bootstrap-select .dropdown-menu.inner { max-height: 240px !important; overflow-y: auto; }
+.fc-editor .fc-editor-dialog .fc-field-unidad .form-control { background: #f7f5fa; }
+@media (max-width: 900px) {
+    .fc-editor .fc-editor-overview { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 18px; }
+    .fc-editor .fc-editor-recipient { grid-column: 1 / -1; }
+    .fc-editor .fc-editor-overview-total strong { font-size: 28px; }
+    .fc-editor .fc-editor-secondary-grid { grid-template-columns: minmax(0, 1fr); gap: 0; }
+}
+@media (max-width: 600px) {
+    #vista_fc_factura_modifica.fc-editor { padding: 0 0 20px; }
+    .fc-editor .fc-editor-heading { display: block; margin: 2px 0 18px; }
+    .fc-editor .fc-editor-heading h1 { font-size: 25px; }
+    .fc-editor .fc-editor-heading p { font-size: 12px; }
+    .fc-editor .fc-editor-link { display: inline-block; padding-top: 9px; }
+    .fc-editor .fc-editor-overview { padding: 18px; gap: 14px; }
+    .fc-editor .fc-editor-overview strong { font-size: 14px; }
+    .fc-editor .fc-editor-overview-total strong { font-size: 25px; }
+    .fc-editor .fc-editor-overview-total .fc-editor-eyebrow { letter-spacing: .06em; font-size: 9px; }
+    .fc-editor .fc-editor-overview .fc-editor-muted { font-size: 11px; }
+    .fc-editor .fc-editor-disclosure > summary { padding: 16px 14px; gap: 10px; }
+    .fc-editor .fc-editor-disclosure-hint { display: none; }
+    .fc-editor .fc-editor-disclosure > summary strong { font-size: 14px; }
+    .fc-editor .fc-editor-disclosure > summary strong + span { font-size: 11px; }
+    .fc-editor .fc-editor-disclosure-body { padding: 0 14px 16px; }
+    .fc-editor .fc-editor-lines { padding: 20px 14px 10px; }
+    .fc-editor .fc-editor-section-heading { align-items: flex-start; flex-wrap: wrap; gap: 14px; }
+    .fc-editor .fc-editor-section-heading h2 { font-size: 19px; }
+    .fc-editor .fc-editor-section-heading > .btn { width: 100%; }
+    .fc-editor .fc-editor-save { align-items: stretch; flex-direction: column; }
+    .fc-editor .fc-editor-save > .btn { width: 100%; }
+    .fc-editor .fc-editor-finish { padding: 19px 18px; align-items: stretch; flex-direction: column; gap: 16px; }
+    .fc-editor #fc-primary-action .fc-editor-issue { width: 100%; }
+    .fc-editor .fc-editor-dialog { max-width: calc(100vw - 20px); max-height: calc(100dvh - 20px); border-radius: 14px; }
+    .fc-editor .fc-editor-dialog #fc-partida-panel { padding: 20px 16px; }
+    .fc-editor .fc-editor-dialog-footer { flex-direction: column-reverse; align-items: stretch; }
+    .fc-editor .fc-editor-dialog-footer .btn { width: 100%; }
+    .fc-editor .fc-editor-dialog .form-control { font-size: 16px; }
+    .fc-editor .fc-editor-notice .btn { width: 100%; margin-left: 0; }
+}
+@media (prefers-reduced-motion: reduce) { .fc-editor * { scroll-behavior: auto !important; } }
+
+.fc-editor .fc-editor-feedback { padding: 13px 17px; margin: 0 0 16px; border: 1px solid #cddfcf; border-radius: 10px; background: #f2faf3; color: #315d38; font-size: 13px; line-height: 1.6; }
+.fc-editor .fc-editor-feedback-error { background: #fff3f2; border-color: #edccc8; color: #943c32; }
+
+.fc-editor .fc-editor-line-options { grid-column: 1 / -1; border: 1px solid #e8e0f0; border-radius: 10px; background: #fcfaff; min-width: 0; }
+.fc-editor .fc-editor-line-options > summary { cursor: pointer; padding: 12px 14px; color: #654686; font-size: 12px; }
+.fc-editor .fc-editor-line-options > summary strong { font-weight: 650; }
+.fc-editor .fc-editor-line-options > summary > span { display: block; margin: 5px 0 0 14px; color: #81708e; font-size: 11px; line-height: 1.6; overflow-wrap: anywhere; }
+.fc-editor .fc-editor-line-options > .fc-capture-grid { padding: 2px 14px 16px; }

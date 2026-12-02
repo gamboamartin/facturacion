@@ -55,6 +55,7 @@ sl_com_sucursal.change(function () {
     sl_cat_sat_uso_cfdi.val(cat_sat_uso_cfdi);
     sl_cat_sat_uso_cfdi.selectpicker('refresh');
 
+    revisar_forma_pago();
     change_moneda();
 
 });
@@ -69,50 +70,27 @@ let cat_sat_metodo_pago_id_sl = $("#cat_sat_metodo_pago_id");
 let cat_sat_forma_pago_id_sl = $("#cat_sat_forma_pago_id");
 
 let metodo_pago_permitido = <?php echo(json_encode((new \gamboamartin\cat_sat\models\_validacion())->metodo_pago_permitido)); ?>;
-let formas_pagos_permitidas = [];
-
-let cat_sat_metodo_pago_codigo = '';
-let cat_sat_forma_pago_codigo = '';
-
-cat_sat_metodo_pago_id_sl.change(function() {
-    cat_sat_metodo_pago_codigo = $('option:selected', this).data("cat_sat_metodo_pago_codigo");
-    formas_pagos_permitidas = metodo_pago_permitido[cat_sat_metodo_pago_codigo];
-
-    if(cat_sat_forma_pago_codigo !== ''){
-            let permitido = false;
-            $.each(formas_pagos_permitidas, function(i, item) {
-            if(item == cat_sat_forma_pago_codigo){
-            permitido = true;
-        }
-        });
-
-            if(!permitido){
-                cat_sat_metodo_pago_id_sl.val(null);
-            $('#myModal').modal('show')
-        }
-
+// Consultar la selección actual evita conservar datos de otro cliente o del estado inicial.
+function forma_pago_seleccionada_valida() {
+    const metodo = cat_sat_metodo_pago_id_sl.find('option:selected').attr('data-cat_sat_metodo_pago_codigo') || '';
+    const forma = cat_sat_forma_pago_id_sl.find('option:selected').attr('data-cat_sat_forma_pago_codigo') || '';
+    if (metodo === '' || forma === '') {
+        return true; // Los campos obligatorios validan por separado las selecciones vacías.
     }
+    const permitidas = metodo_pago_permitido[metodo] || [];
+    return permitidas.some(codigo => String(codigo) === String(forma));
+}
 
-
-});
-
-cat_sat_forma_pago_id_sl.change(function() {
-
-    cat_sat_forma_pago_codigo = $('option:selected', this).data("cat_sat_forma_pago_codigo");
-
-    let permitido = false;
-    $.each(formas_pagos_permitidas, function(i, item) {
-        if(item == cat_sat_forma_pago_codigo){
-            permitido = true;
-        }
-    });
-
-    if(!permitido){
-        cat_sat_forma_pago_id_sl.val(null);
-        $('#myModal').modal('show')
+function revisar_forma_pago() {
+    if (!forma_pago_seleccionada_valida()) {
+        cat_sat_forma_pago_id_sl.val(null).selectpicker('refresh');
+        $('#myModal').modal('show');
     }
+}
 
-});
+cat_sat_metodo_pago_id_sl.on('change', revisar_forma_pago);
+cat_sat_forma_pago_id_sl.on('change', revisar_forma_pago);
+revisar_forma_pago();
 
     function change_moneda(){
 

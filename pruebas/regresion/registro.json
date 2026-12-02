@@ -710,7 +710,7 @@
     {
       "id": "pdf_complemento_entrega",
       "ejecutor": "ejecutar_phpunit.py",
-      "comprobaciones_esperadas": 15,
+      "comprobaciones_esperadas": 16,
       "fuentes": {
         "orm/_pdf.php": "ecbde74dd952a090b0be9f63c92571d27a5307a0835665d80b48736b84332fa0",
         "controllers/_doctos.php": "69d838a88c30ff7281aacf3502c02baa6bd185196d28e98497c90c82b7030fef",
@@ -735,7 +735,8 @@
         "testFalloPosteriorAlPublicarRetiraAmbasRutas",
         "testErrorDeCargaNoDejaIntermedioHuerfano",
         "testErrorDeRegistroRetiraIntermedioSinBorrarCopiaDelCargador",
-        "testRutaRegistradaIgualAlIntermedioNuncaSeElimina"
+        "testRutaRegistradaIgualAlIntermedioNuncaSeElimina",
+        "testRenderizadorCompartidoRespetaProyectoYTipoDeDocumento"
       ]
     },
     {
@@ -780,6 +781,55 @@
         "testIdNoPositivoNoSeInterpretaComoAsesor",
         "testConfiguracionLegacyInvalidaNoActivaAsesor",
         "testIdNumericoLegacyConservado"
+      ]
+    },
+    {
+      "id": "usuarios_acceso",
+      "ejecutor": "ejecutar_phpunit.py",
+      "comprobaciones_esperadas": 8,
+      "fuentes": {
+        "orm/adm_usuario.php": "88c3f338abfbf435dd7891216d3e41cca7137347aa10fee583d955383abf9607",
+        "controllers/controlador_adm_usuario.php": "89edbd677afc5aff47b413b38c1032d031d77337f40f69fb2ab9fa6a4e5d57c2",
+        "pruebas/regresion/usuarios_acceso/soporte.php": "065206b3e95cf3c63db821a7336a8e93784bc76c81cd2ea0ac698c7b209fdd51"
+      },
+      "limites": "Contratos unitarios de contraseña, edición y conservación del perfil; no certifica SQL ni renderizado heredado.",
+      "clase_phpunit": "usuarios_acceso/PasswordUsuarioTest.php",
+      "casos": [
+        "testAltaHashCompatibleConLoginPreservaPerfil",
+        "testAltaTextoHexadecimalTambienSeHashea",
+        "testCambioDePasswordNoConfundeTextoHexadecimalConHash",
+        "testEdicionVaciaConservaPasswordYNoCambiaPerfil",
+        "testEstadoSinPasswordNoIntervieneLaCredencial",
+        "testFormularioAnteriorNoDuplicaHash",
+        "testRegistroAnteriorTextoPlanoSeNormalizaAlEditarPassword",
+        "testAltaSinPasswordRechazaSinIncluirSecretos"
+      ]
+    },
+    {
+      "id": "relaciones_candidatos",
+      "ejecutor": "ejecutar_phpunit.py",
+      "comprobaciones_esperadas": 14,
+      "fuentes": {
+        "controllers/_relaciones_base.php": "6ba552f13e8f57bcd5d2004da63c7a77934c7e1e08f5c8ba3c858a2e076d9e34",
+        "pruebas/regresion/relaciones_candidatos/soporte.php": "e8069ef47bc5a09c64a570150d73a12bb261c2372d19f2ab1f4e30c9d2da7240"
+      },
+      "limites": "Proyección de candidatos de relaciones con fc_nc_rel simulado y PDO sin conexión; cubre orígenes, grupos e identificadores. No certifica SQL real ni persistencia.",
+      "clase_phpunit": "relaciones_candidatos/RelacionCandidatosTest.php",
+      "casos": [
+        "testNotaConFacturasVinculadasYListaDeNotasVaciaExcluyeCandidato",
+        "testNotaSinVinculoConservaCandidatoYCreaCamposNativos",
+        "testNotaConsultaFcNcRelAunqueLaListaDeNotasEsteVacia",
+        "testNotaConsultaUnaVezAunqueLaListaContengaMuchosDocumentos",
+        "testConsultaNormalizaIdsSinTruncarBigint",
+        "testGrupoActualNoOcultaFacturaDeOtroGrupo",
+        "testNotasDelMismoOrigenUsanSuListaSinConsultarFacturas",
+        "testOrigenExternoNoConfundeFacturaConElMismoId",
+        "testFacturaNormalizaIdsYConservaSuPropiaClave",
+        "testComplementoConservaSuPropiaClave",
+        "testErrorDeConsultaSePropaga",
+        "testCandidatoSinIdValidoNoConsultaNiConfundeCero",
+        "testGrupoDeNotaInvalidoDevuelveErrorSinConsultar",
+        "testModeloDeEjecucionDistintoNoConsultaFcNcRel"
       ]
     }
   ],

@@ -6,7 +6,43 @@ use stdClass;
 
 class adm_usuario extends \gamboamartin\administrador\models\adm_usuario
 {
-   
+    /** Mantiene el contrato MD5 utilizado por el inicio de sesión existente. */
+    public function alta_bd(): array|stdClass
+    {
+        if (!isset($this->registro['password']) || !is_string($this->registro['password']) ||
+            $this->registro['password'] === '') {
+            return $this->error->error(mensaje: 'La contraseña es obligatoria', data: []);
+        }
+        $this->registro['password'] = md5($this->registro['password']);
+        return parent::alta_bd();
+    }
+
+    public function modifica_bd(array $registro, int $id, bool $reactiva = false): array|stdClass
+    {
+        if (array_key_exists('password', $registro)) {
+            if (!is_string($registro['password'])) {
+                return $this->error->error(mensaje: 'La contraseña debe ser texto', data: []);
+            }
+            if ($registro['password'] === '') {
+                unset($registro['password']);
+            } else {
+                $actual = $this->registro(registro_id: $id, columnas_en_bruto: true, retorno_obj: true);
+                if (errores::$error) {
+                    return $actual;
+                }
+                // Compatibilidad con formularios anteriores que reenviaban el hash almacenado.
+                $hash_actual = $actual->password ?? '';
+                if (is_string($hash_actual) && preg_match('/\A[a-f0-9]{32}\z/i', $hash_actual) === 1 &&
+                    hash_equals($hash_actual, $registro['password'])) {
+                    unset($registro['password']);
+                } else {
+                    $registro['password'] = md5($registro['password']);
+                }
+            }
+        }
+        return parent::modifica_bd(registro: $registro, id: $id, reactiva: $reactiva);
+    }
+
     public function valida_telefono(int $registro_id): array
     {
         $this->registro_id = $registro_id;

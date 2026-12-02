@@ -80,13 +80,24 @@ if($es_login){
     <?php } ?>
     <a class="btn btn-scoll-up color-secondary" id="btn-scroll-up"></a>
 
+    <script src="js/lib/imask-6.4.3.min.js?v=6.4.3" integrity="sha512-yJ3vm1HmQtcgeMtbUYCp7PuTLyjU+ffCnVNTuE1Uccv1BmkoaJIXt1EjBVGnscjCILc62hTJJJ2rJJBTcw8RjQ=="></script>
     <?php include $path_base_template.'java.php'; ?>
+    <?php if ($controlador->accion === 'lista' && in_array($controlador->seccion,
+        ['fc_factura', 'fc_nota_credito', 'fc_complemento_pago'], true)): ?>
+        <script src="js/descargas/acciones_lista.js?v=3"></script>
+        <script src="js/documentos/filtros-lista.js?v=1"></script>
+    <?php endif; ?>
     <?php
     if($data->js_view_aplica_include){
         include $data->js_view;
     }
     else{
-        echo $data->js_view;
+        $jsVista = $data->js_view;
+        if (in_array($controlador->seccion, ['fc_factura', 'fc_nota_credito', 'fc_complemento_pago'], true) && $controlador->accion === 'lista') {
+            // La vista renovada debe cargar sus manejadores actuales aunque el navegador tenga la versión anterior.
+            $jsVista = preg_replace('~(js/(?:fc_factura|fc_nota_credito|fc_complemento_pago)/lista\.js)(?=["\'])~', '$1?v=3', $jsVista);
+        }
+        echo $jsVista;
     }
     ?>
         <?php if (isset($controlador->datatables)):?>

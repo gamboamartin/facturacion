@@ -1,0 +1,34 @@
+.fc-document-task { --task-ink:#302246; --task-line:#e7dfef; color:var(--task-ink); max-width:1440px; margin:0 auto; padding:24px 16px 40px; }
+.fc-document-task .fc-task-heading { display:flex; align-items:flex-start; justify-content:space-between; gap:24px; margin-bottom:24px; }
+.fc-task-heading h1 { color:#302246; font-size:30px; font-weight:750; margin:8px 0 12px; }
+.fc-task-heading p { max-width:760px; color:#75657f; line-height:1.65; }
+.fc-task-eyebrow { color:#7332cc; letter-spacing:.1em; font-size:11px; font-weight:700; }
+.fc-document-task .main { background:transparent; padding:0; }
+.fc-document-task .container { width:100%; padding:0; }
+.fc-document-task .widget { border:1px solid var(--task-line); border-radius:18px; background:#fff; box-shadow:0 5px 20px #30224605; padding:24px; margin-bottom:24px; }
+.fc-document-task .fc-task-return { display:none; }
+.fc-document-task form.form-additional { display:flex; flex-wrap:wrap; gap:20px; }
+.fc-document-task form.form-additional > .control-group { float:none; width:100%; padding:0; margin:0; }
+.fc-document-task form.form-additional .control-label { float:none; width:100%; text-align:left; padding:0 0 8px; color:#302246; }
+.fc-document-task form.form-additional .controls { margin-left:0; width:100%; }
+.fc-document-task form.form-additional > .controls { display:flex; justify-content:flex-end; }
+.fc-document-task form.form-additional .form-control { min-height:46px; border:1px solid #dcd4e5; border-radius:10px; }
+.fc-document-task .btn { border-radius:9px; min-height:40px; padding:10px 16px; white-space:normal; }
+.fc-document-task .btn-success { background:#7332cc; color:#fff; border-color:#7332cc; }
+.fc-document-task nav .btn { background:#fff; color:#6530a6; border:1px solid #dcd4e5; }
+.fc-document-task .widget-mylistings { overflow-x:auto; }
+.fc-document-task table { min-width:560px; }
+.fc-document-task th { color:#302246; background:#f6f1fc; padding:12px; }
+.fc-document-task td { vertical-align:middle!important; padding:12px!important; overflow-wrap:anywhere; }
+.fc-document-task .fc-task-empty { border:1px dashed #dcd4e5; padding:20px; border-radius:12px; color:#75657f; }
+.fc-document-task :is(a,button,input,select):focus-visible { outline:3px solid #a36ada; outline-offset:3px; }
+.fc-document-task .bootstrap-select > .dropdown-toggle { min-height:46px; border:1px solid #dcd4e5; border-radius:10px; background:#fff!important; color:#302246!important; white-space:normal; }
+.fc-document-task .bootstrap-select .filter-option { white-space:normal; overflow-wrap:anywhere; }
+.fc-document-task .bootstrap-select .dropdown-menu { background:#fff; border:1px solid #e7dfef; border-radius:10px; }
+.fc-document-task .bootstrap-select .dropdown-menu li > a,.fc-document-task .bootstrap-select .dropdown-menu li > a span.text { color:#302246!important; }
+.fc-document-task .bootstrap-select .dropdown-menu li > a:hover,.fc-document-task .bootstrap-select .dropdown-menu li > a:focus { background:#f0e8fb!important; }
+.fc-document-task .bootstrap-select .dropdown-menu li.selected > a,.fc-document-task .bootstrap-select .dropdown-menu li.selected > a span.text { background:#7332cc!important; color:#fff!important; }
+.fc-document-task .bootstrap-select .dropdown-menu li.disabled > a { color:#75657f!important; background:#f6f3f9!important; }
+@media(max-width:700px) { .fc-document-task { padding:16px 12px; } .fc-document-task .fc-task-heading { flex-direction:column; gap:12px; } .fc-task-heading h1 { font-size:25px; } .fc-document-task .widget { padding:18px; } }
+.fc-document-task .top-title { padding:0; margin:0 0 20px; }
+.fc-document-task .top-title h1,.fc-document-task form.form-additional > .widget-header { display:none; }

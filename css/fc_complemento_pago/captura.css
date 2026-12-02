@@ -1,0 +1,691 @@
+/* Payment capture: scoped presentation, native forms and calculations stay intact. */
+.cp-capture {
+    --cp-ink: #302246;
+    --cp-muted: #75657f;
+    --cp-line: #e7dfef;
+    --cp-accent: #7332cc;
+    color: var(--cp-ink);
+    max-width: 1440px;
+    margin: 0 auto;
+    padding: 8px 16px 32px
+}
+.cp-capture [hidden] {
+    display: none!important
+}
+.cp-heading {
+    margin: 12px 0 24px
+}
+.cp-heading h1 {
+    font-size: 30px;
+    line-height: 1.2;
+    margin: 8px 0 10px;
+    color: var(--cp-ink);
+    font-weight: 750
+}
+.cp-heading p,.cp-section-heading p {
+    color: var(--cp-muted);
+    max-width: 750px;
+    line-height: 1.6;
+    margin: 0
+}
+.cp-eyebrow {
+    display: block;
+    font-size: 11px;
+    font-weight: 750;
+    letter-spacing: .1em;
+    color: #70587f
+}
+.cp-heading-editor,.cp-section-heading,.cp-capture-heading,.cp-payment-card-heading {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 20px
+}
+.cp-header-link {
+    color: #6530a6;
+    font-weight: 600;
+    white-space: nowrap
+}
+.cp-muted {
+    color: var(--cp-muted);
+    line-height: 1.55
+}
+.cp-steps {
+    display: grid;
+    grid-template-columns: repeat(3,minmax(0,1fr));
+    list-style: none;
+    padding: 18px 24px;
+    margin: 0 0 24px;
+    border: 1px solid var(--cp-line);
+    border-radius: 16px;
+    background: #fff;
+    gap: 24px
+}
+.cp-steps li {
+    display: flex;
+    align-items: center;
+    gap: 12px
+}
+.cp-steps li>span,.cp-step {
+    display: inline-grid;
+    place-items: center;
+    background: #f0e8fb;
+    color: #6430a0;
+    width: 34px;
+    height: 34px;
+    border-radius: 10px;
+    flex-shrink: 0
+}
+.cp-steps small {
+    display: block;
+    color: var(--cp-muted);
+    margin-top: 3px
+}
+.cp-steps [aria-current] {
+    color: #60309f
+}
+.cp-create-ready {
+    display: grid;
+    grid-template-columns: minmax(0,1fr) 310px;
+    align-items: start;
+    gap: 24px
+}
+.cp-create-fields {
+    min-width: 0
+}
+.cp-create-review {
+    position: sticky;
+    top: 90px;
+    padding: 24px;
+    background: #faf7ff;
+    border: 1px solid var(--cp-line);
+    border-radius: 16px
+}
+.cp-create-review h2 {
+    font-size: 22px;
+    margin: 10px 0 22px
+}
+.cp-summary {
+    margin: 0
+}
+.cp-summary>div {
+    padding: 12px 0;
+    border-bottom: 1px solid var(--cp-line)
+}
+.cp-summary dt {
+    font-size: 12px;
+    color: var(--cp-muted);
+    font-weight: 500
+}
+.cp-summary dd {
+    margin-top: 5px;
+    overflow-wrap: anywhere;
+    font-weight: 650
+}
+.cp-next {
+    font-size: 13px;
+    line-height: 1.6;
+    margin: 20px 0
+}
+.cp-next strong {
+    display: block
+}
+.cp-create-review .fc-alta-actions {
+    display: block;
+    margin: 0;
+    padding: 0;
+    border: 0;
+    background: none
+}
+.cp-create-review .btn-alta,.cp-create-review .controls {
+    margin: 0
+}
+.cp-create-review .btn {
+    width: 100%;
+    white-space: normal
+}
+.cp-submit-help {
+    font-size: 12px;
+    color: var(--cp-muted);
+    line-height: 1.5
+}
+.cp-overview {
+    display: grid;
+    grid-template-columns: 1.3fr 1fr .7fr;
+    gap: 24px;
+    padding: 22px 26px;
+    background: #fff;
+    border: 1px solid var(--cp-line);
+    border-radius: 16px;
+    margin-bottom: 22px
+}
+.cp-overview>div {
+    min-width: 0
+}
+.cp-overview strong {
+    display: block;
+    font-size: 20px;
+    line-height: 1.4;
+    margin: 7px 0;
+    overflow-wrap: anywhere
+}
+.cp-overview .cp-muted {
+    display: block;
+    font-size: 13px
+}
+.cp-disclosure {
+    border: 1px solid var(--cp-line);
+    border-radius: 14px;
+    background: #fff;
+    margin: 18px 0;
+    overflow: visible
+}
+.cp-disclosure>summary {
+    display: flex;
+    align-items: center;
+    gap: 14px;
+    padding: 20px;
+    cursor: pointer;
+    list-style: none
+}
+.cp-disclosure>summary:after {
+    content: '＋';
+    margin-left: auto;
+    font-size: 20px;
+    color: #754e9b
+}
+.cp-disclosure[open]>summary:after {
+    content: '−'
+}
+.cp-disclosure summary small,.cp-candidate-details>summary small,.cp-related-details>summary small {
+    display: block;
+    font-size: 12px;
+    font-weight: 400;
+    color: var(--cp-muted);
+    margin-top: 4px
+}
+.cp-disclosure-body {
+    padding: 8px 24px 24px
+}
+.cp-disclosure-body.widget {
+    margin: 0;
+    box-shadow: none;
+    border: 0;
+    background: transparent
+}
+.cp-header-save {
+    clear: both;
+    padding-top: 16px
+}
+.cp-feedback {
+    padding: 15px 20px;
+    border: 1px solid #d9c0f1;
+    border-radius: 12px;
+    background: #faf3ff;
+    color: #51306f;
+    line-height: 1.6
+}
+.cp-feedback .btn {
+    margin-left: 12px
+}
+.cp-section-heading {
+    margin: 30px 0 18px
+}
+.cp-section-heading h2 {
+    font-size: 24px;
+    margin: 8px 0
+}
+.cp-count {
+    display: inline-block;
+    background: #ede3fb;
+    color: #6530a6;
+    border-radius: 20px;
+    padding: 4px 10px;
+    font-size: 14px;
+    vertical-align: middle
+}
+.cp-payment-capture,.cp-payment-card {
+    background: #fff;
+    border: 1px solid var(--cp-line);
+    border-radius: 16px;
+    margin-bottom: 22px;
+    box-shadow: 0 4px 16px #34234506
+}
+.cp-payment-capture {
+    padding: 24px
+}
+.cp-capture-heading h2 {
+    margin: 6px 0 12px;
+    font-size: 24px
+}
+.cp-payment-fields {
+    display: grid;
+    grid-template-columns: repeat(2,minmax(0,1fr));
+    gap: 8px 20px;
+    margin-top: 20px
+}
+.cp-payment-fields>div {
+    float: none;
+    width: auto;
+    min-width: 0;
+    padding: 0
+}
+.cp-payment-fields input,.cp-payment-fields select,.cp-invoice-amount {
+    max-width: 100%
+}
+.cp-capture-footer {
+    display: flex;
+    justify-content: flex-end;
+    gap: 12px;
+    border-top: 1px solid var(--cp-line);
+    padding-top: 20px;
+    margin-top: 16px;
+    clear: both
+}
+.cp-secondary {
+    color: #60319b;
+    background: #fff;
+    border: 1px solid #d9cae8
+}
+.cp-close {
+    font-size: 28px;
+    color: #644e74;
+    background: #f4eefb;
+    border: 0;
+    border-radius: 9px;
+    width: 40px;
+    height: 40px;
+    line-height: 1
+}
+.cp-empty {
+    border: 1px dashed #d8c6e9;
+    border-radius: 14px;
+    background: #faf8fd;
+    padding: 28px;
+    text-align: center;
+    margin: 20px 0
+}
+.cp-empty strong {
+    font-size: 18px
+}
+.cp-empty p {
+    margin: 8px 0 0;
+    color: var(--cp-muted)
+}
+.cp-payment-card-heading {
+    padding: 22px 24px;
+    border-bottom: 1px solid var(--cp-line)
+}
+.cp-payment-card-heading h3 {
+    font-size: 22px;
+    margin: 7px 0
+}
+.cp-payment-card-heading p {
+    font-size: 13px;
+    margin: 0;
+    color: var(--cp-muted)
+}
+.cp-payment-amount {
+    text-align: right
+}
+.cp-payment-amount strong {
+    display: block;
+    font-size: 24px;
+    margin: 5px 0
+}
+.cp-payment-amount small {
+    color: var(--cp-muted)
+}
+.cp-candidate-details>summary,.cp-related-details>summary {
+    padding: 18px 24px;
+    cursor: pointer;
+    color: #533078
+}
+.cp-related-details {
+    border-top: 1px solid var(--cp-line)
+}
+.cp-payment-card-body {
+    padding: 0 24px 20px
+}
+.cp-table-scroll {
+    overflow: auto;
+    width: 100%;
+    border: 1px solid var(--cp-line);
+    border-radius: 10px
+}
+.cp-table-scroll table {
+    min-width: 730px;
+    width: 100%;
+    margin: 0
+}
+.cp-table-scroll th {
+    background: #f7f2fc;
+    color: #574368;
+    font-size: 12px;
+    white-space: normal;
+    padding: 13px!important
+}
+.cp-table-scroll td {
+    vertical-align: top!important;
+    padding: 14px 12px!important;
+    font-size: 13px
+}
+.cp-invoice-amount {
+    border: 1px solid #c7b7d7;
+    border-radius: 8px;
+    padding: 10px;
+    width: 120px;
+    color: var(--cp-ink);
+    background: #fff
+}
+.cp-invoice-table .selecciona {
+    width: 22px;
+    height: 22px;
+    accent-color: var(--cp-accent);
+    margin: 9px
+}
+.cp-reference-details {
+    max-width: 310px;
+    margin-top: 9px
+}
+.cp-reference-details summary {
+    color: #6530a6;
+    cursor: pointer;
+    font-size: 12px
+}
+.cp-reference-details dl {
+    font-size: 12px;
+    margin: 12px 0 0;
+    min-width: 220px
+}
+.cp-reference-details dl>div {
+    padding: 5px 0
+}
+.cp-reference-details dt {
+    color: var(--cp-muted);
+    font-weight: 500
+}
+.cp-reference-details dd {
+    overflow-wrap: anywhere;
+    margin: 3px 0
+}
+.cp-empty-cell {
+    text-align: center;
+    color: var(--cp-muted)
+}
+.cp-related-save {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 24px;
+    padding: 20px;
+    border: 1px solid var(--cp-line);
+    border-radius: 14px;
+    background: #fff
+}
+.cp-related-save p {
+    margin: 0;
+    color: var(--cp-muted);
+    max-width: 620px
+}
+.cp-secondary-actions .cp-disclosure-body {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 10px
+}
+.cp-secondary-actions .cp-disclosure-body>.row {
+    width: 100%
+}
+.cp-sr-only {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    padding: 0;
+    margin: -1px;
+    overflow: hidden;
+    clip: rect(0,0,0,0);
+    white-space: nowrap;
+    border: 0
+}
+.cp-capture :is(a,button,input,select,summary,[tabindex]):focus-visible {
+    outline: 3px solid #a36ada;
+    outline-offset: 3px
+}
+.cp-capture-dialog {
+    border: 1px solid var(--cp-line);
+    border-radius: 18px;
+    width: calc(100% - 32px);
+    max-width: 850px;
+    max-height: calc(100dvh - 40px);
+    padding: 0;
+    margin: auto;
+    overflow: auto;
+    color: var(--cp-ink);
+    box-shadow: 0 20px 80px #24123540
+}
+.cp-capture-dialog::backdrop {
+    background: #24133480;
+    backdrop-filter: blur(3px)
+}
+.cp-capture-dialog .cp-payment-capture {
+    border: 0;
+    box-shadow: none;
+    margin: 0;
+    padding: 28px
+}
+.cp-capture-dialog .bootstrap-select .dropdown-menu {
+    z-index: 1100;
+    max-width: 100%
+}
+.cp-capture-dialog .cp-feedback {
+    margin-top: 16px
+}
+.cp-invalid {
+    border-color: #b52b46!important
+}
+.cp-capture .cp-secondary-create {
+    margin: 16px 0
+}
+.cp-secondary-create>summary {
+    font-weight: 650;
+    padding: 18px 20px
+}
+.cp-secondary-create>section {
+    border: 0;
+    margin: 0
+}
+.cp-capture .btn {
+    min-height: 42px
+}
+.cp-capture .btn-success {
+    background: #7532cc;
+    border-color: #7532cc;
+    color: #fff
+}
+.cp-capture .btn-success:hover {
+    background: #5c24a5;
+    border-color: #5c24a5
+}
+
+@media(max-width:1000px) {
+    .cp-create-ready {
+        grid-template-columns: minmax(0,1fr) 270px
+    }
+    .cp-heading-editor {
+        align-items: flex-start;
+        flex-direction: column
+    }
+    .cp-overview {
+        gap: 16px;
+        padding: 20px
+    }
+    .cp-overview strong {
+        font-size: 18px
+    }
+    .cp-steps {
+        gap: 12px;
+        padding: 18px
+    }
+    .cp-steps small {
+        font-size: 11px
+    }
+
+}
+
+@media(max-width:720px) {
+    .cp-capture {
+        padding: 4px 8px 24px
+    }
+    .cp-heading h1 {
+        font-size: 25px
+    }
+    .cp-create-ready {
+        grid-template-columns: 1fr
+    }
+    .cp-create-review {
+        position: static
+    }
+    .cp-steps {
+        grid-template-columns: 1fr;
+        gap: 15px
+    }
+    .cp-overview {
+        grid-template-columns: 1fr 1fr
+    }
+    .cp-overview>div:first-child {
+        grid-column: 1/-1;
+        border-bottom: 1px solid var(--cp-line);
+        padding-bottom: 14px
+    }
+    .cp-section-heading {
+        flex-direction: column;
+        align-items: stretch
+    }
+    .cp-section-heading>.btn {
+        align-self: flex-start
+    }
+    .cp-payment-card-heading {
+        padding: 20px;
+        align-items: flex-start;
+        flex-direction: column
+    }
+    .cp-payment-amount {
+        text-align: left
+    }
+    .cp-payment-card-body {
+        padding: 0 12px 16px
+    }
+    .cp-candidate-details>summary,.cp-related-details>summary {
+        padding: 18px
+    }
+    .cp-disclosure-body {
+        padding: 6px 16px 20px
+    }
+    .cp-payment-fields {
+        grid-template-columns: 1fr
+    }
+    .cp-payment-capture {
+        padding: 20px
+    }
+    .cp-capture-footer,.cp-related-save {
+        flex-direction: column;
+        align-items: stretch
+    }
+    .cp-related-save .btn {
+        white-space: normal
+    }
+    .cp-feedback .btn {
+        display: block;
+        margin: 10px 0 0
+    }
+    .cp-capture-dialog {
+        max-height: calc(100dvh - 20px);
+        width: calc(100% - 16px)
+    }
+    .cp-capture-dialog .cp-payment-capture {
+        padding: 20px
+    }
+    .cp-capture input,.cp-capture select,.cp-capture textarea {
+        font-size: 16px!important
+    }
+    .cp-header-link {
+        white-space: normal
+    }
+    .cp-disclosure>summary {
+        padding: 16px
+    }
+
+}
+
+/* Native selects stay usable when progressive JavaScript is unavailable. */
+.cp-capture select.selectpicker {
+    display: block !important;
+}
+.cp-capture .bootstrap-select > select.selectpicker {
+    display: none !important;
+}
+
+/* The payment dialog shares the same controls as the rest of the editor. */
+.cp-capture .bootstrap-select > .dropdown-toggle {
+    min-height: 46px;
+    height: auto;
+    padding: 11px 34px 11px 14px;
+    border: 1px solid #dcd4e5;
+    border-radius: 10px;
+    background: #fff !important;
+    color: #302246 !important;
+    box-shadow: none;
+    white-space: normal;
+}
+.cp-capture .bootstrap-select .filter-option {
+    white-space: normal;
+    overflow-wrap: anywhere;
+    line-height: 1.5;
+}
+.cp-capture .bootstrap-select > .dropdown-toggle:hover,
+.cp-capture .bootstrap-select > .dropdown-toggle:focus {
+    border-color: #7332cc;
+    box-shadow: 0 0 0 3px #f0e8fb;
+}
+.cp-capture .bootstrap-select .dropdown-menu {
+    border: 1px solid #e7dfef;
+    border-radius: 10px;
+    background: #fff;
+    color: #302246;
+    box-shadow: 0 8px 24px #3022461a;
+}
+.cp-capture .bootstrap-select .dropdown-menu li > a,
+.cp-capture .bootstrap-select .dropdown-menu li > a span.text {
+    color: #302246 !important;
+}
+.cp-capture .bootstrap-select .dropdown-menu li > a:hover,
+.cp-capture .bootstrap-select .dropdown-menu li > a:focus {
+    background: #f0e8fb !important;
+    color: #302246 !important;
+}
+.cp-capture .bootstrap-select .dropdown-menu li.selected > a,
+.cp-capture .bootstrap-select .dropdown-menu li.active > a {
+    background: #7332cc !important;
+    color: #fff !important;
+}
+.cp-capture .bootstrap-select .dropdown-menu li.selected > a span.text,
+.cp-capture .bootstrap-select .dropdown-menu li.active > a span.text {
+    color: #fff !important;
+}
+.cp-capture .bootstrap-select.disabled > .dropdown-toggle,
+.cp-capture .bootstrap-select .dropdown-menu li.disabled > a,
+.cp-capture .bootstrap-select .dropdown-menu li.disabled > a span.text {
+    color: #75657f !important;
+    background: #f6f3f9 !important;
+}
+.cp-capture .bs-searchbox input {
+    border: 1px solid #dcd4e5;
+    border-radius: 8px;
+    background: #fff;
+    color: #302246;
+}
+.cp-capture-dialog .cp-payment-fields input {
+    border: 1px solid #dcd4e5;
+    border-radius: 10px;
+    min-height: 46px;
+}
