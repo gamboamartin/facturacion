@@ -2,6 +2,7 @@
 namespace base_movil\v1;
 
 use base\conexion;
+use base_movil\v1\src\app_archivo;
 use base_movil\v1\src\app_config;
 use base_movil\v1\src\app_dispositivo;
 use base_movil\v1\src\app_push;
@@ -40,6 +41,7 @@ ini_set('display_errors', '0');
 ini_set('log_errors', '1');
 
 require 'vendor/autoload.php';
+require_once __DIR__ . '/src/app_archivo.php';
 require_once __DIR__ . '/src/app_config.php';
 require_once __DIR__ . '/src/app_dispositivo.php';
 require_once __DIR__ . '/src/app_screens.php';
@@ -65,6 +67,7 @@ $rutas = array(
     'envia_notificacion_prueba' => app_push::class,
     'valida_dispositivo' => app_dispositivo::class,
     'sincroniza_incidencias' => app_dispositivo::class,
+    'sube_archivo' => app_archivo::class,
 );
 
 if (!isset($rutas[$method])) {
