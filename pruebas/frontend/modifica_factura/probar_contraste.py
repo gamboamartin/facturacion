@@ -19,10 +19,13 @@ class ContrasteModificaFactura(unittest.TestCase):
   for fg,bg in [('#302246','#fff'),('#302246','#f0e9ff'),('#fff','#7138e2'),('#6d6579','#fff')]:
    self.assertIn('color: '+fg+';',css);self.assertIn('background: '+bg+';',css)
    a,b=sorted([lum(fg),lum(bg)]);self.assertGreaterEqual((b+.05)/(a+.05),4.5)
- def test_vista_solo_version_css(self):
-  p=ROOT/'views/fc_factura/modifica.php'
-  nueva_captura="            <?php include __DIR__ . '/../../templates/inputs/fc_factura/informacion_global.php'; ?>\n"
-  self.assertEqual(p.read_text().count(nueva_captura),1)
-  vista=p.read_text().replace(nueva_captura,'').replace('modifica.css?v=3','modifica.css?v=2').replace(' id="vista_fc_factura_modifica"','')
-  self.assertEqual(vista,(HISTORICO/p.relative_to(ROOT)).read_text())
+ def test_vista_conserva_contraste_y_contrato_del_formulario(self):
+  # El rediseño funcional sustituye la antigua restricción de cambiar solo CSS.
+  # Las reglas de contraste anteriores siguen verificadas en los otros dos casos.
+  vista=(ROOT/'views/fc_factura/modifica.php').read_text()
+  self.assertIn('css/fc_factura/modifica.css?v=',vista)
+  self.assertIn('$controlador->link_modifica_bd',vista)
+  self.assertIn('method="post"',vista)
+  self.assertIn('id="vista_fc_factura_modifica"',vista)
+  self.assertIn('$controlador->inputs->registro_id',vista)
 if __name__=='__main__':unittest.main()

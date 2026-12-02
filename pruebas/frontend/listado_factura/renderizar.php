@@ -14,11 +14,13 @@ namespace gamboamartin\facturacion\models {
     }
 }
 namespace {
+    $section=getenv('QA_SECTION')?:'fc_factura';if(!in_array($section,['fc_factura','fc_nota_credito','fc_complemento_pago'],true))throw new \RuntimeException('Sección inválida');
     $root=getenv('QA_ROOT');if(!$root||!is_file($root.'/views/fc_factura/lista.php'))throw new \RuntimeException('QA_ROOT inválido');
-    $controlador=new \stdClass();$controlador->seccion_titulo='Facturas QA';$controlador->link=new \stdClass();
+    $controlador=new \stdClass();$controlador->seccion_titulo=['fc_factura'=>'Facturas QA','fc_nota_credito'=>'Notas de crédito QA','fc_complemento_pago'=>'Complementos de pago QA'][$section];$controlador->link=new \stdClass();
     $controlador->link_exportar_xls='/index.php?seccion=fc_factura&accion=exportar_xls&session_id=QA&adm_menu_id=44';
     $controlador->acciones_visibles_permitidas=[(object)['boton'=>'<a class="btn btn-success" href="index.php?seccion=fc_factura&amp;accion=alta&amp;session_id=QA&amp;adm_menu_id=44">Nueva factura</a>']];
-    if(getenv('QA_LIMITED')!=='1')$controlador->acciones_visibles_permitidas[]=(object)['boton'=>'<a class="btn btn-warning" href="index.php?seccion=fc_factura&amp;accion=timbrado_masivo&amp;session_id=QA&amp;adm_menu_id=44">Timbrado masivo</a>'];
+    if(getenv('QA_LIMITED')!=='1'&&$section==='fc_factura')$controlador->acciones_visibles_permitidas[]=(object)['boton'=>'<a class="btn btn-warning" href="index.php?seccion=fc_factura&amp;accion=timbrado_masivo&amp;session_id=QA&amp;adm_menu_id=44">Timbrado masivo</a>'];
     echo '<!doctype html><html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"></head><body>';
-    include $root.'/views/fc_factura/lista.php';echo '</body></html>';
+    foreach($controlador->acciones_visibles_permitidas as$accion)$accion->boton=str_replace('seccion=fc_factura','seccion='.$section,$accion->boton);
+    include $root.'/views/'.$section.'/lista.php';echo '</body></html>';
 }

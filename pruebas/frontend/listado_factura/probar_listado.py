@@ -19,10 +19,10 @@ class ListadoFactura(unittest.TestCase):
         with tempfile.TemporaryDirectory(prefix='qa-listado-factura-')as tmp:
             Path(tmp,'mensajes.php').write_text('')
             pages={}
-            for key,limited in [('normal','0'),('limited','1')]:
-                run=subprocess.run(['php',str(HERE/'renderizar.php')],cwd=ROOT,env={**os.environ,'QA_ROOT':str(ROOT),'QA_STUB_TEMPLATES':tmp,'QA_LIMITED':limited},capture_output=True,text=True,timeout=20)
+            for key,limited in [('normal','0'),('limited','1'),('fc_nota_credito','0'),('fc_complemento_pago','0')]:
+                run=subprocess.run(['php',str(HERE/'renderizar.php')],cwd=ROOT,env={**os.environ,'QA_ROOT':str(ROOT),'QA_STUB_TEMPLATES':tmp,'QA_LIMITED':limited,'QA_SECTION':key if key.startswith('fc_')else'fc_factura'},capture_output=True,text=True,timeout=20)
                 self.assertEqual(run.returncode,0,run.stderr);self.assertNotIn('Warning:',run.stdout);pages[key]=run.stdout
-        resources={str(p.relative_to(ROOT)):p.read_text()for folder in ['css/fc_factura','js/fc_factura','js/descargas']for p in(ROOT/folder).glob('*')if p.suffix in ['.css','.js']}
+        resources={str(p.relative_to(ROOT)):p.read_text()for folder in ['css/fc_factura','js/fc_factura','js/descargas','js/documentos','js/fc_nota_credito','js/fc_complemento_pago']for p in(ROOT/folder).glob('*')if p.suffix in ['.css','.js']}
         entry={'pages':pages,'resources':resources,'overrides_css':(ROOT/'css/overrides.css').read_text(),'icons_css':(ROOT/'css/lib/bootstrap-icons-1.11.3/bootstrap-icons.min.css').read_text(),'fonts':{p.name:base64.b64encode(p.read_bytes()).decode()for p in(ROOT/'css/lib/bootstrap-icons-1.11.3/fonts').glob('*.woff*')},'base_js':(ROOT/'js/base.js').read_text(),
             'jquery':(vendor/'gamboa.martin/template_1/assets/js/jquery-2.2.1.min.js').read_text(),
             'datatable':(vendor/'gamboa.martin/template_1/node_modules/datatables.net/js/jquery.dataTables.min.js').read_text(),

@@ -112,6 +112,14 @@ sl_com_sucursal.change(function () {
 ejecuciones_partida(entidad_factura,entidad_partida);
 
 btn_alta_partida.click(function () {
+    const boton = $(this);
+    if (boton.prop('disabled') || sl_com_producto.is(':disabled')) return false;
+    const etiqueta = boton.text();
+    function errorCaptura(mensaje) {
+        if (document.getElementById('nc-editor-status')) {
+            document.dispatchEvent(new CustomEvent('nc:partida-error', {detail: {mensaje: mensaje}}));
+        } else alert(mensaje);
+    }
 
     let cantidad = txt_cantidad.val();
     let valor_unitario = txt_valor_unitario.val();
@@ -122,28 +130,28 @@ btn_alta_partida.click(function () {
     let cat_sat_conf_imps_id = sl_cat_sat_conf_imps_id.val();
     let registro_id = hidden_registro_id.val();
 
-    if(cantidad <=0.0){
-        alert('La cantidad debe ser mayor a 0');
+    if (!Number.isFinite(Number(cantidad)) || Number(cantidad) <= 0) {
+        errorCaptura('La cantidad debe ser mayor a 0');
         txt_cantidad.focus();
         return false;
     }
-    if(valor_unitario <= 0.0){
-        alert('La valor unitario debe ser mayor a 0');
+    if (!Number.isFinite(Number(valor_unitario)) || Number(valor_unitario) <= 0) {
+        errorCaptura('La valor unitario debe ser mayor a 0');
         txt_valor_unitario.focus();
         return false;
     }
     if(com_producto_id === ''){
-        alert('La seleccione un producto');
+        errorCaptura('La seleccione un producto');
         sl_com_producto.focus();
         return false;
     }
     if(cat_sat_conf_imps_id === ''){
-        alert('La seleccione una Configuracion');
+        errorCaptura('La seleccione una Configuracion');
         sl_cat_sat_conf_imps_id.focus();
         return false;
     }
     if(descripcion === ''){
-        alert('Integre una descripcion');
+        errorCaptura('Integre una descripcion');
         txt_descripcion.focus();
         return false;
     }
@@ -157,7 +165,7 @@ btn_alta_partida.click(function () {
 
     if(aplica_predial === 'activo'){
         if(txt_cuenta_predial.val() === ''){
-            alert('Agregue una cuenta predial');
+            errorCaptura('Agregue una cuenta predial');
             txt_cuenta_predial.focus();
             return false;
         }
@@ -165,6 +173,7 @@ btn_alta_partida.click(function () {
 
 
 
+    boton.prop('disabled', true).text('Agregando…');
     let url = get_url(entidad_partida,"alta_bd", {});
     $.ajax({
         // la URL para la petición
@@ -177,6 +186,7 @@ btn_alta_partida.click(function () {
 
         // especifica si será una petición POST o GET
         type : 'POST',
+        dataType: 'json',
 
         // el tipo de información que se espera de respuesta
 
@@ -187,18 +197,25 @@ btn_alta_partida.click(function () {
             // The ORM returns the refreshed NC header after regenerating totals.
             // Validate before clearing the entry form or changing displayed amounts.
             if (!json || (json.error && json.error !== '0')) {
-                alert(json && json.mensaje ? json.mensaje : 'No fue posible agregar la partida');
+                errorCaptura('No se pudo agregar el concepto. La captura se conservó; revisa los datos e intenta de nuevo.');
                 return false;
             }
             const totales = nc_totales_respuesta(json);
-            if (!totales) {
-                alert('La respuesta no contiene los totales esperados. Recarga la nota antes de volver a agregar la partida.');
+            const fila = json.registro_puro;
+            const producto = json.registro_obj;
+            const decimal = valor => (typeof valor === 'number' && Number.isFinite(valor)) ||
+                (typeof valor === 'string' && /^[+-]?(?:\d+(?:\.\d*)?|\.\d+)$/.test(valor.trim()) && Number.isFinite(Number(valor)));
+            const importes = ['cantidad','valor_unitario','descuento','sub_total_base','sub_total','total_traslados','total_retenciones','total'];
+            const datosProducto = ['com_producto_codigo','cat_sat_unidad_descripcion','cat_sat_obj_imp_descripcion'];
+            if (!totales || !fila || !producto || !/^[1-9][0-9]*$/.test(String(json.registro_id)) ||
+                String(fila.id) !== String(json.registro_id) || typeof fila.descripcion !== 'string' ||
+                !importes.every(campo => decimal(fila[campo])) || !datosProducto.every(campo => typeof producto[campo] === 'string')) {
+                errorCaptura('No se pudo confirmar el guardado del concepto. La captura se conservó; revisa la nota antes de volver a agregarlo.');
                 return false;
             }
             Object.keys(totales).forEach(function(campo) {
                 $(".form-main form.form-additional").first().find('[id="' + campo + '"]').val(totales[campo]);
             });
-            alert(json.mensaje);
 
             sl_com_producto.val(-1);
             sl_com_producto.selectpicker('refresh');
@@ -212,7 +229,11 @@ btn_alta_partida.click(function () {
 
             let fc_partida_id = json.registro_id;
 
-            let td_fc_partida_descripcion_html = td_fc_partida_descripcion(json);
+            const escapar = valor => String(valor).replace(/[&<>"']/g,
+                caracter => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[caracter]));
+            const datosHtml = {registro_puro: {...fila, descripcion: escapar(fila.descripcion)},
+                registro_obj: Object.fromEntries(datosProducto.map(campo => [campo, escapar(producto[campo])]))};
+            let td_fc_partida_descripcion_html = td_fc_partida_descripcion(datosHtml);
 
 
             let td_fc_partida_cantidad =td_input('fc_partida_cantidad','cantidad',json.registro_puro.cantidad);
@@ -232,7 +253,7 @@ btn_alta_partida.click(function () {
             let tr_tags =tr_tags_partida();
             let tr_inputs_montos = "<tr class='tr_data_partida'>"+td_fc_partida_cantidad+td_fc_partida_valor_unitario+td_fc_partida_importe+td_fc_partida_descuento+"</tr>";
 
-            let tr_data_producto_html = tr_data_producto(json);
+            let tr_data_producto_html = tr_data_producto(datosHtml);
             let tr_montos = tr_inputs_montos+"<tr>"+td_fc_partida_sub_total+td_fc_partida_traslados+td_fc_partida_retenciones+td_fc_partida_total+"</tr>";
             let tr_buttons = "<tr class='tr_elimina_partida'>"+
                 "<td colspan='5' class='td_elimina_partida'>"+
@@ -246,10 +267,11 @@ btn_alta_partida.click(function () {
                 "</tbody>" +
                 "</table>"+
                 "</form>";
-            console.log(json.registro_obj);
             $("#row-partida").prepend(table_full);
 
             ejecuciones_partida(entidad_factura,entidad_partida);
+            document.dispatchEvent(new CustomEvent('nc:partida-agregada'));
+            if (!document.getElementById('nc-editor-status')) alert('Concepto agregado correctamente');
 
         },
 
@@ -258,22 +280,13 @@ btn_alta_partida.click(function () {
         // el objeto de la petición en crudo y código de estatus de la petición
         error : function(xhr, status) {
 
-            alert('Disculpe, existió un problema');
-            console.log(xhr);
-            console.log(status);
-            sl_com_producto.val(-1);
-            sl_com_producto.selectpicker('refresh');
-            txt_descripcion.val('');
-            txt_cantidad.val(0);
-            txt_valor_unitario.val(0);
-            txt_subtotal.val(0);
-            txt_total.val(0);
+            errorCaptura('No se pudo guardar el concepto. La captura se conservó; vuelve a intentarlo.');
 
         },
 
         // código a ejecutar sin importar si la petición falló o no
         complete : function(xhr, status) {
-            //alert('Petición realizada');
+            boton.prop('disabled', false).text(etiqueta);
         }
     });
 

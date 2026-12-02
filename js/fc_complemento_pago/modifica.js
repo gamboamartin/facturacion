@@ -1,21 +1,9 @@
-let selecciona = $(".selecciona");
-
-selecciona.click(function () {
-    let fc_factura_id = $(this).val();
-    let fc_factura_id_txt = $("#"+fc_factura_id);
-    let checked = false;
-    let saldo = $( this ).data( "saldo" );
-    let total_pagos_hidden = $("#total_pagos");
-    let total_pagos = total_pagos_hidden.val();
-    if( $(this).prop('checked') ) {
-        checked = true;
-    }
-    if(!checked){
-        fc_factura_id_txt.val(0);
-    }
-    else{
-        fc_factura_id_txt.val(saldo);
-    }
-
-
+/* Copiar el saldo del documento seleccionado únicamente a la fila del pago actual. */
+$(document).on('change.cpMontoRelacionado', '.selecciona', function () {
+    var checkbox = $(this);
+    var monto = checkbox.closest('tr').find('input[name^="monto["]').first();
+    if (checkbox.is(':disabled') || !monto.length || monto.is(':disabled,[readonly]')) return;
+    var saldo = checkbox.attr('data-saldo');
+    if (checkbox.prop('checked') && typeof saldo !== 'string') return;
+    monto.val(checkbox.prop('checked') ? saldo : '0').trigger('input');
 });

@@ -4,13 +4,14 @@
     function iniciarAcciones() {
         const root = document.getElementById('fc-invoice-list');
         if (!root) return;
+        const nombreDocumento = root.dataset.fcDocumentTitle || 'Factura';
         const nativeDialog = typeof HTMLDialogElement !== 'undefined' && typeof HTMLDialogElement.prototype.showModal === 'function';
         const dialog = document.createElement(nativeDialog ? 'dialog' : 'section');
         dialog.id = 'fc-list-actions-dialog';
         dialog.className = 'fc-list-actions-dialog';
         dialog.setAttribute('aria-labelledby', 'fc-list-actions-title');
         if (!nativeDialog) { dialog.hidden = true; dialog.setAttribute('role', 'region'); }
-        dialog.innerHTML = '<header class="fc-list-dialog-heading"><div><span class="fc-list-eyebrow">ACCIONES DE LA FACTURA</span><h2 id="fc-list-actions-title">Factura</h2><p>Elige lo que necesitas hacer con este comprobante.</p></div><button type="button" class="fc-list-dialog-close" data-fc-list-close aria-label="Cerrar acciones de la factura">×</button></header>' +
+        dialog.innerHTML = '<header class="fc-list-dialog-heading"><div><span class="fc-list-eyebrow">ACCIONES DEL COMPROBANTE</span><h2 id="fc-list-actions-title">Factura</h2><p>Elige lo que necesitas hacer con este comprobante.</p></div><button type="button" class="fc-list-dialog-close" data-fc-list-close aria-label="Cerrar acciones del comprobante">×</button></header>' +
             '<div class="fc-list-dialog-search"><label for="fc-list-actions-search">Buscar una acción</label><input id="fc-list-actions-search" type="search" placeholder="Ej. descargar, correo o timbrar…" autocomplete="off"><p id="fc-list-actions-count" role="status" aria-live="polite"></p></div>' +
             '<div id="fc-list-actions-content" class="fc-list-actions-content"></div><p id="fc-list-actions-empty" class="fc-list-actions-empty" hidden>No encontramos acciones con esa búsqueda.</p>';
         root.appendChild(dialog);
@@ -20,8 +21,8 @@
         const count = dialog.querySelector('#fc-list-actions-count');
         const empty = dialog.querySelector('#fc-list-actions-empty');
         const groups = [
-            ['gestion', 'Trabajar con la factura'], ['documentos', 'Archivos y descargas'],
-            ['correos', 'Correos y envío'], ['otros', 'Otras opciones'], ['eliminar', 'Eliminar factura']
+            ['gestion', 'Trabajar con el comprobante'], ['documentos', 'Archivos y descargas'],
+            ['correos', 'Correos y envío'], ['otros', 'Otras opciones'], ['eliminar', 'Eliminar comprobante']
         ];
         let opener = null;
         let folio = '';
@@ -45,7 +46,7 @@
                 section.hidden = !Array.from(section.querySelectorAll('.fc-list-action-item')).some(function (item) { return !item.hidden; });
             });
             empty.hidden = visibles !== 0;
-            count.textContent = termino ? visibles + ' de ' + items.length + ' acciones' : items.length + (items.length === 1 ? ' acción en esta factura' : ' acciones en esta factura');
+            count.textContent = termino ? visibles + ' de ' + items.length + ' acciones' : items.length + (items.length === 1 ? ' acción en este comprobante' : ' acciones en este comprobante');
         }
         function devolverFoco() {
             function visible(selector) {
@@ -69,7 +70,7 @@
             event.preventDefault();
             opener = button;
             folio = row.getAttribute('data-fc-folio') || '';
-            title.textContent = folio ? 'Factura ' + folio : 'Acciones de la factura';
+            title.textContent = nombreDocumento + (folio ? ' ' + folio : '');
             content.replaceChildren();
             const authorized = Array.from(template.content.querySelectorAll('a[href][data-fc-action]'));
             groups.forEach(function (group) {
@@ -108,7 +109,7 @@
             if (!link) return;
             if (link.getAttribute('aria-disabled') === 'true') { event.preventDefault(); return; }
             if (/^elimina(?:_|$)/.test(link.dataset.fcAction || '')) {
-                const factura = folio ? 'la factura ' + folio : 'esta factura';
+                const factura = folio ? 'el comprobante ' + folio : 'este comprobante';
                 if (!window.confirm('¿Quieres eliminar ' + factura + '? Revisa que sea el comprobante correcto antes de continuar.')) event.preventDefault();
             }
         });

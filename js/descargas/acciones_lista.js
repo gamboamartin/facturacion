@@ -5,11 +5,13 @@
     var seccion = consulta.get('seccion');
     if (['fc_factura', 'fc_nota_credito', 'fc_complemento_pago'].indexOf(seccion) === -1
         || consulta.get('accion') !== 'lista' || typeof window.asigna_columnDefs !== 'function') return;
-    var esFactura = seccion === 'fc_factura';
+    var nombres = {fc_factura: ['factura', 'facturas'], fc_nota_credito: ['nota de crédito', 'notas de crédito'], fc_complemento_pago: ['complemento de pago', 'complementos de pago']};
+    var singular = nombres[seccion][0];
+    var plural = nombres[seccion][1];
     var etiquetas = {
-        modifica: 'Abrir factura', descargar_por_separado: 'Descargar XML y PDF',
-        elimina: 'Eliminar factura', elimina_bd: 'Eliminar factura',
-        timbra_xml: 'Timbrar factura', cancela: 'Cancelar factura', cancela_bd: 'Cancelar factura',
+        modifica: 'Abrir ' + singular, descargar_por_separado: 'Descargar XML y PDF',
+        elimina: 'Eliminar ' + singular, elimina_bd: 'Eliminar ' + singular,
+        timbra_xml: 'Timbrar ' + singular, cancela: 'Cancelar ' + singular, cancela_bd: 'Cancelar ' + singular,
         descarga_xml: 'Descargar XML', descarga_pdf: 'Descargar PDF',
         descargar_zip: 'Descargar ZIP', descargar_zip_xml: 'Descargar ZIP',
         envia_por_correo: 'Enviar por correo', agrega_correo: 'Agregar correos'
@@ -54,7 +56,7 @@
         if (!acciones.length) return '<span class="fc-list-no-actions">Sin acciones disponibles</span>';
         var contenedor = document.createElement('div');
         contenedor.className = 'fc-list-row-actions';
-        contenedor.dataset.fcFolio = String(row.fc_factura_folio || row.folio || 'Factura');
+        contenedor.dataset.fcFolio = String(row[seccion + '_folio'] || row.folio || '');
         ['modifica', 'descargar_por_separado'].forEach(function (clave) {
             var original = acciones.find(function (enlace) { return enlace.dataset.fcAction === clave; });
             if (!original) return;
@@ -77,14 +79,14 @@
         contenedor.appendChild(fuente);
         return contenedor.outerHTML;
     }
-    if (esFactura && window.jQuery && window.jQuery.fn.dataTable) {
+    if (window.jQuery && window.jQuery.fn.dataTable) {
         window.jQuery.extend(true, window.jQuery.fn.dataTable.defaults, {language: {
-            processing: 'Consultando facturas…', search: 'Buscar:', searchPlaceholder: 'Folio, cliente o RFC',
-            lengthMenu: 'Mostrar _MENU_ facturas', info: '_START_–_END_ de _TOTAL_ facturas',
-            infoEmpty: 'Sin facturas para mostrar', infoFiltered: '(filtradas de _MAX_)',
-            zeroRecords: 'No hay facturas que coincidan con la búsqueda.', emptyTable: 'Todavía no hay facturas para mostrar.',
+            processing: 'Consultando ' + plural + '…', search: 'Buscar:', searchPlaceholder: 'Folio, cliente o RFC',
+            lengthMenu: 'Mostrar _MENU_ ' + plural, info: '_START_–_END_ de _TOTAL_ ' + plural,
+            infoEmpty: 'Sin ' + plural + ' para mostrar', infoFiltered: '(filtradas de _MAX_)',
+            zeroRecords: 'No hay ' + plural + ' que coincidan con la búsqueda.', emptyTable: 'Todavía no hay ' + plural + ' para mostrar.',
             paginate: {first: 'Primera', last: 'Última', next: 'Siguiente', previous: 'Anterior'},
-            select: {rows: {'_': '%d facturas seleccionadas', '0': '', '1': '1 factura seleccionada'}}
+            select: {rows: {'_': '%d comprobantes seleccionados', '0': '', '1': '1 comprobante seleccionado'}}
         }});
         window.jQuery(document).on('preInit.dt.fcListaSegura', function (_evento, settings) {
             var tabla = settings.nTable;
@@ -141,11 +143,11 @@
             var acciones = definicion.rendered.slice();
             var posicion = acciones.indexOf('descargar_por_separado');
             if (posicion > 0) acciones.unshift(acciones.splice(posicion, 1)[0]);
-            if (esFactura) menus[indice] = acciones.slice();
+            menus[indice] = acciones.slice();
             return Object.assign({}, definicion, {rendered: acciones});
         });
         var resultado = asignar(ordenadas);
-        if (esFactura) Object.keys(menus).forEach(function (indice) {
+        Object.keys(menus).forEach(function (indice) {
             resultado[indice].render = function (data, tipo, row, meta) {
                 return tipo === 'display' ? renderAcciones(row, menus[indice]) : '';
             };

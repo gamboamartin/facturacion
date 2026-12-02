@@ -5,6 +5,10 @@
         const root = document.getElementById('fc-invoice-list');
         const table = root ? root.querySelector('table.datatable') : null;
         if (!table) return;
+        const seccion = root.dataset.fcDocumentSection || 'fc_factura';
+        const singular = root.dataset.fcDocumentSingular || 'factura';
+        const plural = root.dataset.fcDocumentPlural || 'facturas';
+        const nuevo = root.dataset.fcDocumentNew || 'Nueva factura';
         const status = root.querySelector('#fc-list-table-status');
         const filterCount = root.querySelector('#fc-list-filter-count');
         const retry = root.querySelector('#fc-list-retry');
@@ -30,20 +34,20 @@
             if (!dt) return;
             const info = dt.page.info();
             const total = info ? info.recordsDisplay : null;
-            if (typeof total === 'number' && Number.isFinite(total)) mensaje(total + (total === 1 ? ' factura encontrada' : ' facturas encontradas'), false);
+            if (typeof total === 'number' && Number.isFinite(total)) mensaje(total + ' ' + (total === 1 ? singular : plural), false);
             else mensaje('Consulta de facturas', false);
             root.querySelectorAll('.dataTables_filter input').forEach(function (input) {
-                input.setAttribute('aria-label', 'Buscar en el listado de facturas');
+                input.setAttribute('aria-label', 'Buscar en el listado de ' + plural);
                 input.setAttribute('placeholder', 'Buscar en la lista…');
             });
-            root.querySelectorAll('.dataTables_length select').forEach(function (select) { select.setAttribute('aria-label', 'Facturas por página'); });
+            root.querySelectorAll('.dataTables_length select').forEach(function (select) { select.setAttribute('aria-label', 'Comprobantes por página'); });
             // El contenedor original también recibe controles DataTables. Desplaza solo la tabla.
             if (!table.parentElement.classList.contains('fc-list-scroll-region')) {
                 const scroll = document.createElement('div');
                 scroll.className = 'fc-list-scroll-region';
                 scroll.setAttribute('tabindex', '0');
                 scroll.setAttribute('role', 'region');
-                scroll.setAttribute('aria-label', 'Tabla de facturas. Desplaza horizontalmente para ver todas las columnas.');
+                scroll.setAttribute('aria-label', 'Tabla de comprobantes. Desplaza horizontalmente para ver todas las columnas.');
                 table.before(scroll);
                 scroll.appendChild(table);
             }
@@ -51,8 +55,8 @@
         root.querySelectorAll('.fc-list-header-actions a[href]').forEach(function (link) {
             try {
                 const url = new URL(link.href, window.location.href);
-                if (url.searchParams.get('seccion') !== 'fc_factura') return;
-                if (url.searchParams.get('accion') === 'alta') { link.textContent = '＋ Nueva factura'; link.classList.add('fc-list-new-invoice'); }
+                if (url.searchParams.get('seccion') !== seccion) return;
+                if (url.searchParams.get('accion') === 'alta') { link.textContent = '＋ ' + nuevo; link.classList.add('fc-list-new-invoice'); }
                 if (url.searchParams.get('accion') === 'lista') link.classList.add('fc-list-current-link');
             } catch (_) { /* Un enlace personalizado conserva su presentación original. */ }
         });
@@ -70,7 +74,7 @@
         }, true);
         if (window.jQuery) {
             window.jQuery(table).on('draw.dt.fcList init.dt.fcList', actualizar)
-                .on('preXhr.dt.fcList', function () { mensaje('Consultando facturas…', false); })
+                .on('preXhr.dt.fcList', function () { mensaje('Consultando comprobantes…', false); })
                 .on('xhr.dt.fcList', function () { window.setTimeout(actualizar, 0); });
         }
         actualizar();

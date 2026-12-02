@@ -21,6 +21,8 @@ function row(id){
 const rows=Array.from({length:24},(_,i)=>row(i+1));
 const initialUrl='http://listado.test/index.php?seccion=fc_factura&accion=lista&session_id=QA&adm_menu_id=44';
 async function fixture(browser,opts={}){
+ const section=opts.section||'fc_factura';
+ const sectionRows=rows.map(original=>{const copy={};for(const[key,value]of Object.entries(original))copy[key.replace(/^fc_factura_/,section+'_')]=typeof value==='string'?value.replaceAll('seccion=fc_factura','seccion='+section):value;return copy;});
  const context=await browser.newContext({viewport:{width:opts.width||1280,height:900},javaScriptEnabled:opts.js!==false});
  const page=await context.newPage();page.setDefaultTimeout(7000);const errors=[],requests=[],downloads=[];
  page.on('pageerror',e=>errors.push(e.message));
@@ -28,7 +30,7 @@ async function fixture(browser,opts={}){
   const req=route.request(),u=new URL(req.url());
   if(u.origin!=='http://listado.test'){external++;return route.abort();}
   if(u.pathname==='/index.php'&&u.searchParams.get('accion')==='lista'){
-   let html=input.pages[opts.limited?'limited':'normal'].replace(/<script\b[^>]*>[\s\S]*?<\/script>/gi,'');
+   let html=input.pages[section==='fc_factura'?(opts.limited?'limited':'normal'):section].replace(/<script\b[^>]*>[\s\S]*?<\/script>/gi,'');
    html=html.replace('</head>',`<style>${input.bootstrap_css}\n${input.datatable_css}\n${input.overrides_css}\n${input.icons_css}\nbody{padding:20px;background:#f7f7fa;font-family:Arial,sans-serif}</style></head>`);
    return route.fulfill({contentType:'text/html',body:html});
   }
@@ -39,9 +41,9 @@ async function fixture(browser,opts={}){
    if(opts.invalidMode==='nullRow'||opts.invalidMode==='arrayRow')return route.fulfill({contentType:'application/json',body:JSON.stringify({draw:Number(u.searchParams.get('draw')||1),data:opts.invalidMode==='nullRow'?[null]:[[]],recordsTotal:24,recordsFiltered:24})});
    if(opts.invalidMode==='malformedCounts')return route.fulfill({contentType:'application/json',body:JSON.stringify({draw:Number(u.searchParams.get('draw')||1),data:[],recordsTotal:'desconocido',recordsFiltered:'NaN'})});
    if(opts.failure||(opts.failOnce&&requests.length===1))return route.fulfill({status:500,contentType:'application/json',body:JSON.stringify({error:1,mensaje:'Error ficticio de consulta'})});
-   const filter=u.searchParams.get('filtros_avanzados[filtro][fc_factura.folio]');
+   const filter=u.searchParams.get('filtros_avanzados[filtro]['+section+'.folio]');
    const search=u.searchParams.get('search[value]')||'';
-   let filtered=opts.empty?[]:rows.filter(r=>(!filter||r.fc_factura_folio.includes(filter))&&(!search||r.fc_factura_folio.includes(search)||r.com_cliente_razon_social.includes(search)));
+   let filtered=opts.empty?[]:sectionRows.filter(r=>(!filter||r[section+'_folio'].includes(filter))&&(!search||r[section+'_folio'].includes(search)||r.com_cliente_razon_social.includes(search)));
    const start=Number(u.searchParams.get('start')||0),length=Number(u.searchParams.get('length')||10);
    return route.fulfill({contentType:'application/json',body:JSON.stringify({draw:Number(u.searchParams.get('draw')||1),recordsTotal:24,recordsFiltered:filtered.length,data:filtered.slice(start,start+length)})});
   }
@@ -56,20 +58,21 @@ async function fixture(browser,opts={}){
   if(name in input.resources)return route.fulfill({contentType:name.endsWith('.css')?'text/css':'text/javascript',body:input.resources[name]});
   return route.abort();
  });
- await page.goto(initialUrl);
+ await page.goto(initialUrl.replace('seccion=fc_factura','seccion='+section));
  if(opts.js===false)return{page,context,errors,requests,downloads};
  await page.addScriptTag({content:input.jquery});await page.addScriptTag({content:input.datatable});await page.addScriptTag({content:input.base_js});
  await page.addScriptTag({content:input.datatable_native});
  await page.addScriptTag({content:input.resources['js/descargas/acciones_lista.js']});
  await page.addScriptTag({content:input.resources['js/fc_factura/acciones-lista.js']});
- await page.evaluate(keys=>{
+ await page.evaluate(({keys,section})=>{
   window.__alerts=[];window.alert=m=>window.__alerts.push(String(m));window.__failureCount=0;window.__validXhr=0;$(document).on('xhr.dt.qaCounter',(_event,_settings,json)=>{if(json&&Array.isArray(json.data))window.__validXhr++;});document.addEventListener('fc:list-error',()=>window.__failureCount++);
-  const columns=[['fc_factura_id','Id'],['fc_factura_folio','Folio'],['com_cliente_razon_social','Cliente'],['com_cliente_rfc','RFC'],['fc_factura_fecha','Fecha'],['fc_factura_total','Total'],['fc_factura_pagos','Pagos'],['fc_factura_saldo','Saldo'],['fc_factura_uuid','UUID'],['fc_factura_estatus','Estatus']].map(([data,title])=>({data,title}));
+  const columns=[['fc_factura_id','Id'],['fc_factura_folio','Folio'],['com_cliente_razon_social','Cliente'],['com_cliente_rfc','RFC'],['fc_factura_fecha','Fecha'],['fc_factura_total','Total'],['fc_factura_pagos','Pagos'],['fc_factura_saldo','Saldo'],['fc_factura_uuid','UUID'],['fc_factura_estatus','Estatus']].map(([data,title])=>({data:data.replace(/^fc_factura_/,section+'_'),title}));
   columns.push({data:null,title:'Acciones',defaultContent:'',orderable:false,searchable:false});
   datatable('.datatable',columns,[{targets:10,type:'menu',rendered:keys}],{},{});
- },keys);
+ },{keys,section});
  if(!opts.failure&&!opts.failOnce)await page.waitForFunction(()=>$('.datatable').DataTable().rows().count()>0||$('.datatable').DataTable().ajax.json()?.recordsFiltered===0);
- await page.addScriptTag({content:input.resources['js/fc_factura/lista.js']});
+ await page.addScriptTag({content:input.resources['js/documentos/filtros-lista.js']});
+ await page.addScriptTag({content:input.resources['js/'+section+'/lista.js']});
  await page.addScriptTag({content:input.resources['js/fc_factura/listado.js']});
  assert.deepEqual(errors,[],'Inicio JS');
  return{page,context,errors,requests,downloads,options:opts};
@@ -178,33 +181,23 @@ async function menu(f,index=0){await f.page.locator('tbody [data-fc-list-actions
    }
    assert.deepEqual(await f.page.evaluate(()=>window.__alerts),[]);
   });
-  await test(browser,'notas_y_complementos_conservan_menu_nativo_priorizado',{},async _f=>{
+  await test(browser,'notas_y_complementos_comparten_acciones_modernas_y_adaptador',{},async _f=>{
    for(const section of ['fc_nota_credito','fc_complemento_pago']){
-    const context=await browser.newContext();const page=await context.newPage();const errors=[];page.on('pageerror',error=>errors.push(error.message));
+    const f=await fixture(browser,{section});
     try{
-     await context.route('**/*',async route=>{
-      const url=new URL(route.request().url());
-      if(url.origin!=='http://listado.test'){external++;return route.abort();}
-      return route.fulfill({contentType:'text/html',body:'<!doctype html><html lang="es"><body><table><tbody></tbody></table><div id="resultado"></div></body></html>'});
-     });
-     await page.goto('http://listado.test/index.php?seccion='+section+'&accion=lista&session_id=QA&adm_menu_id=44');
-     await page.addScriptTag({content:input.jquery});await page.addScriptTag({content:input.datatable});await page.addScriptTag({content:input.base_js});await page.addScriptTag({content:input.datatable_native});
-     const before=await page.evaluate(()=>($._data(document,'events')?.preInit||[]).length);
-     await page.addScriptTag({content:input.resources['js/descargas/acciones_lista.js']});
-     await page.evaluate(section=>{
-      const keys=['modifica','descarga_pdf','descarga_xml','descargar_por_separado','elimina_bd'];const row={};
-      for(const key of keys)row[key]='<a class="btn btn-success" title="'+key+'" href="index.php?seccion='+section+'&accion='+key+'&registro_id=71&session_id=QA&adm_menu_id=44">'+key+'</a>';
-      const renderer=asigna_columnDefs([{type:'menu',rendered:keys}])[0].render;
-      document.querySelector('#resultado').innerHTML=renderer('', 'display', row);
-     },section);
-     assert.equal(await page.locator('#resultado .fc-list-row-actions').count(),0,section);
-     assert.equal(await page.locator('#resultado .dropdown-toggle').count(),1,section);
-     assert.equal(await page.locator('#resultado .menu-page').count(),2,section);
-     const first=await page.locator('#resultado .menu-page').first().locator('a').first().getAttribute('href');
-     assert.equal(new URL(first,page.url()).searchParams.get('accion'),'descargar_por_separado',section);
-     assert.equal(await page.evaluate(()=>($._data(document,'events')?.preInit||[]).length),before,section);
-     assert.deepEqual(errors,[],section);
-    }finally{await context.close();}
+     assert.equal(await f.page.locator('#fc-invoice-list').getAttribute('data-fc-document-section'),section);
+     assert.equal(await f.page.locator('.iv-kpi,#descargar_excel').count(),0);
+     assert.equal(await f.page.locator('#folio').getAttribute('data-filtro_campo'),section+'.folio');
+     const edit=f.page.locator('tbody a[data-fc-action=modifica]').first();assert.equal(new URL(await edit.getAttribute('href'),initialUrl).searchParams.get('seccion'),section);
+     assert.equal(await f.page.locator('tbody .fc-list-row-actions').count(),9);assert.equal(await f.page.locator('tbody .dropdown-toggle').count(),0);
+     await menu(f);assert.match(await f.page.locator('#fc-list-actions-title').innerText(),section==='fc_nota_credito'?/Nota de crédito/:/Complemento de pago/);
+     assert.equal(await f.page.locator('#fc-list-actions-dialog a[data-fc-action]').count(),14);await f.page.keyboard.press('Escape');
+     await f.page.locator('#folio').fill('A-000001');await f.page.locator('#folio').press('Enter');await f.page.waitForFunction(()=>$('.datatable').DataTable().ajax.json()?.recordsFiltered===1);
+     assert.equal(await f.page.evaluate(section=>$('.datatable').DataTable().ajax.params().filtros_avanzados.filtro[section+'.folio'],section),'A-000001');
+     await f.page.locator('#limpiar').click();await f.page.waitForFunction(()=>$('.datatable').DataTable().ajax.json()?.recordsFiltered===24);
+     await f.page.evaluate(()=>$('.datatable').DataTable().page(1).draw('page'));await f.page.waitForFunction(section=>$('.datatable').DataTable().row(0).data()?.[section+'_id']===11,section);
+     await menu(f);const href=await f.page.locator('#fc-list-actions-dialog a[data-fc-action=descargar_por_separado]').getAttribute('href');assert.equal(new URL(href,initialUrl).searchParams.get('registro_id'),'11');assert.equal(new URL(href,initialUrl).searchParams.get('seccion'),section);assert.deepEqual(f.errors,[]);
+    }finally{await f.context.close();}
    }
   });
   for(const width of [1280,390])await test(browser,'acciones_accesibles_con_tabla_scroll_'+width,{width},async f=>{
