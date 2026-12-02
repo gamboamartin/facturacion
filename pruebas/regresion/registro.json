@@ -831,6 +831,84 @@
         "testGrupoDeNotaInvalidoDevuelveErrorSinConsultar",
         "testModeloDeEjecucionDistintoNoConsultaFcNcRel"
       ]
+    },
+    {
+      "id": "precios_vigencia",
+      "ejecutor": "ejecutar_phpunit.py",
+      "comprobaciones_esperadas": 28,
+      "fuentes": {
+        "orm/_precio_producto_vigente.php": "cdaa998b80514e6efe946eb1cff937a476912c15de36457d85470dac09e44f25",
+        "orm/com_precio_producto_vigencia.php": "97fe84de000490ac2fc03a1ba77bf127ed2730b2a29e9093f61cb50584bff0ab",
+        "orm/com_producto.php": "7a185af1f47810422a00f432a75420062bb9eb26aa5ef28de1ab9100dbab44db",
+        "controllers/_base_system_fc.php": "b8134d9b4ad59d640a443f213b5cd113c752ff188635912dd01b9c96822326b9",
+        "orm/fc_ejecucion_automatica.php": "280e9b5de3e95ad5247952b6f3560683599890c03e54379bea4227e355b0a3c5",
+        "pruebas/regresion/precios_vigencia/soporte.php": "6b3f0af33013df36b80bfa942bfb6f7951321c1465227838953a5a51192a96b2"
+      },
+      "limites": "Política de precios, contrato PDO simulado, transacciones/savepoints y catálogo por lote; no certifica concurrencia SQL real ni operaciones fiscales.",
+      "clase_phpunit": "precios_vigencia/PreciosVigenciaTest.php",
+      "casos": [
+        "testClienteVigenteTieneMayorPrioridad",
+        "testClienteLegadoConservaPrioridadSobreGlobal",
+        "testTipoLegadoConservaPrioridadSobreGlobal",
+        "testGlobalSoloSustituyePrecioBase",
+        "testFechasInclusivasYVencimientoSinDesplazamiento",
+        "testOtrosClientesEInactivosNoCambianElPrecio",
+        "testSolapesActivosNoSeResuelvenPorUltimoId",
+        "testFechaActualUsaDiaMexicoSinCambiarFechasDate",
+        "testPrecioCeroYMaximoMantienenCentavos",
+        "testPrecioFueraDeDominioSeRechaza",
+        "testTablaAusenteConservaFallbackSinError",
+        "testOtroErrorSqlNoSeConfundeConTablaAusente",
+        "testAplicarGlobalRegistraPrecioYAuditoriaBajoLock",
+        "testGlobalYClientesDiferentesPuedenCoexistir",
+        "testSolapeInclusivoNoInsertaNiPierdeHistorial",
+        "testPeriodosAdyacentesSinSolapeSePermiten",
+        "testFinAbiertoBloqueaOtroPeriodoActivoDelMismoAlcance",
+        "testEntradaInvalidaNoLlegaASql",
+        "testTransaccionExternaNoSeConfirma",
+        "testFalloEnTransaccionExternaRevierteSoloSuSavepoint",
+        "testDesactivarConservaPrecioFechasYEsIdempotente",
+        "testDesactivarPrecioAjenoNoModificaDatos",
+        "testActorInactivoImpideAplicarSinCambiarDatos",
+        "testCatalogoYPrecioIndividualTienenMismaJerarquiaLegada",
+        "testPrecioClienteVigenteCeroConservaImpuestosLegados",
+        "testCatalogoAgrupaLecturasYNoConservaPreciosEntreClientes",
+        "testPrecioVigenteSinClienteLegadoUsaImpuestoDelProducto",
+        "testLecturaAmbiguaDevuelveErrorEnLugarDePrecioArbitrario"
+      ]
+    },
+    {
+      "id": "precios_producto_controlador",
+      "ejecutor": "ejecutar_phpunit.py",
+      "comprobaciones_esperadas": 20,
+      "fuentes": {
+        "controllers/_precios_producto.php": "3141c1d742656ada282578c4046bb31a55b68103b1b1feca87670b89b023e90b",
+        "pruebas/regresion/precios_producto_controlador/soporte.php": "efcfaf8a187f301929301903dbf985b1891b581ba1208f36c19885702b3a7b7e"
+      },
+      "limites": "Controlador de aplicación con dobles de permisos, modelo y PDO; no conecta BD ni red.",
+      "clase_phpunit": "precios_producto_controlador/PreciosControladorTest.php",
+      "casos": [
+        "testConsultaSinSesionNoLeeProducto",
+        "testConsultaSinPermisoNoLeeProducto",
+        "testAclFiltraUsuarioGrupoAccionYSeccionActivos",
+        "testConsultaNoEscribeYGeneraToken",
+        "testConsultaConservaTokenYPermisosIndependientes",
+        "testConsultaDtoHistorialRespetaAlcancesYEstado",
+        "testConsultaProductoAusenteNoEscribe",
+        "testEscrituraRequierePost",
+        "testEscrituraRequierePermisoPropioAunquePuedeConsultar",
+        "testEscrituraSinTokenRechaza",
+        "testEscrituraTokenIncorrectoOArrayRechaza",
+        "testEscrituraAmbitosInvalidosNoLlamaModelo",
+        "testClienteCeroNegativoArrayNoLlamaModelo",
+        "testGlobalNoAceptaClienteInyectado",
+        "testProductoYActorSonDelContextoNoDelPost",
+        "testClienteValidoYFechasLleganSinRecalcular",
+        "testDesactivarNoUsaPermisoDeAplicar",
+        "testDesactivarRequierePostYToken",
+        "testDesactivarIdsInvalidosNoEscribe",
+        "testDesactivarProductoYActorAutoritativos"
+      ]
     }
   ],
   "suites_complementarias": [

@@ -39,3 +39,11 @@ namespace gamboamartin\facturacion\controllers {
  class controlador_fc_partida_cp extends _ctl_partida {}
  class PartidaPersonalizada extends controlador_fc_partida {}
 }
+
+namespace gamboamartin\facturacion\models {
+ class com_precio_producto_vigencia {
+  public function __construct(\PDO $link) {}
+  public function vigentes(array $com_productos_id,int $com_cliente_id,string $fecha):array {return [];}
+ }
+ require_once RAIZ_REPOSITORIO_PRUEBAS.'/orm/_precio_producto_vigente.php';
+}

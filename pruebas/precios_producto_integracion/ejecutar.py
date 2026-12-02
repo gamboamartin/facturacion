@@ -1,0 +1,32 @@
+#!/usr/bin/env python3
+"""SQL real de precios con fuentes RO y motor tmpfs dentro de namespace sin red."""
+from pathlib import Path
+import hashlib,json,os,subprocess,sys,tempfile,signal
+ROOT=Path(__file__).resolve().parents[2];HERE=Path(__file__).resolve().parent
+r={'estado':'BLOQUEADO_PRECIOS_PRODUCTO_SQL'};p=None
+try:
+ engine=Path(os.environ['QA_CSD_ENGINE_ROOT']).resolve(strict=True)
+ deps=Path(os.environ.get('QA_CSD_DEPS',ROOT)).resolve(strict=True)
+ pins=ROOT/'pruebas/csd_integral/infra/engine-pins.json'
+ for name,digest in json.loads(pins.read_text()).items():assert hashlib.sha256((engine/name).read_bytes()).hexdigest()==digest,'Motor no coincide con pins'
+ sources=[ROOT/'orm/com_precio_producto_vigencia.php',ROOT/'orm/_precio_producto_vigente.php',deps/'vendor/gamboa.martin/errores/src/errores.php',pins,ROOT/'tools/migrations/sql/precios_producto_vigencia.sql',ROOT/'tools/migrations/_esquema_precios_producto.php']+[x for x in HERE.iterdir()if x.is_file()and x.suffix in ['.py','.php','.sql','.md']]
+ hashes={str(x):hashlib.sha256(x.read_bytes()).hexdigest()for x in sources}
+ base=Path(os.environ.get('QA_PRECIOS_OUTPUT','/tmp/precios-producto-sql-20261202'));base.mkdir(parents=True,exist_ok=True)
+ evidence=Path(tempfile.mkdtemp(prefix='ejecucion-',dir=base));r['evidencia']=str(evidence)
+ cmd=['/usr/bin/taskset','-c',','.join(map(str,sorted(os.sched_getaffinity(0))[:2])),'/usr/bin/unshare','--user','--map-current-user','--net','--','/usr/bin/bwrap','--unshare-pid','--unshare-ipc','--unshare-uts','--die-with-parent','--new-session','--cap-drop','ALL','--ro-bind','/usr','/usr','--symlink','usr/lib','/lib','--symlink','usr/lib64','/lib64','--proc','/proc','--dev','/dev','--dir','/etc','--dir','/home','--dir','/var/lib','--dir','/run','--size',str(512*1024**2),'--tmpfs','/var/lib/mysql','--size',str(4*1024**2),'--tmpfs','/run/mysqld','--size',str(64*1024**2),'--tmpfs','/tmp','--ro-bind',str(engine/'usr/sbin/mariadbd'),'/usr/sbin/mysqld','--ro-bind',str(engine/'usr/share/mysql'),'/usr/share/mysql','--ro-bind',str(HERE),'/tests','--ro-bind',str(pins),'/pins.json','--ro-bind',str(ROOT/'tools/migrations/sql/precios_producto_vigencia.sql'),'/schema-precios.sql','--ro-bind',str(ROOT/'tools/migrations/_esquema_precios_producto.php'),'/esquema-precios.php','--ro-bind',str(sources[0]),'/app/com_precio_producto_vigencia.php','--ro-bind',str(sources[1]),'/app/_precio_producto_vigente.php','--ro-bind',str(sources[2]),'/errores.php','--remount-ro','/dev','--remount-ro','/','/usr/bin/python3','-B','/tests/interior.py']
+ p=subprocess.Popen(cmd,env={'PATH':'/usr/bin:/usr/sbin','HOME':'/tmp','LANG':'C','QA_OUTER_NET':os.readlink('/proc/self/ns/net')},stdout=subprocess.PIPE,stderr=subprocess.PIPE,text=True,start_new_session=True)
+ out,err=p.communicate(timeout=180);(evidence/'stdout.json').write_text(out);(evidence/'stderr.log').write_text(err)
+ assert not err.strip(),'stderr del laboratorio'
+ inner=json.loads(out);r.update(inner);r['fuentes_sha256']=hashes
+ assert p.returncode==0 and inner['estado']=='PASS_PRECIOS_PRODUCTO_INTEGRACION',inner.get('error','Fallaron casos SQL')
+ assert inner['motor_detenido']and inner['shutdown_identidad_verificada']and inner['motor_exit']==0,'Cierre no verificado'
+ assert all(hashlib.sha256(Path(x).read_bytes()).hexdigest()==h for x,h in hashes.items()),'Fuentes modificadas durante ejecucion'
+ r['fuentes_sin_cambios']=True;r['config_privada_cargada']=False;r['pac_llamadas']=0;r['escrituras_fuera_motor_efimero']=0
+except Exception as e:r['estado']='BLOQUEADO_PRECIOS_PRODUCTO_SQL';r['error']=str(e)
+finally:
+ if p is not None and p.poll()is None:
+  os.killpg(p.pid,signal.SIGTERM)
+  try:p.wait(timeout=5)
+  except subprocess.TimeoutExpired:os.killpg(p.pid,signal.SIGKILL);p.wait(timeout=5)
+ if 'evidencia'in r:Path(r['evidencia'],'resumen.json').write_text(json.dumps(r,ensure_ascii=False,indent=2))
+ print(json.dumps(r,ensure_ascii=False));sys.exit(0 if r['estado']=='PASS_PRECIOS_PRODUCTO_INTEGRACION'else 1)

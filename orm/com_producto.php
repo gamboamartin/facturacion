@@ -7,63 +7,87 @@ use stdClass;
 class com_producto extends \gamboamartin\comercial\models\com_producto {
 
 
-    /**
-     * Enriquece exclusivamente el catálogo activo ya leído para el alta de Partida.
-     * No sustituye precio(id), no persiste datos ni mantiene caché entre clientes.
-     * Las lecturas agrupadas, como las anteriores, no garantizan snapshot concurrente.
-     */
+    /** Enriquece el catálogo ya leído; no mantiene precios entre solicitudes ni cambia documentos. */
     final public function precios_para_alta(array $productos, int $com_cliente_id): array
     {
-        if (count($productos) === 0) {
-            return [];
-        }
+        return $this->resolver_catalogo(productos: $productos, com_cliente_id: $com_cliente_id);
+    }
+
+    /** Alternativa propia al método final del paquete comercial. */
+    final public function precio_aplicable(int $com_cliente_id, int $com_producto_id): float|array
+    {
+        $row = $this->precio_aplicable_row(com_cliente_id: $com_cliente_id, com_producto_id: $com_producto_id);
+        if (errores::$error) return $row;
+        return $row['com_producto_precio'];
+    }
+
+    /** Precio e impuestos observados juntos, para no mezclar lecturas de configuraciones diferentes. */
+    final public function precio_aplicable_row(int $com_cliente_id, int $com_producto_id): array
+    {
+        $producto = $this->registro(registro_id: $com_producto_id, columnas_en_bruto: true, retorno_obj: true);
+        if (errores::$error) return $this->error->error(mensaje: 'Error al obtener producto', data: $producto);
+        $productos = $this->resolver_catalogo(productos: [[
+            'com_producto_id' => $com_producto_id,
+            'com_producto_precio' => $producto->precio,
+            'cat_sat_conf_imps_id' => $producto->cat_sat_conf_imps_id,
+        ]], com_cliente_id: $com_cliente_id, detalle: true);
+        if (errores::$error) return $productos;
+        return $productos[0];
+    }
+
+    private function resolver_catalogo(array $productos, int $com_cliente_id, bool $detalle = false): array
+    {
+        if (count($productos) === 0) return [];
         $cliente = (new \gamboamartin\comercial\models\com_cliente(link: $this->link))->registro(
             registro_id: $com_cliente_id, columnas_en_bruto: true, retorno_obj: true);
-        if (errores::$error) {
-            return $this->error->error(mensaje: 'Error al obtener cliente', data: $cliente);
-        }
+        if (errores::$error) return $this->error->error(mensaje: 'Error al obtener cliente', data: $cliente);
         $primero = reset($productos);
         $this->precio_base_catalogo($primero['com_producto_precio']);
         $ids_catalogo = array_values(array_unique(array_map('intval', array_column($productos, 'com_producto_id'))));
         $in_catalogo = ['llave' => 'com_producto.id', 'values' => $ids_catalogo];
         $tipos = (new \gamboamartin\comercial\models\com_conf_precio(link: $this->link))->filtro_and(
             filtro: ['com_tipo_cliente.id' => $cliente->com_tipo_cliente_id], in: $in_catalogo);
-        if (errores::$error) {
-            return $this->error->error(mensaje: 'Error al obtener precio', data: $tipos);
-        }
+        if (errores::$error) return $this->error->error(mensaje: 'Error al obtener precio', data: $tipos);
         $por_tipo = [];
-        foreach ($tipos->registros as $row) {
-            $por_tipo[(int)$row['com_producto_id']][] = $row;
-        }
-        if (count($por_tipo[(int)$primero['com_producto_id']] ?? []) > 1) {
-            return $this->error_precio_duplicado($por_tipo[(int)$primero['com_producto_id']]);
-        }
+        foreach ($tipos->registros as $row) $por_tipo[(int)$row['com_producto_id']][] = $row;
+        if (count($por_tipo[(int)$primero['com_producto_id']] ?? []) > 1) return $this->error_precio_duplicado($por_tipo[(int)$primero['com_producto_id']]);
         $clientes = (new \gamboamartin\comercial\models\com_precio_cliente(link: $this->link))->filtro_and(
             filtro: ['com_cliente.id' => $com_cliente_id], in: $in_catalogo);
-        if (errores::$error) {
-            return $this->error->error(mensaje: 'Error al obtener precio', data: $clientes);
-        }
+        if (errores::$error) return $this->error->error(mensaje: 'Error al obtener precio', data: $clientes);
         $por_cliente = [];
-        foreach ($clientes->registros as $row) {
-            $por_cliente[(int)$row['com_producto_id']][] = $row;
-        }
+        foreach ($clientes->registros as $row) $por_cliente[(int)$row['com_producto_id']][] = $row;
+        $observados = [];
         foreach ($productos as $indice => $producto) {
             $id = (int)$producto['com_producto_id'];
-            $precio = $this->precio_base_catalogo($producto['com_producto_precio']);
-            if (count($por_tipo[$id] ?? []) > 1) {
-                return $this->error_precio_duplicado($por_tipo[$id]);
+            $base = $this->precio_base_catalogo($producto['com_producto_precio']);
+            if (count($por_tipo[$id] ?? []) > 1) return $this->error_precio_duplicado($por_tipo[$id]);
+            if (count($por_cliente[$id] ?? []) > 1) return $this->error_precio_duplicado($por_cliente[$id]);
+            $tipo = isset($por_tipo[$id]) ? round($por_tipo[$id][0]['com_conf_precio_precio'], 2) : null;
+            $especial = isset($por_cliente[$id]) ? round($por_cliente[$id][0]['com_precio_cliente_precio'], 2) : null;
+            if (isset($por_cliente[$id])) $productos[$indice]['cat_sat_conf_imps_id'] = $por_cliente[$id][0]['cat_sat_conf_imps_id'];
+            $productos[$indice]['com_producto_precio'] = round($especial ?? $tipo ?? $base, 2);
+            $observados[$indice] = ['base' => $base, 'tipo' => $tipo, 'cliente' => $especial];
+        }
+        $fecha = _precio_producto_vigente::fecha_actual();
+        $vigencias = (new com_precio_producto_vigencia(link: $this->link))->vigentes(
+            com_productos_id: $ids_catalogo, com_cliente_id: $com_cliente_id, fecha: $fecha);
+        if (errores::$error) return $this->error->error(mensaje: 'Error al obtener precios con vigencia', data: $vigencias);
+        $por_producto = [];
+        foreach ($vigencias as $row) $por_producto[(int)$row['com_producto_id']][] = $row;
+        foreach ($productos as $indice => $producto) {
+            $id = (int)$producto['com_producto_id'];
+            try {
+                $resuelto = _precio_producto_vigente::resolver(precio_base: $observados[$indice]['base'],
+                    precio_tipo: $observados[$indice]['tipo'], precio_cliente: $observados[$indice]['cliente'],
+                    vigencias: $por_producto[$id] ?? [], com_producto_id: $id, com_cliente_id: $com_cliente_id, fecha: $fecha);
+            } catch (\DomainException $e) {
+                return $this->error->error(mensaje: $e->getMessage(), data: ['com_producto_id' => $id]);
             }
-            if (count($por_cliente[$id] ?? []) > 1) {
-                return $this->error_precio_duplicado($por_cliente[$id]);
+            $productos[$indice]['com_producto_precio'] = $resuelto['precio'];
+            if ($detalle) {
+                $productos[$indice]['precio_origen'] = $resuelto['origen'];
+                $productos[$indice]['precio_vigencia'] = $resuelto['vigencia'];
             }
-            if (isset($por_tipo[$id])) {
-                $precio = round($por_tipo[$id][0]['com_conf_precio_precio'], 2);
-            }
-            if (isset($por_cliente[$id])) {
-                $precio = round($por_cliente[$id][0]['com_precio_cliente_precio'], 2);
-                $productos[$indice]['cat_sat_conf_imps_id'] = $por_cliente[$id][0]['cat_sat_conf_imps_id'];
-            }
-            $productos[$indice]['com_producto_precio'] = round($precio, 2);
         }
         return $productos;
     }

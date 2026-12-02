@@ -2667,20 +2667,13 @@ class _base_system_fc extends _base_system{
 
         } else {
             foreach ($com_productos as $indice=>$com_producto){
-                $precio = (new com_producto(link: $this->link))->precio(com_cliente_id: $com_cliente_id,
-                    com_producto_id:  $com_producto['com_producto_id']);
+                $precio_row = (new com_producto(link: $this->link))->precio_aplicable_row(
+                    com_cliente_id: $com_cliente_id, com_producto_id: $com_producto['com_producto_id']);
                 if (errores::$error) {
-                    return $this->errores->error(mensaje: 'Error al obtener precio', data: $precio);
+                    return $this->errores->error(mensaje: 'Error al obtener precio', data: $precio_row);
                 }
-                $com_productos[$indice]['com_producto_precio'] = $precio;
-
-                $cat_sat_conf_imps_id = $com_producto['cat_sat_conf_imps_id'];
-                $precio_cliente_row = (new com_producto(link: $this->link))->precio_cliente_row(
-                    com_cliente_id: $com_cliente_id,com_producto_id:  $com_producto['com_producto_id']);
-                if(count($precio_cliente_row)>0){
-                    $cat_sat_conf_imps_id = $precio_cliente_row['cat_sat_conf_imps_id'];
-                }
-                $com_productos[$indice]['cat_sat_conf_imps_id']  = $cat_sat_conf_imps_id;
+                $com_productos[$indice]['com_producto_precio'] = $precio_row['com_producto_precio'];
+                $com_productos[$indice]['cat_sat_conf_imps_id'] = $precio_row['cat_sat_conf_imps_id'];
 
             }
 

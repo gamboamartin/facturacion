@@ -13,7 +13,11 @@ use gamboamartin\template\html;
 use PDO;
 use stdClass;
 
+require_once __DIR__.'/_precios_producto.php';
+
 class controlador_com_producto extends  \gamboamartin\comercial\controllers\controlador_com_producto {
+    use _precios_producto;
+
 
     public controlador_fc_conf_traslado $controlador_fc_conf_traslado;
     public controlador_fc_conf_retenido $controlador_fc_conf_retenido;
