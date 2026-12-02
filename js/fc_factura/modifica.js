@@ -11,19 +11,19 @@ let sl_com_sucursal = $("#com_sucursal_id");
 
 let sl_com_producto = $("#frm-partida #com_producto_id");
 let sl_com_tipo_cambio = $("#com_tipo_cambio_id");
-let sl_cat_sat_conf_imps_id = $("#cat_sat_conf_imps_id");
-let sl_cat_sat_obj_imp_id = $("#cat_sat_obj_imp_id");
+let sl_cat_sat_conf_imps_id = $("#frm-partida #cat_sat_conf_imps_id");
+let sl_cat_sat_obj_imp_id = $("#frm-partida #cat_sat_obj_imp_id");
 let txt_descripcion = $("#frm-partida [name='descripcion']").first();
-let txt_unidad = $("#unidad");
-let txt_impuesto = $("#impuesto");
-let txt_tipo_factor = $("#tipo_factor");
-let txt_factor = $("#factor");
-let txt_cantidad = $("#cantidad");
-let txt_valor_unitario = $("#valor_unitario");
-let txt_descuento = $(".partidas #descuento");
-let txt_subtotal = $(".partidas #subtotal");
-let txt_total = $(".partidas #total");
-let txt_cuenta_predial = $("#cuenta_predial");
+let txt_unidad = $("#frm-partida #unidad");
+let txt_impuesto = $("#frm-partida #impuesto");
+let txt_tipo_factor = $("#frm-partida #tipo_factor");
+let txt_factor = $("#frm-partida #factor");
+let txt_cantidad = $("#frm-partida #cantidad");
+let txt_valor_unitario = $("#frm-partida #valor_unitario");
+let txt_descuento = $("#frm-partida #descuento");
+let txt_subtotal = $("#frm-partida #subtotal");
+let txt_total = $("#frm-partida #total");
+let txt_cuenta_predial = $("#frm-partida #cuenta_predial");
 let txt_fecha = $("#fecha");
 let btn_alta_partida = $("#btn-alta-partida");
 let entidad_partida = 'fc_partida';
@@ -58,7 +58,7 @@ let entidad_factura = 'fc_factura';
 })();
 
 
-var valor_unitario = document.getElementById('valor_unitario');
+var valor_unitario = txt_valor_unitario.get(0);
 var maskOptions_valor_unitario = {
     mask: Number,
     scale: 2,
@@ -68,7 +68,10 @@ var maskOptions_valor_unitario = {
     normalizeZeros: true,
     radix: '.'
 };
-IMask(valor_unitario, maskOptions_valor_unitario);
+// La máscara mejora la captura; su ausencia no debe impedir cargar el producto.
+if (typeof IMask === 'function' && valor_unitario) {
+    IMask(valor_unitario, maskOptions_valor_unitario);
+}
 
 var maskOptions_descuento = {
     mask: Number,
@@ -79,9 +82,11 @@ var maskOptions_descuento = {
     normalizeZeros: true,
     radix: '.'
 };
-document.querySelectorAll('#descuento').forEach(function(el) {
-    IMask(el, maskOptions_descuento);
-});
+if (typeof IMask === 'function') {
+    txt_descuento.each(function () {
+        IMask(this, maskOptions_descuento);
+    });
+}
 
 sl_com_sucursal.change(function () {
     let selected = $(this).find('option:selected');
@@ -355,50 +360,36 @@ sl_com_producto.change(function () {
     if ($(this).is(':disabled')) {
         return;
     }
-    let selected = $(this).find('option:selected');
-    let unidad = selected.data(`cat_sat_unidad_descripcion`);
-    let impuesto = selected.data(`cat_sat_obj_imp_descripcion`);
-    let obj_imp = selected.data(`cat_sat_obj_imp_id`);
-    let tipo_factor = selected.data(`cat_sat_tipo_factor_descripcion`);
-    let factor = selected.data(`cat_sat_factor_factor`);
-    let aplica_predial = selected.data('com_producto_aplica_predial');
-    let precio = selected.data('com_producto_precio');
-    let cat_sat_conf_imps_id = selected.data('cat_sat_conf_imps_id');
-    let txt_cantidad = $("#cantidad");
-    let txt_valor_unitario = $("#valor_unitario");
+    const selected = $(this).find('option:selected');
+    const producto_valido = /^[1-9][0-9]*$/.test(String($(this).val() || ''));
+    const dato = function (campo) {
+        return producto_valido ? selected.attr('data-' + campo) : undefined;
+    };
+    const precio_catalogo = dato('com_producto_precio');
+    const precio = Number(precio_catalogo);
+    const precio_valido = typeof precio_catalogo === 'string' && precio_catalogo.trim() !== '' &&
+        Number.isFinite(precio) && precio >= 0;
+    const aplica_predial = dato('com_producto_aplica_predial') === 'activo';
 
-
-
-
-
-    txt_cuenta_predial.prop( "disabled", true );
-    if(aplica_predial === 'activo'){
-        txt_cuenta_predial.prop( "disabled", false );
+    txt_cuenta_predial.prop('disabled', !aplica_predial);
+    if (!aplica_predial) {
+        txt_cuenta_predial.val('');
     }
-    //if(parseInt(cat_sat_conf_imps_id) !== 1) {
-        sl_cat_sat_conf_imps_id.val(cat_sat_conf_imps_id);
-        sl_cat_sat_conf_imps_id.selectpicker('refresh');
+    sl_cat_sat_conf_imps_id.val(dato('cat_sat_conf_imps_id') || '');
+    sl_cat_sat_conf_imps_id.selectpicker('refresh');
+    sl_cat_sat_obj_imp_id.val(dato('cat_sat_obj_imp_id') || '');
+    sl_cat_sat_obj_imp_id.selectpicker('refresh');
 
-        sl_cat_sat_obj_imp_id.val(obj_imp);
-        sl_cat_sat_obj_imp_id.selectpicker('refresh');
-    //}
+    txt_unidad.val(dato('cat_sat_unidad_descripcion') || '');
+    txt_impuesto.val(dato('cat_sat_obj_imp_descripcion') || '');
+    txt_tipo_factor.val(dato('cat_sat_tipo_factor_descripcion') || '');
+    txt_factor.val(dato('cat_sat_factor_factor') || '');
+    txt_valor_unitario.val(precio_valido ? precio_catalogo : '');
 
-    txt_unidad.val(unidad);
-    txt_impuesto.val(impuesto);
-    txt_tipo_factor.val(tipo_factor);
-    txt_factor.val(factor);
-    txt_valor_unitario.val(precio);
-
-
-    let cantidad = txt_cantidad.val();
-    let subtotal = precio * cantidad;
-    let descuento = $("#frm-partida #descuento").val();
-    let total = subtotal-descuento;
-
-
-    $("#frm-partida #subtotal").val(subtotal);
-    $("#frm-partida #total").val(total);
-
+    const subtotal = precio_valido ? precio * Number(txt_cantidad.val()) : 0;
+    const descuento = Number(txt_descuento.val());
+    txt_subtotal.val(subtotal);
+    txt_total.val(precio_valido ? subtotal - descuento : 0);
 });
 
 txt_cantidad.on('input', function () {

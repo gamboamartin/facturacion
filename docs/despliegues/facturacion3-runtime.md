@@ -27,3 +27,9 @@ El catálogo depende de este inicializador; un 404 deja la tabla sin iniciar aun
 `com_producto/get_data` entregue registros correctamente. Las configuraciones de
 producto se navegan con los botones hijos que genera el controlador conforme a ACL.
 No reconstruir enlaces ni conceder permisos para corregir una omisión de la vista.
+
+La política CSP de Facturación 3 permite scripts del mismo origen. La biblioteca
+IMask 6.4.3 se entrega desde `js/lib/imask-6.4.3.min.js`, con licencia MIT y SRI,
+antes de los scripts del formulario en `templates/principal.php`. No depender del
+CDN para inicializar campos de partidas: si IMask no existe, la máscara debe
+omitirse sin interrumpir los eventos que cargan los datos del producto.

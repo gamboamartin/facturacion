@@ -54,6 +54,13 @@ async function fixture(browser, accion, opciones = {}) {
                 com_producto_aplica_predial:'inactivo', com_producto_precio:'15.00', cat_sat_conf_imps_id:'4'})) {
                 option.setAttribute('data-' + key, val);
             }
+            if (value === '102') {
+                for (const [key, val] of Object.entries({cat_sat_unidad_descripcion:'Pieza',
+                    cat_sat_obj_imp_id:'4', com_producto_precio:'25.00',
+                    com_producto_aplica_predial:'activo', cat_sat_conf_imps_id:'2'})) {
+                    option.setAttribute('data-' + key, val);
+                }
+            }
             select.appendChild(option);
         }
         select.value = opciones.producto || '101';
@@ -62,13 +69,23 @@ async function fixture(browser, accion, opciones = {}) {
         form.prepend(select);
         for (const id of ['cat_sat_conf_imps_id','cat_sat_obj_imp_id']) {
             const fiscal = document.createElement('select'); fiscal.id = id; fiscal.name = id;
+            fiscal.add(new Option('Selecciona una opción', ''));
             for (const val of ['2','4','9']) fiscal.add(new Option(val, val));
             fiscal.value = '9'; form.appendChild(fiscal);
         }
         const button = document.createElement('button'); button.id = 'btn-alta-partida';
         button.type = 'button'; button.textContent = 'Alta'; form.appendChild(button);
         window.getParameterByName = () => 'QA';
-        window.IMask = () => ({});
+        if (!opciones.sinIMask && !opciones.imaskReal) window.IMask = () => ({});
+        if (opciones.encabezado) {
+            const header = document.createElement('form'); header.id = 'cabecera-factura';
+            for (const id of ['unidad','cat_sat_obj_imp_id','cat_sat_conf_imps_id','cantidad',
+                'valor_unitario','descuento','subtotal','total']) {
+                const input = document.createElement('input'); input.id = id; input.value = 'CABECERA';
+                header.appendChild(input);
+            }
+            document.body.prepend(header);
+        }
         window.ejecuciones_partida = () => {};
         window.get_url = () => '/index.php?seccion=fc_partida&accion=alta_bd';
         window.alert = mensaje => { window.__alertas.push(mensaje); };
@@ -77,6 +94,7 @@ async function fixture(browser, accion, opciones = {}) {
     await page.addScriptTag({ content: entrada.jquery });
     await page.addScriptTag({ content: entrada.selectpicker });
     await page.evaluate(() => $('.selectpicker').selectpicker());
+    if (opciones.imaskReal) await page.addScriptTag({ content: entrada.imask });
     await page.addScriptTag({ content: entrada.scripts[accion] });
     assert.deepEqual(errores, [], accion + ': error al ejecutar el script completo');
     return { page, context, errores };
@@ -169,6 +187,77 @@ async function caso(browser, accion, nombre, opciones, verificar) {
                 }
             });
         }
+        for (const [nombre, opciones, producto, esperado] of [
+            ['sin_mascara_carga_unidad_e_impuestos', {sinIMask:true}, '101', ['Servicio','2','4','15.00','29',true]],
+            ['sin_mascara_cambia_todos_los_datos', {sinIMask:true}, '102', ['Pieza','4','2','25.00','49',false]],
+            ['mascara_real_no_modifica_encabezado', {imaskReal:true,encabezado:true}, '102', ['Pieza','4','2','25.00','49',false]],
+        ]) {
+            await caso(browser, 'modifica', nombre, opciones, async f => {
+                if (producto === '102') await f.page.evaluate(() => $('#com_producto_id').val('101').trigger('change'));
+                await f.page.evaluate(producto => $('#com_producto_id').val(producto).trigger('change'), producto);
+                const valores = await f.page.evaluate(() => {
+                    const form = document.getElementById('frm-partida');
+                    return ['unidad','cat_sat_obj_imp_id','cat_sat_conf_imps_id','valor_unitario','total']
+                        .map(id => form.querySelector('#' + id).value)
+                        .concat(form.querySelector('#cuenta_predial').disabled);
+                });
+                assert.deepEqual(valores, esperado);
+                assert.equal(await f.page.inputValue('#frm-partida #descripcion'), producto === '101' ? descripcionA : descripcionB);
+                if (opciones.encabezado) {
+                    assert.deepEqual(await f.page.locator('#cabecera-factura input').evaluateAll(xs => xs.map(x => x.value)),
+                        Array(8).fill('CABECERA'));
+                }
+            });
+        }
+        await caso(browser, 'modifica', 'sin_mascara_envia_datos_actualizados', {sinIMask:true}, async f => {
+            await cambiar(f, '102');
+            await f.page.fill('#cuenta_predial', '000012345');
+            await f.page.evaluate(() => { $.ajax = peticion => { window.__peticion = peticion.data; }; });
+            await f.page.click('#btn-alta-partida');
+            const datos = await f.page.evaluate(() => window.__peticion);
+            assert.ok(datos, 'La falta de máscara no bloquea el envío validado');
+            assert.equal(datos.com_producto_id, '102');
+            assert.equal(datos.cat_sat_obj_imp_id, '4');
+            assert.equal(datos.cat_sat_conf_imps_id, '2');
+            assert.equal(Number(datos.valor_unitario), 25);
+            assert.equal(datos.descripcion, descripcionB);
+        });
+        await caso(browser, 'modifica', 'mascara_real_precio_catalogo_y_edicion', {imaskReal:true}, async f => {
+            await cambiar(f, '101');
+            await cambiar(f, '102');
+            const precio = f.page.locator('#frm-partida #valor_unitario');
+            await precio.focus(); await precio.press('End'); await precio.press('Backspace');
+            assert.equal(Number(await precio.inputValue()), 25, 'La máscara no debe recuperar el precio anterior');
+            await precio.press('ControlOrMeta+A'); await precio.pressSequentially('26.75');
+            assert.equal(Number(await precio.inputValue()), 26.75);
+            assert.equal(Number(await f.page.inputValue('#frm-partida #subtotal')), 53.5);
+            assert.equal(Number(await f.page.inputValue('#frm-partida #total')), 52.5);
+        });
+        await caso(browser, 'modifica', 'placeholder_limpia_y_recarga_producto', {imaskReal:true}, async f => {
+            await cambiar(f, '102');
+            await f.page.fill('#cuenta_predial', '000012345');
+            await cambiar(f, '-1');
+            assert.deepEqual(await f.page.evaluate(() => ['unidad','valor_unitario','subtotal','total','cuenta_predial']
+                .map(id => document.querySelector('#frm-partida #' + id).value)), ['', '', '0', '0', '']);
+            assert.equal(await f.page.locator('#cuenta_predial').isDisabled(), true);
+            assert.equal(await f.page.locator('#cat_sat_obj_imp_id').evaluate(x => x.value), '');
+            assert.equal(await f.page.locator('#cat_sat_conf_imps_id').evaluate(x => x.value), '');
+            await cambiar(f, '101');
+            assert.equal(await f.page.inputValue('#unidad'), 'Servicio');
+            assert.equal(await f.page.inputValue('#valor_unitario'), '15.00');
+            assert.equal(await f.page.locator('#cat_sat_obj_imp_id').evaluate(x => x.value), '2');
+        });
+        await caso(browser, 'modifica', 'precio_cero_valido_y_metadata_invalida_sin_nan', {imaskReal:true}, async f => {
+            await f.page.evaluate(() => $('#com_producto_id option[value="102"]').attr('data-com_producto_precio','0'));
+            await cambiar(f, '102');
+            assert.equal(await f.page.inputValue('#valor_unitario'), '0');
+            assert.equal(await f.page.inputValue('#subtotal'), '0');
+            await f.page.evaluate(() => $('#com_producto_id option[value="101"]').attr('data-com_producto_precio','no-es-precio'));
+            await cambiar(f, '101');
+            assert.equal(await f.page.inputValue('#valor_unitario'), '');
+            assert.equal(await f.page.inputValue('#subtotal'), '0');
+            assert.equal(await f.page.inputValue('#total'), '0');
+        });
         assert.deepEqual(fallos, [], JSON.stringify(fallos));
         assert.equal(externas, 0);
         console.log(JSON.stringify({estado:'PASS_DESCRIPCION_PARTIDA_UI', casos_ejecutados:casos.length,

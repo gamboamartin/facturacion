@@ -18,6 +18,7 @@ class DescripcionPartida(unittest.TestCase):
         node = next((p for p in candidatos if p and Path(p).is_file()), None)
         self.assertIsNotNone(node, 'Se requiere Node o NODE_BIN')
         entrada = {
+            'imask': (ROOT / 'js/lib/imask-6.4.3.min.js').read_text(),
             'jquery': (vendor / 'gamboa.martin/template_1/assets/js/jquery-2.2.1.min.js').read_text(),
             'selectpicker': (vendor / 'gamboa.martin/template_1/assets/js/bootstrap-select.js').read_text(),
             'scripts': {accion: (ROOT / f'js/fc_factura/{accion}.js').read_text()
@@ -28,7 +29,7 @@ class DescripcionPartida(unittest.TestCase):
         self.assertEqual(p.returncode, 0, p.stdout + p.stderr)
         resultado = json.loads(p.stdout)
         self.assertEqual(resultado['estado'], 'PASS_DESCRIPCION_PARTIDA_UI')
-        self.assertEqual(resultado['casos_ejecutados'], 24)
+        self.assertEqual(resultado['casos_ejecutados'], 31)
         self.assertEqual(resultado['solicitudes_externas'], 0)
 
 
