@@ -625,18 +625,39 @@ class _pdf
         $pdf->Image($ruta_logo, 10, 10, $caja['ancho'], $caja['alto'], $tipo);
     }
 
-    /** Una sola representación para descarga y PDF guardado/adjunto. No timbra ni modifica registros. */
+    /** Conserva el contrato público del complemento Aguaban. */
     final public function pdf_complemento_pago_aguaban(bool $descarga, bool $guarda, PDO $link, int $registro_id): array|string|bool
+    {
+        return $this->pdf_complemento_personalizado($descarga, $guarda, $link, $registro_id, 'aguaban');
+    }
+
+    private function pdf_complemento_personalizado(bool $descarga, bool $guarda, PDO $link, int $registro_id, string $formato): array|string|bool
+    {
+        try {
+            $config = new generales();
+            $datos = (new _datos_pdf_complemento())->cargar($link, $registro_id, $config->path_base);
+            $contenido = $formato === 'finarq'
+                ? (new \gamboamartin\facturacion\models\_PDF\finarq\_documento())->render($datos)
+                : (new \gamboamartin\facturacion\models\_PDF\aguaban\_complemento_pago())->render($datos);
+            return $this->entregar_pdf_personalizado($datos, $contenido, $descarga, $guarda, $registro_id, 'complemento');
+        } catch (Throwable $error) {
+            $mensaje = $error instanceof \PDOException ? 'No se pudo leer el complemento para imprimir.'
+                : (($error instanceof \InvalidArgumentException || $error instanceof \RuntimeException)
+                    ? $error->getMessage() : 'No se pudo generar el PDF del complemento.');
+            return $this->error->error(mensaje: $mensaje, data: []);
+        }
+    }
+
+    /** Publica bytes completos y exclusivos; descarga, ZIP y adjuntos comparten el mismo diseño. */
+    private function entregar_pdf_personalizado(array $datos, string $contenido, bool $descarga, bool $guarda, int $registro_id, string $prefijo): array|string|bool
     {
         $temporal = null;
         $publicado = null;
         try {
-            $config = new generales();
-            $datos = (new _datos_pdf_complemento())->cargar($link, $registro_id, $config->path_base);
-            $contenido = (new \gamboamartin\facturacion\models\_PDF\aguaban\_complemento_pago())->render($datos);
             if (!str_starts_with($contenido, '%PDF-')) {
-                throw new \RuntimeException('No se pudo construir el PDF del complemento.');
+                throw new \RuntimeException('No se pudo construir el PDF del comprobante.');
             }
+            $config = new generales();
             $nombre = (string)$datos['nombre_documento'];
             if ($this->cambios_titulo_pdf) {
                 $razon = preg_replace('/[^A-Za-z0-9_\-]/', '_', $datos['receptor']['nombre']);
@@ -660,7 +681,7 @@ class _pdf
                 if ($temporal === false || @file_put_contents($temporal, $contenido, LOCK_EX) !== strlen($contenido)) {
                     throw new \RuntimeException('No se pudo guardar el PDF completo.');
                 }
-                $destino = $directorio.'/complemento-'.$registro_id.'-'.bin2hex(random_bytes(16)).'.pdf';
+                $destino = $directorio.'/'.$prefijo.'-'.$registro_id.'-'.bin2hex(random_bytes(16)).'.pdf';
                 if (!@chmod($temporal, 0644)) {
                     throw new \RuntimeException('No se pudieron ajustar los permisos del PDF guardado.');
                 }
@@ -672,13 +693,16 @@ class _pdf
                 $publicado = null;
                 return $destino;
             }
+            if ($prefijo !== 'complemento') {
+                if (headers_sent()) { throw new \RuntimeException('No se puede enviar el PDF después de iniciar otra respuesta.'); }
+                header('Content-Type: application/pdf');
+                echo $contenido;
+                return $nombre;
+            }
             return [];
         } catch (Throwable $error) {
             if (is_string($publicado) && is_file($publicado)) { @unlink($publicado); }
-            $mensaje = $error instanceof \PDOException ? 'No se pudo leer el complemento para imprimir.'
-                : (($error instanceof \InvalidArgumentException || $error instanceof \RuntimeException)
-                    ? $error->getMessage() : 'No se pudo generar el PDF del complemento.');
-            return $this->error->error(mensaje: $mensaje, data: []);
+            throw $error;
         } finally {
             if (is_string($temporal) && is_file($temporal)) { @unlink($temporal); }
         }
@@ -694,8 +718,12 @@ class _pdf
 
         if ($modelo_entidad->tabla === 'fc_complemento_pago') {
             try {
-                if (_formato_pdf_complemento::seleccionar(new generales()) === 'aguaban') {
+                $formato = _formato_pdf_complemento::seleccionar(new generales());
+                if ($formato === 'aguaban') {
                     return $this->pdf_complemento_pago_aguaban($descarga, $guarda, $link, $registro_id);
+                }
+                if ($formato === 'finarq') {
+                    return $this->pdf_complemento_personalizado($descarga, $guarda, $link, $registro_id, $formato);
                 }
             } catch (\InvalidArgumentException $error) {
                 return $this->error->error(mensaje: $error->getMessage(), data: []);
@@ -770,6 +798,20 @@ class _pdf
 
         $aplica_plantilla = false;
         $generales = new generales();
+
+        // Opt-in privado de la instalación: los formatos de las demás interfaces permanecen intactos.
+        if (($generales->formato_pdf_factura_nota ?? '') === 'finarq'
+            && in_array($modelo_entidad->tabla, ['fc_factura', 'fc_nota_credito'], true)) {
+            try {
+                $datos = _datos_pdf_finarq::desde_factura($factura, $modelo_entidad->tabla, $modelo_partida->tabla,
+                    $data, $relacionadas, $rf_emisor, $rf_receptor, (string)$cod_postal_receptor, (string)$ruta_qr);
+                $contenido = (new \gamboamartin\facturacion\models\_PDF\finarq\_documento())->render($datos);
+                return $this->entregar_pdf_personalizado($datos, $contenido, $descarga, $guarda, $registro_id,
+                    $modelo_entidad->tabla === 'fc_factura' ? 'factura' : 'nota-credito');
+            } catch (Throwable $error) {
+                return $this->error->error(mensaje: 'No se pudo generar el PDF FINARQ del comprobante.', data: []);
+            }
+        }
 
         if (!isset($generales->ruta_factura_pdf)) {
             return $this->error->error(mensaje: 'Error no existe la propiedad ruta_factura_pdf', data: $generales);

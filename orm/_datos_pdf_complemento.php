@@ -188,7 +188,7 @@ final class _datos_pdf_complemento
             'tt'=>$totalFijo,'fe'=>substr($timbre->getAttribute('SelloCFD'), -8)], '', '&', PHP_QUERY_RFC3986);
     }
 
-    private static function folio(mixed $serie, mixed $folio): string
+    public static function folio(mixed $serie, mixed $folio): string
     {
         $s = trim((string)$serie); $f = trim((string)$folio);
         return $s !== '' && !str_starts_with($f, $s.'-') ? $s.'-'.$f : $f;

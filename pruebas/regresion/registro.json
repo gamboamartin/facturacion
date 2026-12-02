@@ -710,7 +710,7 @@
     {
       "id": "pdf_complemento_entrega",
       "ejecutor": "ejecutar_phpunit.py",
-      "comprobaciones_esperadas": 16,
+      "comprobaciones_esperadas": 20,
       "fuentes": {
         "orm/_pdf.php": "ecbde74dd952a090b0be9f63c92571d27a5307a0835665d80b48736b84332fa0",
         "controllers/_doctos.php": "69d838a88c30ff7281aacf3502c02baa6bd185196d28e98497c90c82b7030fef",
@@ -721,6 +721,7 @@
       "limites": "Dispatch real, bytes de salida, persistencia de archivo y contrato de registro de adjunto con lectura/renderer/modelos simulados; no envía correo ni escribe BD real.",
       "clase_phpunit": "pdf_complemento/EntregaPdfComplementoTest.php",
       "casos": [
+        "testRenderizadorCompartidoRespetaProyectoYTipoDeDocumento",
         "testDescargaEntregaBytesExactosYNombre",
         "testGuardarParaAdjuntoConservaExactamenteLosMismosBytes",
         "testDescargaMantienePrioridadSobreGuardar",
@@ -736,7 +737,10 @@
         "testErrorDeCargaNoDejaIntermedioHuerfano",
         "testErrorDeRegistroRetiraIntermedioSinBorrarCopiaDelCargador",
         "testRutaRegistradaIgualAlIntermedioNuncaSeElimina",
-        "testRenderizadorCompartidoRespetaProyectoYTipoDeDocumento"
+        "testComplementoFinarqDescargaSinActivarAguabanNiConsultarFactura",
+        "testComplementoFinarqRegistraCopiaYRetiraIntermedio",
+        "testOptInFinarqFacturaTienePrioridadSobreProyectoAguaban",
+        "testFacturaYNotaFinarqGuardanMismosBytesConPrefijoYRetiranIntermedio"
       ]
     },
     {
@@ -908,6 +912,53 @@
         "testDesactivarRequierePostYToken",
         "testDesactivarIdsInvalidosNoEscribe",
         "testDesactivarProductoYActorAutoritativos"
+      ]
+    },
+    {
+      "id": "pdf_finarq_datos",
+      "ejecutor": "ejecutar_phpunit.py",
+      "comprobaciones_esperadas": 19,
+      "fuentes": {
+        "orm/_datos_pdf_finarq.php": "9195ec888fe25801983ad489edde83fe1c10f8b1b9d74d06450cb2dec9d3dc20",
+        "orm/_datos_pdf_complemento.php": "0c4812de6cdcd2a33b2989eab1259eb08a5e604e6de69aa62a8dc42c6c98f69e"
+      },
+      "limites": "Adaptación/selección pura con datos ficticios; sin BD/configuración privada/PAC. No acredita render PDF ni integración productiva.",
+      "clase_phpunit": "pdf_finarq/DatosPdfFinarqTest.php",
+      "casos": [
+        "testMapeaSerieFolioYMetadatosDeNombreSinUsarUuid",
+        "testFolioConSerieIntegradaNoSeDuplica",
+        "testEmisionYCertificacionMantienenFechasDiferentes",
+        "testConservaDatosFiscalesYSellosSinCambiarCadena",
+        "testPendienteNoInventaUuidSellosCertificadosNiQr",
+        "testQrUsaTotalComprobanteRfcYUltimosOchoCaracteresSello",
+        "testConceptosConservanImporteBrutoYDescuentoSeparadoSinCalcular",
+        "testImportesRetencionesTrasladosYDescuentoNoSeRecalculan",
+        "testRelacionesInternasExternasYFacturasDeNcSeConservanTodas",
+        "testEmisorReceptorUnicodeYDireccionesNoSonHardcodes",
+        "testPagoYMonedaConservanCodigosYDescripcion",
+        "testNotaCreditoUsaSuPropioPrefijoYConceptos",
+        "testImporteLetraRespetaDatoExplicitoYMonedaExtranjera",
+        "testEntradaNoSeModificaYNoSeNecesitaConfiguracion",
+        "testCombinacionTablaPartidaIncompatibleEsRechazada",
+        "testUuidDesconocidoNoSePresentaComoComprobantePendiente",
+        "testTotalesConMilesYDescuentoNativoNoSeConviertenAFloat",
+        "testDetalleImpuestosDistingueIsrIvaYSinDatosNoInventa",
+        "testImporteConSeparadoresAmbiguosEsRechazado"
+      ]
+    },
+    {
+      "id": "pdf_finarq_selector",
+      "ejecutor": "ejecutar_phpunit.py",
+      "comprobaciones_esperadas": 3,
+      "fuentes": {
+        "orm/_formato_pdf_complemento.php": "e6f98163e4ac1098e003aea45fde5dd153772f41990b2f57889615da79b74ae4"
+      },
+      "limites": "Adaptación/selección pura con datos ficticios; sin BD/configuración privada/PAC. No acredita render PDF ni integración productiva.",
+      "clase_phpunit": "pdf_finarq/FormatoFinarqTest.php",
+      "casos": [
+        "testComplementoFinarqEsExplicitoIndependienteDelProyectoAnterior",
+        "testValoresPredeterminadosYAguabanNoCambianPorSelectorFactura",
+        "testRutaArbitrariaNoEsUnFormatoPermitido"
       ]
     }
   ],

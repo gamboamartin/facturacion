@@ -12,14 +12,14 @@ final class _formato_pdf_complemento
     {
         $seleccion = $configuracion->formato_pdf_complemento_pago ?? '';
         if (!is_string($seleccion)) {
-            throw new InvalidArgumentException('El formato PDF de complemento debe ser aguaban o estandar.');
+            throw new InvalidArgumentException('El formato PDF de complemento debe ser aguaban, finarq o estandar.');
         }
         $seleccion = trim($seleccion);
         if ($seleccion === '') {
             return ($configuracion->proyecto_custom_pdf ?? '') === 'aguaban' ? 'aguaban' : 'estandar';
         }
-        if (!in_array($seleccion, ['aguaban', 'estandar'], true)) {
-            throw new InvalidArgumentException('El formato PDF de complemento debe ser aguaban o estandar.');
+        if (!in_array($seleccion, ['aguaban', 'finarq', 'estandar'], true)) {
+            throw new InvalidArgumentException('El formato PDF de complemento debe ser aguaban, finarq o estandar.');
         }
         return $seleccion;
     }
