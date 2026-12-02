@@ -4,6 +4,7 @@ namespace gamboamartin\facturacion\controllers;
 use base\controller\controler;
 
 use gamboamartin\errores\errores;
+use gamboamartin\administrador\models\adm_accion;
 use gamboamartin\facturacion\models\com_producto;
 use gamboamartin\facturacion\models\fc_conf_retenido;
 use gamboamartin\facturacion\models\fc_conf_traslado;
@@ -20,6 +21,7 @@ class controlador_com_producto extends  \gamboamartin\comercial\controllers\cont
     public string $link_fc_conf_retenido_alta_bd = '';
 
     public string $link_com_producto = '';
+    public array $botones_configuracion_producto = [];
 
     public function __construct(PDO $link, html $html = new \gamboamartin\template_1\html(),
                                 stdClass $paths_conf = new stdClass())
@@ -37,10 +39,42 @@ class controlador_com_producto extends  \gamboamartin\comercial\controllers\cont
         }
 
 
-        $this->childrens_data['fc_conf_retenido']['title'] = 'Confs Retenciones';
-        $this->childrens_data['fc_conf_traslado']['title'] = 'Confs Traslados';
+        $this->childrens_data['fc_conf_retenido']['title'] = 'Configurar retenciones';
+        $this->childrens_data['fc_conf_traslado']['title'] = 'Configurar traslados';
 
         $this->lista_get_data = true;
+    }
+
+    public function modifica(bool $header, bool $ws = false): array|stdClass
+    {
+        $resultado = parent::modifica(header: $header, ws: $ws);
+        if (errores::$error) {
+            return $resultado;
+        }
+
+        $this->botones_configuracion_producto = [];
+        $acciones = new adm_accion(link: $this->link);
+        // El generador nativo produce un botón por hijo, en este mismo orden.
+        $secciones = array_keys($this->childrens_data);
+        if (count($secciones) !== count($this->buttons_childrens_alta)) {
+            return $this->retorno_error(mensaje: 'Error al relacionar configuraciones fiscales del producto',
+                data: [], header: $header, ws: $ws);
+        }
+        foreach (array_values($this->buttons_childrens_alta) as $indice => $boton) {
+            $seccion = $secciones[$indice] ?? null;
+            if (!in_array($seccion, ['fc_conf_retenido', 'fc_conf_traslado'], true)) {
+                continue;
+            }
+            $permitido = $acciones->permiso(accion: 'alta', seccion: $seccion);
+            if (errores::$error) {
+                return $this->retorno_error(mensaje: 'Error al verificar permiso de configuración fiscal',
+                    data: $permitido, header: $header, ws: $ws);
+            }
+            if ($permitido) {
+                $this->botones_configuracion_producto[] = $boton;
+            }
+        }
+        return $resultado;
     }
 
     /**
