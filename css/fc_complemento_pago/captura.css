@@ -624,3 +624,68 @@
 .cp-capture .bootstrap-select > select.selectpicker {
     display: none !important;
 }
+
+/* The payment dialog shares the same controls as the rest of the editor. */
+.cp-capture .bootstrap-select > .dropdown-toggle {
+    min-height: 46px;
+    height: auto;
+    padding: 11px 34px 11px 14px;
+    border: 1px solid #dcd4e5;
+    border-radius: 10px;
+    background: #fff !important;
+    color: #302246 !important;
+    box-shadow: none;
+    white-space: normal;
+}
+.cp-capture .bootstrap-select .filter-option {
+    white-space: normal;
+    overflow-wrap: anywhere;
+    line-height: 1.5;
+}
+.cp-capture .bootstrap-select > .dropdown-toggle:hover,
+.cp-capture .bootstrap-select > .dropdown-toggle:focus {
+    border-color: #7332cc;
+    box-shadow: 0 0 0 3px #f0e8fb;
+}
+.cp-capture .bootstrap-select .dropdown-menu {
+    border: 1px solid #e7dfef;
+    border-radius: 10px;
+    background: #fff;
+    color: #302246;
+    box-shadow: 0 8px 24px #3022461a;
+}
+.cp-capture .bootstrap-select .dropdown-menu li > a,
+.cp-capture .bootstrap-select .dropdown-menu li > a span.text {
+    color: #302246 !important;
+}
+.cp-capture .bootstrap-select .dropdown-menu li > a:hover,
+.cp-capture .bootstrap-select .dropdown-menu li > a:focus {
+    background: #f0e8fb !important;
+    color: #302246 !important;
+}
+.cp-capture .bootstrap-select .dropdown-menu li.selected > a,
+.cp-capture .bootstrap-select .dropdown-menu li.active > a {
+    background: #7332cc !important;
+    color: #fff !important;
+}
+.cp-capture .bootstrap-select .dropdown-menu li.selected > a span.text,
+.cp-capture .bootstrap-select .dropdown-menu li.active > a span.text {
+    color: #fff !important;
+}
+.cp-capture .bootstrap-select.disabled > .dropdown-toggle,
+.cp-capture .bootstrap-select .dropdown-menu li.disabled > a,
+.cp-capture .bootstrap-select .dropdown-menu li.disabled > a span.text {
+    color: #75657f !important;
+    background: #f6f3f9 !important;
+}
+.cp-capture .bs-searchbox input {
+    border: 1px solid #dcd4e5;
+    border-radius: 8px;
+    background: #fff;
+    color: #302246;
+}
+.cp-capture-dialog .cp-payment-fields input {
+    border: 1px solid #dcd4e5;
+    border-radius: 10px;
+    min-height: 46px;
+}

@@ -3,7 +3,7 @@
 <link rel="stylesheet" href="css/fc_factura/alta.css?v=2">
 <link rel="stylesheet" href="css/fc_factura/form-responsive.css?v=1">
 <link rel="stylesheet" href="css/fc_complemento_pago/alta-contraste.css?v=1">
-<link rel="stylesheet" href="css/fc_complemento_pago/captura.css?v=1">
+<link rel="stylesheet" href="css/fc_complemento_pago/captura.css?v=2">
 <div class="fc-alta fc-invoice-form cp-capture cp-create" id="cp-payment-create">
     <header class="cp-heading"><span class="cp-eyebrow">COMPLEMENTO DE PAGO</span><h1>Comienza tu complemento</h1>
         <p>Define el emisor y el cliente. Después podrás registrar el pago y vincular las facturas que cubre.</p></header>

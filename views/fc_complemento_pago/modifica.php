@@ -29,7 +29,7 @@ foreach ($controlador->fc_pagos as $cpGrupo) {
 }
 ?>
 <link rel="stylesheet" href="css/fc_factura/form-responsive.css?v=1">
-<link rel="stylesheet" href="css/fc_complemento_pago/captura.css?v=1">
+<link rel="stylesheet" href="css/fc_complemento_pago/captura.css?v=2">
 <div class="cp-capture cp-editor" id="cp-payment-editor">
     <input type="hidden" value="<?php echo $cpEscape($controlador->total_pagos); ?>" id="total_pagos">
     <header class="cp-heading cp-heading-editor"><div><span class="cp-eyebrow">COMPLEMENTO DE PAGO</span><h1>Registra y relaciona tu pago</h1>
