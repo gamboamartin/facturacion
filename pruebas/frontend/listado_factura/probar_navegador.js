@@ -1,0 +1,217 @@
+'use strict';
+const fs=require('fs');
+const assert=require('assert').strict;
+const {chromium}=require(process.env.PLAYWRIGHT_MODULE||'/home/em3/.cache/codex-runtimes/codex-primary-runtime/dependencies/node/node_modules/playwright');
+const input=JSON.parse(fs.readFileSync(0,'utf8'));
+const cases=[], failures=[];
+let external=0,financial=0,syntheticDownloads=0;
+const esc=value=>String(value).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const actionTitles={modifica:'Modificar factura',descargar_por_separado:'Descargar por separado (XML y PDF)',descarga_archivos:'Descargar ZIP',genera_pdf:'Descargar PDF',descarga_xml:'Descargar XML',asigna_relacion:'Asignar relación',agrega_correo:'Agregar correos',envia_correo:'Enviar por correo',adjunta_docs:'Adjuntar documentos',cancela:'Cancelar factura',timbra_xml:'Timbrar factura',elimina_bd:'Eliminar factura',ver_detalles:'Ver detalles',observaciones:'Revisión <img src=x onerror="window.__inyectado=1"> & "especial"'};
+const keys=Object.keys(actionTitles).concat(['unsafe']);
+function row(id){
+ const data={fc_factura_id:id,fc_factura_folio:'A-'+String(id).padStart(6,'0'),com_cliente_razon_social:'Cliente QA '+id,com_cliente_rfc:'QA'+String(id).padStart(10,'0'),fc_factura_fecha:'2026-12-02',fc_factura_total:'116.00',fc_factura_pagos:'0',fc_factura_saldo:'116.00',fc_factura_uuid:'SIN UUID',fc_factura_estatus:'ALTA'};
+ for(const[key,title]of Object.entries(actionTitles)){
+  if((id===2&&key!=='modifica')||id===3)continue;
+  const url='index.php?seccion=fc_factura&accion='+key+'&registro_id='+id+'&session_id=QA&adm_menu_id=44';
+  data[key]='<a class="btn btn-success'+(key==='cancela'?' disabled':'')+'" title="'+esc(title)+'" href="'+esc(url)+'"'+(key==='genera_pdf'?' target="_blank" rel="noopener noreferrer"':'')+(key==='cancela'?' aria-disabled="true"':'')+'>'+(key==='modifica'?'<img src="https://no-debe-consultarse.invalid/imagen.png" onerror="window.__inyectado=1">':'Acción permitida')+'</a>';
+ }
+ data.unsafe='<a class="btn btn-danger" title="No ejecutar" href="javascript:window.__inyectado=1">No ejecutar</a>';
+ return data;
+}
+const rows=Array.from({length:24},(_,i)=>row(i+1));
+const initialUrl='http://listado.test/index.php?seccion=fc_factura&accion=lista&session_id=QA&adm_menu_id=44';
+async function fixture(browser,opts={}){
+ const context=await browser.newContext({viewport:{width:opts.width||1280,height:900},javaScriptEnabled:opts.js!==false});
+ const page=await context.newPage();page.setDefaultTimeout(7000);const errors=[],requests=[],downloads=[];
+ page.on('pageerror',e=>errors.push(e.message));
+ await context.route('**/*',async route=>{
+  const req=route.request(),u=new URL(req.url());
+  if(u.origin!=='http://listado.test'){external++;return route.abort();}
+  if(u.pathname==='/index.php'&&u.searchParams.get('accion')==='lista'){
+   let html=input.pages[opts.limited?'limited':'normal'].replace(/<script\b[^>]*>[\s\S]*?<\/script>/gi,'');
+   html=html.replace('</head>',`<style>${input.bootstrap_css}\n${input.datatable_css}\n${input.overrides_css}\n${input.icons_css}\nbody{padding:20px;background:#f7f7fa;font-family:Arial,sans-serif}</style></head>`);
+   return route.fulfill({contentType:'text/html',body:html});
+  }
+  if(u.pathname==='/index.php'&&u.searchParams.get('accion')==='get_data'){
+   requests.push(Object.fromEntries(u.searchParams.entries()));
+   if(opts.delay)await new Promise(resolve=>setTimeout(resolve,opts.delay));
+   if(opts.invalidMode==='application')return route.fulfill({contentType:'application/json',body:JSON.stringify({error:1,mensaje:'Fallo sintético de aplicación'})});
+   if(opts.invalidMode==='nullRow'||opts.invalidMode==='arrayRow')return route.fulfill({contentType:'application/json',body:JSON.stringify({draw:Number(u.searchParams.get('draw')||1),data:opts.invalidMode==='nullRow'?[null]:[[]],recordsTotal:24,recordsFiltered:24})});
+   if(opts.invalidMode==='malformedCounts')return route.fulfill({contentType:'application/json',body:JSON.stringify({draw:Number(u.searchParams.get('draw')||1),data:[],recordsTotal:'desconocido',recordsFiltered:'NaN'})});
+   if(opts.failure||(opts.failOnce&&requests.length===1))return route.fulfill({status:500,contentType:'application/json',body:JSON.stringify({error:1,mensaje:'Error ficticio de consulta'})});
+   const filter=u.searchParams.get('filtros_avanzados[filtro][fc_factura.folio]');
+   const search=u.searchParams.get('search[value]')||'';
+   let filtered=opts.empty?[]:rows.filter(r=>(!filter||r.fc_factura_folio.includes(filter))&&(!search||r.fc_factura_folio.includes(search)||r.com_cliente_razon_social.includes(search)));
+   const start=Number(u.searchParams.get('start')||0),length=Number(u.searchParams.get('length')||10);
+   return route.fulfill({contentType:'application/json',body:JSON.stringify({draw:Number(u.searchParams.get('draw')||1),recordsTotal:24,recordsFiltered:filtered.length,data:filtered.slice(start,start+length)})});
+  }
+  if(u.pathname==='/index.php'){
+   if(opts.allowDownload&&u.searchParams.get('accion')==='genera_pdf'){
+    syntheticDownloads++;downloads.push(req.url());return route.fulfill({contentType:'text/html',body:'Descarga ficticia interceptada; ningún documento consultado.'});
+   }
+   financial++;return route.abort();
+  }
+  const font=u.pathname.split('/').pop();if(font in input.fonts)return route.fulfill({contentType:font.endsWith('woff2')?'font/woff2':'font/woff',body:Buffer.from(input.fonts[font],'base64')});
+  const name=u.pathname.slice(1);
+  if(name in input.resources)return route.fulfill({contentType:name.endsWith('.css')?'text/css':'text/javascript',body:input.resources[name]});
+  return route.abort();
+ });
+ await page.goto(initialUrl);
+ if(opts.js===false)return{page,context,errors,requests,downloads};
+ await page.addScriptTag({content:input.jquery});await page.addScriptTag({content:input.datatable});await page.addScriptTag({content:input.base_js});
+ await page.addScriptTag({content:input.datatable_native});
+ await page.addScriptTag({content:input.resources['js/descargas/acciones_lista.js']});
+ await page.addScriptTag({content:input.resources['js/fc_factura/acciones-lista.js']});
+ await page.evaluate(keys=>{
+  window.__alerts=[];window.alert=m=>window.__alerts.push(String(m));window.__failureCount=0;window.__validXhr=0;$(document).on('xhr.dt.qaCounter',(_event,_settings,json)=>{if(json&&Array.isArray(json.data))window.__validXhr++;});document.addEventListener('fc:list-error',()=>window.__failureCount++);
+  const columns=[['fc_factura_id','Id'],['fc_factura_folio','Folio'],['com_cliente_razon_social','Cliente'],['com_cliente_rfc','RFC'],['fc_factura_fecha','Fecha'],['fc_factura_total','Total'],['fc_factura_pagos','Pagos'],['fc_factura_saldo','Saldo'],['fc_factura_uuid','UUID'],['fc_factura_estatus','Estatus']].map(([data,title])=>({data,title}));
+  columns.push({data:null,title:'Acciones',defaultContent:'',orderable:false,searchable:false});
+  datatable('.datatable',columns,[{targets:10,type:'menu',rendered:keys}],{},{});
+ },keys);
+ if(!opts.failure&&!opts.failOnce)await page.waitForFunction(()=>$('.datatable').DataTable().rows().count()>0||$('.datatable').DataTable().ajax.json()?.recordsFiltered===0);
+ await page.addScriptTag({content:input.resources['js/fc_factura/lista.js']});
+ await page.addScriptTag({content:input.resources['js/fc_factura/listado.js']});
+ assert.deepEqual(errors,[],'Inicio JS');
+ return{page,context,errors,requests,downloads,options:opts};
+}
+async function test(browser,name,opts,body){let f;try{f=await fixture(browser,opts);await body(f);assert.deepEqual(f.errors,[],name);cases.push(name);}catch(e){failures.push({caso:name,error:e.message});}finally{if(f)await f.context.close();}}
+async function menu(f,index=0){await f.page.locator('tbody [data-fc-list-actions]').nth(index).click();await f.page.waitForFunction(()=>document.querySelector('#fc-list-actions-dialog').open);}
+(async()=>{
+ const launch={headless:true};if(process.env.CHROME_BIN)launch.executablePath=process.env.CHROME_BIN;else if(!fs.existsSync(chromium.executablePath())&&fs.existsSync('/opt/google/chrome/chrome'))launch.executablePath='/opt/google/chrome/chrome';
+ const browser=await chromium.launch(launch);
+ try{
+  await test(browser,'vista_real_campos_filtro_y_kpi',{},async f=>{
+   assert.equal(await f.page.evaluate(()=>window.__validXhr),1);
+   assert.equal(await f.page.locator('.iv-kpi').count(),4);assert.match(await f.page.locator('.iv-kpis').innerText(),/A-000017/);
+   for(const id of ['fecha_inicio','fecha_fin','folio','cantidad-monto','rfc','filtrar','limpiar','descargar_excel'])assert.equal(await f.page.locator('#'+id).count(),1,id);
+   assert.equal(await f.page.locator('#folio').getAttribute('data-filtro_campo'),'fc_factura.folio');
+   const excel=f.page.locator('#descargar_excel').locator('xpath=ancestor::form');assert.equal(await excel.getAttribute('method'),'post');assert.equal(await excel.getAttribute('enctype'),'multipart/form-data');assert.match(await excel.getAttribute('action'),/accion=exportar_xls/);
+  });
+  await test(browser,'permisos_cabecera_no_inventados',{limited:true},async f=>{assert.equal(await f.page.locator('a[href*="accion=timbrado_masivo"]').count(),0);assert.equal(await f.page.locator('a[href*="accion=alta"]').count(),1);});
+  await test(browser,'acciones_rapidas_con_parametros_originales',{},async f=>{
+   const first=f.page.locator('tbody tr').first();const edit=first.locator('a[data-fc-action=modifica]'),download=first.locator('a[data-fc-action=descargar_por_separado]');
+   assert.ok(await edit.isVisible());assert.ok(await download.isVisible());
+   const u=new URL(await edit.getAttribute('href'),initialUrl);assert.equal(u.searchParams.get('registro_id'),'1');assert.equal(u.searchParams.get('session_id'),'QA');assert.equal(u.searchParams.get('adm_menu_id'),'44');
+  });
+  await test(browser,'ausencia_de_permiso_por_fila_no_crea_acciones',{},async f=>{
+   const second=f.page.locator('tbody tr').nth(1);assert.equal(await second.locator('a[data-fc-action=descargar_por_separado]').count(),0);
+   const allowed=await second.locator('a[data-fc-action]').evaluateAll(nodes=>nodes.map(e=>e.dataset.fcAction));assert.deepEqual(allowed,['modifica']);
+  });
+  await test(browser,'fila_sin_acciones_no_recibe_boton',{},async f=>{
+   const third=f.page.locator('tbody tr').nth(2);assert.equal(await third.locator('a[data-fc-action],[data-fc-list-actions]').count(),0);assert.match(await third.innerText(),/Sin acciones/);
+  });
+  await test(browser,'dialogo_de_fila_limitada_solo_contiene_permiso_real',{},async f=>{
+   await menu(f,1);assert.equal(await f.page.locator('#fc-list-actions-dialog a[data-fc-action]').count(),1);assert.equal(await f.page.locator('#fc-list-actions-dialog a[data-fc-action=modifica]').count(),1);
+  });
+  await test(browser,'dialogo_muestra_todas_sin_paginacion_de_tres',{},async f=>{
+   await menu(f);assert.equal(await f.page.locator('#fc-list-actions-dialog a[data-fc-action]').count(),14);
+   assert.equal(await f.page.locator('#fc-list-actions-dialog .prev-page,#fc-list-actions-dialog .next-page').count(),0);
+   assert.ok(await f.page.locator('#fc-list-actions-dialog h3').count()>=2);
+  });
+  await test(browser,'titulos_maliciosos_son_texto_literal',{},async f=>{
+   await menu(f);const literal=f.page.locator('#fc-list-actions-dialog a[data-fc-action=observaciones]');
+   assert.equal(await literal.innerText(),actionTitles.observaciones);assert.equal(await f.page.locator('#fc-list-actions-dialog img,#fc-list-actions-dialog script').count(),0);assert.equal(await f.page.evaluate(()=>window.__inyectado),undefined);
+  });
+  await test(browser,'url_insegura_no_se_publica',{},async f=>{assert.equal(await f.page.locator('a[href^="javascript:"]').count(),0);await menu(f);assert.equal(await f.page.locator('#fc-list-actions-dialog a[href^="javascript:"]').count(),0);});
+  await test(browser,'busqueda_acciones_y_vuelta_a_todas',{},async f=>{
+   await menu(f);await f.page.locator('#fc-list-actions-search').fill('Eliminar');
+   assert.equal(await f.page.locator('#fc-list-actions-dialog a[data-fc-action]:visible').count(),1);assert.match(await f.page.locator('#fc-list-actions-dialog a[data-fc-action]:visible').innerText(),/Eliminar/);
+   await f.page.locator('#fc-list-actions-search').fill('');assert.equal(await f.page.locator('#fc-list-actions-dialog a[data-fc-action]:visible').count(),14);
+  });
+  await test(browser,'escape_devuelve_foco_al_boton',{},async f=>{
+   const trigger=f.page.locator('tbody [data-fc-list-actions]').first();await menu(f);await f.page.keyboard.press('Escape');
+   await f.page.waitForFunction(()=>!document.querySelector('#fc-list-actions-dialog').open);assert.equal(await trigger.evaluate(e=>e===document.activeElement),true);
+  });
+  await test(browser,'tabulacion_permanece_en_dialogo',{},async f=>{
+   await menu(f);for(let i=0;i<24;i++){await f.page.keyboard.press('Tab');assert.equal(await f.page.evaluate(()=>document.querySelector('#fc-list-actions-dialog').contains(document.activeElement)),true);}
+  });
+  await test(browser,'eliminacion_exige_confirmacion_y_cancelar_no_navega',{},async f=>{
+   await menu(f);let prompts=0;f.page.on('dialog',async d=>{prompts++;await d.dismiss();});await f.page.locator('#fc-list-actions-dialog a[data-fc-action=elimina_bd]').click();
+   assert.equal(prompts,1);assert.equal(f.page.url(),initialUrl);assert.equal(await f.page.locator('#fc-list-actions-dialog').evaluate(e=>e.open),true);
+  });
+  await test(browser,'accion_deshabilitada_no_se_reactiva',{},async f=>{
+   await menu(f);const disabled=f.page.locator('#fc-list-actions-dialog a[data-fc-action=cancela]');assert.equal(await disabled.getAttribute('aria-disabled'),'true');
+   await disabled.dispatchEvent('click');assert.equal(f.page.url(),initialUrl);
+  });
+  await test(browser,'enlace_documental_conserva_target_y_destino',{allowDownload:true},async f=>{
+   await menu(f);const link=f.page.locator('#fc-list-actions-dialog a[data-fc-action=genera_pdf]');assert.equal(await link.getAttribute('target'),'_blank');assert.match(await link.getAttribute('rel'),/noopener/);
+   const popupPromise=f.page.waitForEvent('popup');await link.click();const popup=await popupPromise;await popup.waitForLoadState();assert.equal(f.downloads.length,1);assert.equal(new URL(f.downloads[0]).searchParams.get('registro_id'),'1');await popup.close();
+  });
+  await test(browser,'paginacion_redibuja_acciones_operables',{},async f=>{
+   await f.page.evaluate(()=>$('.datatable').DataTable().page(1).draw('page'));await f.page.waitForFunction(()=>$('.datatable').DataTable().row(0).data()?.fc_factura_id===11);
+   await menu(f);assert.match(await f.page.locator('#fc-list-actions-title').innerText(),/000011/);const href=await f.page.locator('#fc-list-actions-dialog a[data-fc-action=modifica]').getAttribute('href');assert.equal(new URL(href,initialUrl).searchParams.get('registro_id'),'11');
+  });
+  await test(browser,'redibujado_con_dialogo_abierto_devuelve_foco_seguro',{},async f=>{
+   await menu(f);await f.page.evaluate(()=>$('.datatable').DataTable().page(1).draw('page'));await f.page.waitForFunction(()=>$('.datatable').DataTable().row(0).data()?.fc_factura_id===11);
+   await f.page.keyboard.press('Escape');await f.page.waitForFunction(()=>!document.querySelector('#fc-list-actions-dialog').open);
+   await f.page.waitForFunction(()=>document.activeElement?.matches('[data-fc-list-actions]'));
+   assert.equal(await f.page.evaluate(()=>document.activeElement?.matches('[data-fc-list-actions]')),true);
+  });
+  await test(browser,'filtros_enter_limpieza_y_contrato_ajax',{},async f=>{
+   await f.page.locator('#fecha_inicio').fill('2026-12-01');await f.page.locator('#fecha_fin').fill('2026-12-31');await f.page.locator('#folio').fill('A-000001');
+   assert.match(await f.page.locator('#fc-list-filter-count').innerText(),/3 criterios/);await f.page.locator('#folio').press('Enter');
+   await f.page.waitForFunction(()=>$('.datatable').DataTable().ajax.json()?.recordsFiltered===1);assert.ok(f.requests.some(r=>r['filtros_avanzados[filtro][fc_factura.folio]']==='A-000001'));
+   assert.equal(await f.page.evaluate(()=>$('.datatable').DataTable().ajax.params().filtros_avanzados.filtro['fc_factura.folio']),'A-000001');
+   assert.equal(await f.page.evaluate(()=>$('.datatable').DataTable().ajax.params().filtros_avanzados['rango-fechas'].campo1),'2026-12-01');
+   await f.page.locator('#limpiar').click();await f.page.waitForFunction(()=>$('.datatable').DataTable().ajax.json()?.recordsFiltered===24);assert.equal(await f.page.locator('#folio').inputValue(),'');assert.match(await f.page.locator('#fc-list-filter-count').innerText(),/Sin criterios/);
+  });
+  await test(browser,'vacio_no_muestra_nan_y_etiquetas_en_espanol',{empty:true},async f=>{
+   assert.equal(await f.page.locator('tbody .dataTables_empty').count(),1);assert.doesNotMatch(await f.page.locator('body').innerText(),/NaN|No matching records|Showing|Search:/);
+   assert.match(await f.page.locator('.dataTables_empty').innerText(),/factura|registro|resultado|datos/i);
+  });
+  await test(browser,'error_de_consulta_conserva_pantalla_y_filtros',{failure:true},async f=>{
+   await f.page.waitForFunction(()=>document.querySelector('#fc-list-table-status')?.textContent.trim());assert.equal(await f.page.locator('#folio,#filtrar').count(),2);assert.ok(await f.page.locator('#fc-invoice-list').isVisible());assert.match(await f.page.locator('#fc-list-table-status').innerText(),/error|intenta|cargar|consult/i);
+  });
+  await test(browser,'consulta_fallida_permite_reintentar_sin_perder_vista',{failOnce:true},async f=>{
+   await f.page.waitForFunction(()=>document.querySelector('table.datatable').dataset.fcListError==='1');
+   await f.page.locator('#filtrar').click();await f.page.waitForFunction(()=>$('.datatable').DataTable().ajax.json()?.recordsFiltered===24);
+   assert.equal(await f.page.locator('tbody tr').count(),10);assert.match(await f.page.locator('#fc-list-table-status').innerText(),/24/);assert.deepEqual(await f.page.evaluate(()=>window.__alerts),[]);
+  });
+  await test(browser,'errores_json_y_contadores_invalidos_conservan_ultima_lista',{},async f=>{
+   const original=await f.page.evaluate(()=>({count:$('.datatable').DataTable().rows().count(),total:$('.datatable').DataTable().page.info().recordsDisplay,id:$('.datatable').DataTable().row(0).data().fc_factura_id}));
+   let failuresExpected=0;
+   for(const mode of ['application','malformedCounts','nullRow','arrayRow']){
+    f.options.invalidMode=mode;await f.page.locator('#filtrar').click();failuresExpected++;
+    await f.page.waitForFunction(count=>window.__failureCount>=count,failuresExpected);
+    const current=await f.page.evaluate(()=>({count:$('.datatable').DataTable().rows().count(),total:$('.datatable').DataTable().page.info().recordsDisplay,id:$('.datatable').DataTable().row(0).data().fc_factura_id}));
+    assert.deepEqual(current,original,mode);assert.equal(await f.page.evaluate(()=>$('.datatable').DataTable().ajax.json().recordsFiltered),24,mode);assert.ok(await f.page.locator('#folio,#filtrar').count()===2);assert.match(await f.page.locator('#fc-list-table-status').innerText(),/error|intenta|consult|actualizar/i);assert.doesNotMatch(await f.page.locator('body').innerText(),/NaN/);
+   }
+   assert.deepEqual(await f.page.evaluate(()=>window.__alerts),[]);
+  });
+  await test(browser,'notas_y_complementos_conservan_menu_nativo_priorizado',{},async _f=>{
+   for(const section of ['fc_nota_credito','fc_complemento_pago']){
+    const context=await browser.newContext();const page=await context.newPage();const errors=[];page.on('pageerror',error=>errors.push(error.message));
+    try{
+     await context.route('**/*',async route=>{
+      const url=new URL(route.request().url());
+      if(url.origin!=='http://listado.test'){external++;return route.abort();}
+      return route.fulfill({contentType:'text/html',body:'<!doctype html><html lang="es"><body><table><tbody></tbody></table><div id="resultado"></div></body></html>'});
+     });
+     await page.goto('http://listado.test/index.php?seccion='+section+'&accion=lista&session_id=QA&adm_menu_id=44');
+     await page.addScriptTag({content:input.jquery});await page.addScriptTag({content:input.datatable});await page.addScriptTag({content:input.base_js});await page.addScriptTag({content:input.datatable_native});
+     const before=await page.evaluate(()=>($._data(document,'events')?.preInit||[]).length);
+     await page.addScriptTag({content:input.resources['js/descargas/acciones_lista.js']});
+     await page.evaluate(section=>{
+      const keys=['modifica','descarga_pdf','descarga_xml','descargar_por_separado','elimina_bd'];const row={};
+      for(const key of keys)row[key]='<a class="btn btn-success" title="'+key+'" href="index.php?seccion='+section+'&accion='+key+'&registro_id=71&session_id=QA&adm_menu_id=44">'+key+'</a>';
+      const renderer=asigna_columnDefs([{type:'menu',rendered:keys}])[0].render;
+      document.querySelector('#resultado').innerHTML=renderer('', 'display', row);
+     },section);
+     assert.equal(await page.locator('#resultado .fc-list-row-actions').count(),0,section);
+     assert.equal(await page.locator('#resultado .dropdown-toggle').count(),1,section);
+     assert.equal(await page.locator('#resultado .menu-page').count(),2,section);
+     const first=await page.locator('#resultado .menu-page').first().locator('a').first().getAttribute('href');
+     assert.equal(new URL(first,page.url()).searchParams.get('accion'),'descargar_por_separado',section);
+     assert.equal(await page.evaluate(()=>($._data(document,'events')?.preInit||[]).length),before,section);
+     assert.deepEqual(errors,[],section);
+    }finally{await context.close();}
+   }
+  });
+  for(const width of [1280,390])await test(browser,'acciones_accesibles_con_tabla_scroll_'+width,{width},async f=>{
+   assert.ok(await f.page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+2));
+   await f.page.locator('.table-scroll').evaluate(e=>e.scrollLeft=e.scrollWidth);await menu(f);const box=await f.page.locator('#fc-list-actions-dialog').boundingBox();assert.ok(box.x>=0&&box.x+box.width<=width+2&&box.y>=0);
+   if(process.env.QA_SCREENSHOTS){fs.mkdirSync(process.env.QA_SCREENSHOTS,{recursive:true});await f.page.screenshot({path:`${process.env.QA_SCREENSHOTS}/acciones-lista-${width}.png`});await f.page.keyboard.press('Escape');await f.page.screenshot({path:`${process.env.QA_SCREENSHOTS}/lista-${width}.png`,fullPage:true});}
+  });
+ }finally{await browser.close();}
+ console.log(JSON.stringify({estado:failures.length?'FAIL_LISTADO_FACTURA_UI':'PASS_LISTADO_FACTURA_UI',casos_ejecutados:cases.length,casos:cases,fallos:failures,solicitudes_externas:external,operaciones_fiscales:financial,descargas_sinteticas:syntheticDownloads}));if(failures.length||external||financial)process.exitCode=1;
+})().catch(e=>{console.error(e);process.exitCode=1;});

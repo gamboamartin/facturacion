@@ -84,14 +84,19 @@ if($es_login){
     <?php include $path_base_template.'java.php'; ?>
     <?php if ($controlador->accion === 'lista' && in_array($controlador->seccion,
         ['fc_factura', 'fc_nota_credito', 'fc_complemento_pago'], true)): ?>
-        <script src="js/descargas/acciones_lista.js?v=1"></script>
+        <script src="js/descargas/acciones_lista.js?v=2"></script>
     <?php endif; ?>
     <?php
     if($data->js_view_aplica_include){
         include $data->js_view;
     }
     else{
-        echo $data->js_view;
+        $jsVista = $data->js_view;
+        if ($controlador->seccion === 'fc_factura' && $controlador->accion === 'lista') {
+            // La vista renovada debe cargar sus manejadores actuales aunque el navegador tenga la versión anterior.
+            $jsVista = preg_replace('~(js/fc_factura/lista\.js)(?=["\'])~', '$1?v=2', $jsVista);
+        }
+        echo $jsVista;
     }
     ?>
         <?php if (isset($controlador->datatables)):?>

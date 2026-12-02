@@ -1,42 +1,41 @@
 $(document).ready(function () {
     var table_fc_factura = $('.datatable').DataTable();
     var filtro_aplicado = false;
-
-    $('#limpiar').prop('disabled', true);
-
+    var consultando = false;
+    var etiqueta_filtrar = $('#filtrar').text();
+    var filtros = $('.filtros-avanzados input');
     function verificar_filtros() {
-        var tiene_valor = false;
-
-        $('.filtros-avanzados input').each(function () {
-            if ($(this).val().trim() !== '') {
-                tiene_valor = true;
-                return false;
-            }
-        });
-
-        $('#limpiar').prop('disabled', !tiene_valor);
+        var tiene_valor = filtros.toArray().some(function (input) { return input.value.trim() !== ''; });
+        $('#limpiar').prop('disabled', consultando || (!tiene_valor && !filtro_aplicado));
+        $('#filtrar').prop('disabled', consultando).text(consultando ? 'Consultando…' : etiqueta_filtrar);
     }
-
-    $('.filtros-avanzados input').on('input', function () {
+    function terminar() { consultando = false; verificar_filtros(); }
+    function consultar() {
+        if (consultando) return;
+        consultando = true;
         verificar_filtros();
+        table_fc_factura.ajax.reload(function () { filtro_aplicado = true; terminar(); });
+    }
+    filtros.on('input', verificar_filtros).on('keydown', function (event) {
+        if (event.key === 'Enter') { event.preventDefault(); consultar(); }
     });
-
-    $('#filtrar').on('click', function () {
-        $('#filtrar').prop('disabled', true);
-        table_fc_factura.ajax.reload(function () {
-            $('#filtrar').prop('disabled', false);
-            $('#limpiar').prop('disabled', false);
-            filtro_aplicado = true;
-        });
-    });
-
+    $('#filtrar').on('click', consultar);
     $('#limpiar').on('click', function () {
-        $('.filtros-avanzados input').val('');
-        $('#limpiar').prop('disabled', true);
-
-        if (filtro_aplicado) {
-            table_fc_factura.ajax.reload();
-            filtro_aplicado = false;
+        if (consultando) return;
+        var necesita_recarga = filtro_aplicado || filtros.toArray().some(function (input) { return input.value.trim() !== ''; });
+        filtros.val('');
+        filtro_aplicado = false;
+        verificar_filtros();
+        if (necesita_recarga) {
+            consultando = true;
+            verificar_filtros();
+            table_fc_factura.ajax.reload(function () { filtro_aplicado = false; terminar(); });
         }
     });
+    document.addEventListener('fc:list-error', terminar);
+    document.addEventListener('fc:list-retry', consultar);
+    $('.datatable').on('xhr.dt', function (_event, _settings, json) {
+        terminar();
+    });
+    verificar_filtros();
 });
