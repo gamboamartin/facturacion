@@ -28,6 +28,24 @@ final class EntregaPdfComplementoTest extends TestCase
         \gamboamartin\facturacion\models\_doc::$fallarRegistro=false;\gamboamartin\documento\models\doc_documento::$fallarCarga=false;\gamboamartin\documento\models\doc_documento::$mismaRuta=false;\gamboamartin\documento\models\doc_documento::$ultimaRuta='';
         $this->pdo=new class extends PDO{public function __construct(){}};
     }
+    public function testRenderizadorCompartidoRespetaProyectoYTipoDeDocumento():void
+    {
+        $documentos = new \gamboamartin\facturacion\controllers\_doctos();
+        foreach (['', 'otro_proyecto'] as $proyecto) {
+            generales::$proyecto = $proyecto;
+            foreach (['fc_factura', 'fc_nota_credito', 'fc_complemento_pago'] as $tabla) {
+                self::assertInstanceOf(_pdf::class, $documentos->renderizador_pdf($tabla));
+            }
+        }
+        generales::$proyecto = 'aguaban';
+        foreach (['fc_factura', 'fc_nota_credito'] as $tabla) {
+            self::assertInstanceOf(_factura_and_nota_credito::class, $documentos->renderizador_pdf($tabla));
+        }
+        self::assertInstanceOf(_pdf::class, $documentos->renderizador_pdf('fc_complemento_pago'));
+        self::assertInstanceOf(_pdf::class, $documentos->renderizador_pdf('otro_documento'));
+        self::assertSame([], \gamboamartin\facturacion\models\_doc::$registros);
+    }
+
     protected function tearDown():void
     {
         foreach($this->archivos() as $f){unlink($this->base.'archivos/'.$f);}if(is_dir($this->base.'archivos'))rmdir($this->base.'archivos');rmdir($this->base);

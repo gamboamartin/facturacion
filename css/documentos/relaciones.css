@@ -106,3 +106,24 @@
 /* Remove the legacy title spacing while keeping its navigation links. */
 #doc-relations #doc-rel-type-form > .top-title { padding: 0; margin: 0 0 20px; }
 #doc-relations #doc-rel-type-form > .widget-header { display: none; }
+
+/* Candidate controls and persisted links use separate tables and matching headings. */
+#doc-relations .doc-rel-state { min-width: 0; white-space: normal; }
+#doc-relations .doc-rel-state + .doc-rel-state { padding-top: 22px; margin-top: 22px; border-top: 1px solid var(--doc-rel-line); }
+#doc-relations .doc-rel-state-heading { display: flex; align-items: flex-start; justify-content: space-between; gap: 16px; margin: 0 0 14px; }
+#doc-relations .doc-rel-state-heading h3 { margin: 0 0 5px; color: #4a315e; font-size: 15px; font-weight: 750; line-height: 1.5; }
+#doc-relations .doc-rel-state-heading p { margin: 0; color: var(--doc-rel-muted); font-size: 12px; line-height: 1.65; }
+#doc-relations .doc-rel-state-count { flex-shrink: 0; padding: 6px 10px; border: 1px solid #e7dcef; border-radius: 20px; background: #f8f4fc; color: #674b7b; font-size: 11px; white-space: nowrap; }
+#doc-relations .doc-rel-state-linked .doc-rel-state-heading h3 { color: #2f5a49; }
+#doc-relations .doc-rel-state-linked .doc-rel-state-count { border-color: #d5e7de; background: #f1f8f4; color: #315b49; }
+#doc-relations .doc-rel-linked-table thead th { background: #f2f8f5; color: #365947; }
+#doc-relations .doc-rel-state-subtitle { margin: 18px 0 10px; color: #674b7b; font-size: 13px; font-weight: 650; }
+#doc-relations .doc-rel-state-empty { margin: 0; padding: 16px; border: 1px dashed #e1d5eb; border-radius: 9px; background: #fcfaff; color: var(--doc-rel-muted); font-size: 12px; line-height: 1.65; }
+@media (max-width: 600px) {
+    #doc-relations .doc-rel-state-heading { flex-direction: column; gap: 9px; }
+    #doc-relations .doc-rel-state-heading h3 { font-size: 14px; }
+}
+@media (max-width: 600px) {
+    #doc-relations .doc-rel-structure > thead > tr > th:last-child { width: 32%; }
+    #doc-relations .doc-rel-structure > thead .btn { white-space: normal; overflow-wrap: normal; word-break: normal; }
+}

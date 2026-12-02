@@ -53,37 +53,36 @@ class _relaciones_base{
     private function existe_factura_rel(string $name_entidad_ejecucion, array $factura_cliente, string $key_entidad_id,
                                         PDO $link, array $relacion): bool|array
     {
-        $existe_factura_rel = false;
+        // Normaliza identificadores PDO (int/cadena) sin truncar columnas BIGINT.
+        $normaliza_id = static function (mixed $valor): ?string {
+            if (!is_int($valor) && !is_string($valor)) return null;
+            $valor = trim((string)$valor);
+            if (!preg_match('/^[0-9]+$/D', $valor)) return null;
+            $valor = ltrim($valor, '0');
+            return $valor !== '' ? $valor : null;
+        };
+        $factura_id = $normaliza_id($factura_cliente[$key_entidad_id] ?? null);
+        if ($factura_id === null) return false;
 
-        foreach ($relacion['fc_facturas_relacionadas'] as $fc_factura_relacionada){
-
-            if(isset($factura_cliente[$key_entidad_id])) {
-                if(isset($fc_factura_relacionada[$key_entidad_id])){
-                    if ($factura_cliente[$key_entidad_id] === $fc_factura_relacionada[$key_entidad_id]) {
-                        $existe_factura_rel = true;
-                        break;
-                    }
-                }
-                else{
-                    if($name_entidad_ejecucion === 'fc_nota_credito') {
-
-                        $filtro['fc_relacion_nc.id'] = $relacion['fc_relacion_nc_id'];
-                        $filtro['fc_factura.id'] = $factura_cliente['fc_factura_id'];
-                        $existe = (new fc_nc_rel(link: $link))->existe(filtro:$filtro);
-                        if(errores::$error){
-                            return $this->error->error(mensaje: 'Error al validar si existe relacion', data: $existe);
-                        }
-                        if($existe){
-                            $existe_factura_rel = true;
-                            break;
-                        }
-
-                    }
-                }
+        // Los vínculos NC → factura se guardan en fc_nc_rel, separados de las
+        // notas relacionadas. Su existencia no depende de que aquella lista tenga filas.
+        if ($name_entidad_ejecucion === 'fc_nota_credito' && $key_entidad_id === 'fc_factura_id') {
+            $relacion_id = $normaliza_id($relacion['fc_relacion_nc_id'] ?? null);
+            if ($relacion_id === null) {
+                return $this->error->error(mensaje: 'Error identificador de relacion de nota de credito invalido', data: []);
             }
+            $filtro = ['fc_relacion_nc.id' => $relacion_id, 'fc_factura.id' => $factura_id];
+            $existe = (new fc_nc_rel(link: $link))->existe(filtro: $filtro);
+            if (errores::$error) {
+                return $this->error->error(mensaje: 'Error al validar si existe relacion', data: $existe);
+            }
+            return $existe;
         }
 
-        return $existe_factura_rel;
+        foreach ($relacion['fc_facturas_relacionadas'] as $fc_factura_relacionada) {
+            if ($factura_id === $normaliza_id($fc_factura_relacionada[$key_entidad_id] ?? null)) return true;
+        }
+        return false;
     }
 
     private function facturas_cliente_(int $com_cliente_id, _base_system_fc $controller, array $facturas_cliente,

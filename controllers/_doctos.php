@@ -142,19 +142,25 @@ class _doctos{
         return $r_fc_factura_documento;
     }
 
+    /** Usa el mismo formato para descarga, almacenamiento y exportación ZIP. */
+    final public function renderizador_pdf(string $tabla): _pdf|_factura_and_nota_credito
+    {
+        $general = new generales();
+        if (($general->proyecto_custom_pdf ?? '') === 'aguaban'
+            && in_array($tabla, ['fc_factura', 'fc_nota_credito'], true)) {
+            return new _factura_and_nota_credito();
+        }
+        return new _pdf();
+    }
+
     final public function pdf(bool $descarga, bool $guarda, _doc $modelo_documento, _transacciones_fc $modelo_entidad,
                               _partida $modelo_partida, _cuenta_predial $modelo_predial, _relacion $modelo_relacion,
                               _relacionada $modelo_relacionada, _data_impuestos $modelo_retencion,
                               _sellado $modelo_sello, _data_impuestos $modelo_traslado, _uuid_ext $modelo_uuid_ext,
                               int $row_entidad_id){
 
-        $class_pdf = new _pdf();
         $general = new generales();
-
-        $proyecto_name = (string)($general->proyecto_custom_pdf ?? '');
-        if ($proyecto_name === 'aguaban' && $modelo_entidad->tabla !== 'fc_complemento_pago') {
-            $class_pdf = new _factura_and_nota_credito();
-        }
+        $class_pdf = $this->renderizador_pdf($modelo_entidad->tabla);
 
         $pdf = $class_pdf->pdf(descarga: $descarga, guarda: $guarda, link: $modelo_entidad->link,
             modelo_documento: $modelo_documento, modelo_entidad: $modelo_entidad, modelo_partida: $modelo_partida,

@@ -43,6 +43,17 @@ function posted(post){if(post.contentType.includes('application/x-www-form-urlen
   for(const section of sections){
    const p=section.replace('fc_','');const id=section==='fc_complemento_pago'?94:91,origin=section==='fc_complemento_pago'?'fc_complemento_pago':'fc_factura';
    await test(browser,p+'_contratos_exactos_baseline_eb90730',{section},async f=>{await compareBaseline(browser,f);assert.equal(await f.page.locator('form form').count(),0);});
+   await test(browser,p+'_disponibles_y_guardados_separados_con_columnas_correctas',{section},async f=>{
+    assert.equal(await f.page.locator('[data-doc-rel-available]').count(),2);assert.equal(await f.page.locator('[data-doc-rel-linked]').count(),2);
+    assert.equal(await f.page.locator('[data-doc-rel-linked] input').count(),0);
+    assert.equal(await f.page.locator('[data-doc-rel-available] a').filter({hasText:'Quitar vínculo'}).count(),0);
+    assert.equal(await f.page.locator('[data-doc-rel-linked] input[name^="fc_facturas_id["]').count(),0);
+    const tables=await f.page.locator('.doc-rel-linked-table').evaluateAll(nodes=>nodes.map(t=>({headers:Array.from(t.tHead.rows[0].cells).map(c=>c.textContent.trim()),rows:Array.from(t.tBodies[0].rows).map(r=>r.cells.length)})));
+    const expected=section==='fc_nota_credito'?8:section==='fc_complemento_pago'?6:7;
+    assert.equal(tables.length,2);for(const table of tables){assert.equal(table.headers.length,expected);assert.ok(table.rows.length>0);assert.ok(table.rows.every(n=>n===expected));assert.ok(!table.headers.some(h=>/saldo|monto|selecci/i.test(h)));assert.equal(table.headers.at(-1),'Acciones');}
+    assert.equal(await f.page.locator('[data-doc-rel-available] input[name^="fc_facturas_id["]').count(),await f.page.locator('input[name^="fc_facturas_id["]').count());
+    const empty=await fixture(browser,{section,variant:'vacio'});try{assert.equal(await empty.page.locator('[data-doc-rel-available] .doc-rel-state-empty').count(),2);assert.equal(await empty.page.locator('[data-doc-rel-linked] .doc-rel-state-empty').count(),2);}finally{await empty.context.close();}
+   });
    await test(browser,p+'_sin_js_campos_tipo_accesibles',{section,js:false},async f=>{assert.ok(await f.page.locator('#cat_sat_tipo_relacion_id').isVisible());assert.ok(await f.page.locator('form').first().isVisible());assert.equal(await f.page.locator('form').count(),2);});
    await test(browser,p+'_tipo_menos_uno_no_envia_y_picker_teclado',{section},async f=>{
     const wrapper=f.page.locator('#cat_sat_tipo_relacion_id').locator('..');await wrapper.locator('button.dropdown-toggle').click();const option=wrapper.locator('.dropdown-menu li a').filter({hasText:'01 Nota de crédito'}).first();assert.ok(await option.isVisible());await option.click();assert.equal(await f.page.locator('#cat_sat_tipo_relacion_id').inputValue(),'1');

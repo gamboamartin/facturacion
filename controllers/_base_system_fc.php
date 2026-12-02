@@ -1524,7 +1524,8 @@ class _base_system_fc extends _base_system{
 
 
 
-        $ruta_pdf = (new _pdf())->pdf(descarga: false, guarda: true, link: $this->link,
+        $ruta_pdf = (new _doctos())->renderizador_pdf($this->modelo_entidad->tabla)->pdf(
+            descarga: false, guarda: true, link: $this->link,
             modelo_documento: $this->modelo_documento, modelo_entidad: $this->modelo_entidad,
             modelo_partida: $this->modelo_partida, modelo_predial: $this->modelo_predial,
             modelo_relacion: $this->modelo_relacion, modelo_relacionada: $this->modelo_relacionada,
