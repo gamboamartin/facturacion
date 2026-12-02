@@ -30,3 +30,5 @@
 .fc-document-task .bootstrap-select .dropdown-menu li.selected > a,.fc-document-task .bootstrap-select .dropdown-menu li.selected > a span.text { background:#7332cc!important; color:#fff!important; }
 .fc-document-task .bootstrap-select .dropdown-menu li.disabled > a { color:#75657f!important; background:#f6f3f9!important; }
 @media(max-width:700px) { .fc-document-task { padding:16px 12px; } .fc-document-task .fc-task-heading { flex-direction:column; gap:12px; } .fc-task-heading h1 { font-size:25px; } .fc-document-task .widget { padding:18px; } }
+.fc-document-task .top-title { padding:0; margin:0 0 20px; }
+.fc-document-task .top-title h1,.fc-document-task form.form-additional > .widget-header { display:none; }

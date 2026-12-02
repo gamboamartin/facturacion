@@ -9,7 +9,7 @@ $docRelFila = static function (array $fila) use ($docRelTexto): array {
     }
     return $fila;
 }; ?>
-<link rel="stylesheet" href="css/documentos/relaciones.css?v=1">
+<link rel="stylesheet" href="css/documentos/relaciones.css?v=2">
 <section class="doc-relations" id="doc-relations" data-doc-module="fc_complemento_pago">
     <header class="doc-rel-heading"><div><span class="doc-rel-eyebrow">RELACIONES DE COMPROBANTES</span><h1>Relaciona tu complemento de pago</h1><p>Esta sección relaciona el CFDI con otros complementos de pago. Las facturas pagadas se administran desde la edición del complemento.</p></div><div class="doc-rel-return" data-doc-return><?php echo $controlador->button_fc_factura_modifica; ?></div></header>
     <ol class="doc-rel-steps" aria-label="Cómo relacionar comprobantes"><li><span>1</span><div><strong>Tipo de relación</strong><small>Define el vínculo</small></div></li><li><span>2</span><div><strong>Comprobantes</strong><small>Revisa y selecciona</small></div></li><li><span>3</span><div><strong>Guardar selección</strong><small>Confirma los vínculos</small></div></li></ol>

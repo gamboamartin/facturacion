@@ -103,3 +103,6 @@
     #doc-relations .doc-rel-selection-footer { flex-direction: column; align-items: stretch; }
     #doc-relations .doc-rel-type-footer button, #doc-relations .doc-rel-selection-footer button { width: 100%; }
 }
+/* Remove the legacy title spacing while keeping its navigation links. */
+#doc-relations #doc-rel-type-form > .top-title { padding: 0; margin: 0 0 20px; }
+#doc-relations #doc-rel-type-form > .widget-header { display: none; }
