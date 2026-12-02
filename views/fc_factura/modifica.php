@@ -2,7 +2,7 @@
 <?php use config\views; ?>
 
 <link rel="stylesheet" href="css/fc_factura/form-responsive.css?v=1">
-<link rel="stylesheet" href="css/fc_factura/modifica.css?v=3">
+<link rel="stylesheet" href="css/fc_factura/modifica.css?v=4">
 <div id="vista_fc_factura_modifica" class="fc-modifica fc-invoice-form fc-edit">
 <header class="fc-edit-heading"><span>FACTURACIÓN</span><h1>Modificar factura</h1><p>Revisa el comprobante, sus partidas y los correos asociados.</p></header>
 <?php echo $controlador->inputs->registro_id; ?>
@@ -26,7 +26,11 @@
 
 </div>
 
-<?php echo $controlador->buttons_base; ?>
+<section class="fc-document-actions" aria-label="Acciones de la factura">
+    <div class="fc-document-actions-heading"><h2>Acciones de la factura</h2>
+        <p>Administra las relaciones, el timbrado y los archivos del comprobante.</p></div>
+    <?php echo $controlador->buttons_base; ?>
+</section>
 
 <div class="partidas" style="margin-top: 20px;">
     <div class="col-lg-12">
@@ -55,7 +59,7 @@
                 <div class="control-group btn-alta">
                     <div class="controls">
                         <button type="button" class="btn btn-success" value="modifica" name="btn_action_next"
-                                id="btn-alta-partida">Alta
+                                id="btn-alta-partida">Agregar partida
                         </button>
                         <br>
                     </div>
@@ -180,7 +184,7 @@
     </div>
 </div>
 
-<?php echo $controlador->buttons_base; ?>
+
 
 
 

@@ -71,3 +71,60 @@
     color: #6d6579;
     background: #fff;
 }
+
+/* Acciones del comprobante: independientes de la cuadrícula de captura. */
+#vista_fc_factura_modifica .fc-document-actions {
+    clear: both;
+    margin: 20px 15px;
+    padding: 20px;
+    border: 1px solid #e5def0;
+    border-radius: 16px;
+    background: #fff;
+}
+#vista_fc_factura_modifica .fc-document-actions-heading h2 {
+    margin: 0 0 6px;
+    font-size: 18px;
+    font-weight: 700;
+    color: #302246;
+}
+#vista_fc_factura_modifica .fc-document-actions-heading p {
+    margin: 0 0 16px;
+    color: #6d6579;
+}
+#vista_fc_factura_modifica .fc-document-actions .buttons-form {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 12px;
+    float: none;
+    width: 100%;
+    padding: 0;
+    margin: 0;
+}
+#vista_fc_factura_modifica .fc-document-actions .buttons-form > .btn {
+    float: none;
+    flex: 0 1 210px;
+    width: auto;
+    padding: 0;
+    margin: 0;
+}
+#vista_fc_factura_modifica .fc-document-actions .btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: auto;
+    min-height: 46px;
+    padding: 12px 16px;
+    margin: 0;
+    border-radius: 10px;
+    white-space: normal;
+    line-height: 1.4;
+    font-weight: 600;
+}
+#vista_fc_factura_modifica .fc-document-actions .btn:focus-visible {
+    outline: 3px solid #302246;
+    outline-offset: 3px;
+}
+@media (max-width: 600px) {
+    #vista_fc_factura_modifica .fc-document-actions { margin: 16px 0; padding: 16px; }
+    #vista_fc_factura_modifica .fc-document-actions .buttons-form > .btn { flex: 1 1 100%; }
+}
