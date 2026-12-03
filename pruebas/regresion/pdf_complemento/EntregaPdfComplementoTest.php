@@ -18,11 +18,14 @@ final class EntregaPdfComplementoTest extends TestCase
         require_once __DIR__.'/dobles_dispatch.php';
         require_once RAIZ_REPOSITORIO_PRUEBAS.'/orm/_formato_pdf_complemento.php';
         require_once RAIZ_REPOSITORIO_PRUEBAS.'/orm/_pdf.php';
+        require_once RAIZ_REPOSITORIO_PRUEBAS.'/orm/_datos_pdf_finarq.php';
+        require_once __DIR__.'/../pdf_finarq/fixture.php';
         require_once RAIZ_REPOSITORIO_PRUEBAS.'/controllers/_doctos.php';
         $this->base=sys_get_temp_dir().'/qa-entrega-complemento-'.bin2hex(random_bytes(6)).'/';mkdir($this->base,0700);
-        generales::$base=$this->base;generales::$formato='aguaban';generales::$proyecto='';generales::$titulo=false;
+        generales::$formatoFactura='';generales::$base=$this->base;generales::$formato='aguaban';generales::$proyecto='';generales::$titulo=false;
         \gamboamartin\facturacion\models\DiscoEntregaPdf::$fallarPublicacion=false;\gamboamartin\facturacion\models\DiscoEntregaPdf::$fallosRetiroTemporal=0;
         \gamboamartin\facturacion\models\_datos_pdf_complemento::$porId=[];
+        \gamboamartin\facturacion\models\_transacciones_fc::$facturasPrueba=[];\gamboamartin\facturacion\models\_PDF\finarq\_documento::$datos=[];
         errores::$error=false;_complemento_pago::$llamadas=0;_factura_and_nota_credito::$llamadas=0;
         \gamboamartin\facturacion\models\_doc::$registros=[];\gamboamartin\documento\models\doc_documento::$archivos=[];
         \gamboamartin\facturacion\models\_doc::$fallarRegistro=false;\gamboamartin\documento\models\doc_documento::$fallarCarga=false;\gamboamartin\documento\models\doc_documento::$mismaRuta=false;\gamboamartin\documento\models\doc_documento::$ultimaRuta='';
@@ -177,6 +180,43 @@ final class EntregaPdfComplementoTest extends TestCase
         \gamboamartin\documento\models\doc_documento::$mismaRuta=true;$r=$this->guardarDocumento();
         self::assertFalse(errores::$error);$ruta=$r->registro_obj->doc_documento_ruta_absoluta;
         self::assertFileExists($ruta);self::assertSame(_complemento_pago::$contenido,file_get_contents($ruta));
+    }
+
+
+    public function testComplementoFinarqDescargaSinActivarAguabanNiConsultarFactura():void
+    {
+        generales::$formato='finarq';$a=$this->argumentos();$a['descarga']=true;$a['guarda']=false;
+        ob_start();try{$nombre=(new _pdf())->pdf(...$a);$bytes=ob_get_contents();}finally{ob_end_clean();}
+        self::assertSame(\gamboamartin\facturacion\models\_PDF\finarq\_documento::$contenido,$bytes);self::assertSame('CP000042',$nombre);
+        self::assertSame(0,_complemento_pago::$llamadas);self::assertSame(0,$a['modelo_entidad']->consultas);self::assertFalse(errores::$error);
+    }
+    public function testComplementoFinarqRegistraCopiaYRetiraIntermedio():void
+    {
+        generales::$formato='finarq';$this->guardarDocumento();
+        $archivo=\gamboamartin\documento\models\doc_documento::$archivos[0]['file'];self::assertFileDoesNotExist($archivo['tmp_name']);
+        self::assertSame(\gamboamartin\facturacion\models\_PDF\finarq\_documento::$contenido,file_get_contents(\gamboamartin\documento\models\doc_documento::$ultimaRuta));self::assertFalse(errores::$error);
+    }
+    public function testOptInFinarqFacturaTienePrioridadSobreProyectoAguaban():void
+    {
+        generales::$proyecto='aguaban';generales::$formatoFactura='finarq';$d=new \gamboamartin\facturacion\controllers\_doctos();
+        self::assertInstanceOf(_pdf::class,$d->renderizador_pdf('fc_factura'));self::assertInstanceOf(_pdf::class,$d->renderizador_pdf('fc_nota_credito'));
+        self::assertSame(0,_factura_and_nota_credito::$llamadas);
+    }
+    public function testFacturaYNotaFinarqGuardanMismosBytesConPrefijoYRetiranIntermedio():void
+    {
+        generales::$formatoFactura='finarq';
+        foreach(['fc_factura'=>'factura','fc_nota_credito'=>'nota-credito']as$tabla=>$prefijo){
+            [$factura]=facturaFinarqPrueba($tabla);$factura[$tabla.'_id']=1;$factura['org_empresa_id']=1;$factura['org_empresa_dp_cp_id']=0;
+            $factura['org_empresa_cat_sat_regimen_fiscal_id']=1;$factura['com_cliente_cat_sat_regimen_fiscal_id']=1;$factura['com_sucursal_cp']='45010';
+            \gamboamartin\facturacion\models\_transacciones_fc::$facturasPrueba[$tabla]=$factura;
+            $a=$this->argumentos($tabla);$a['modelo_partida']->tabla=$tabla==='fc_factura'?'fc_partida':'fc_partida_nc';
+            $ruta=(new _pdf())->pdf(...$a);self::assertFalse(errores::$error);self::assertMatchesRegularExpression('~^'.$prefijo.'-1-[a-f0-9]{32}\.pdf$~D',basename($ruta));
+            self::assertSame(\gamboamartin\facturacion\models\_PDF\finarq\_documento::$contenido,file_get_contents($ruta));unlink($ruta);
+            unset($a['link']);$a['modelo_sello']=$a['modelo_sellado'];unset($a['modelo_sellado']);$a['row_entidad_id']=$a['registro_id'];unset($a['registro_id']);
+            (new \gamboamartin\facturacion\controllers\_doctos())->pdf(...$a);self::assertFalse(errores::$error);
+            $archivo=end(\gamboamartin\documento\models\doc_documento::$archivos)['file'];self::assertFileDoesNotExist($archivo['tmp_name']);
+            self::assertSame(\gamboamartin\facturacion\models\_PDF\finarq\_documento::$contenido,file_get_contents(\gamboamartin\documento\models\doc_documento::$ultimaRuta));
+        }
     }
 
 }

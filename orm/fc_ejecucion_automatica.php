@@ -258,7 +258,7 @@ class fc_ejecucion_automatica extends _modelo_parent_sin_codigo
     }
 
     private function valor_unitario(stdClass $fc_factura, array $producto){
-        $precio = (new com_producto(link: $this->link))->precio(com_cliente_id: $fc_factura->com_cliente_id,
+        $precio = (new com_producto(link: $this->link))->precio_aplicable(com_cliente_id: $fc_factura->com_cliente_id,
             com_producto_id:  $producto['com_producto_id']);
         if(errores::$error){
             return $this->error->error(mensaje: 'Error al obtener precio',data:  $precio);

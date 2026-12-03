@@ -146,6 +146,10 @@ class _doctos{
     final public function renderizador_pdf(string $tabla): _pdf|_factura_and_nota_credito
     {
         $general = new generales();
+        if (($general->formato_pdf_factura_nota ?? '') === 'finarq'
+            && in_array($tabla, ['fc_factura', 'fc_nota_credito'], true)) {
+            return new _pdf();
+        }
         if (($general->proyecto_custom_pdf ?? '') === 'aguaban'
             && in_array($tabla, ['fc_factura', 'fc_nota_credito'], true)) {
             return new _factura_and_nota_credito();
@@ -175,11 +179,16 @@ class _doctos{
             return $pdf;
         }
 
-        $intermedio = is_string($pdf) && $guarda && !$descarga
-            && $modelo_entidad->tabla === 'fc_complemento_pago'
-            && \gamboamartin\facturacion\models\_formato_pdf_complemento::seleccionar($general) === 'aguaban'
+        $prefijo_intermedio = match ($modelo_entidad->tabla) {
+            'fc_factura' => 'factura', 'fc_nota_credito' => 'nota-credito', default => 'complemento',
+        };
+        $formato_propio = $modelo_entidad->tabla === 'fc_complemento_pago'
+            ? in_array(\gamboamartin\facturacion\models\_formato_pdf_complemento::seleccionar($general), ['aguaban', 'finarq'], true)
+            : (in_array($modelo_entidad->tabla, ['fc_factura', 'fc_nota_credito'], true)
+                && ($general->formato_pdf_factura_nota ?? '') === 'finarq');
+        $intermedio = is_string($pdf) && $guarda && !$descarga && $formato_propio
             && dirname($pdf) === rtrim($general->path_base, '/\\').'/archivos'
-            && preg_match('/^complemento-'.preg_quote((string)$row_entidad_id, '/').'-[a-f0-9]{32}\.pdf$/D', basename($pdf));
+            && preg_match('/^'.preg_quote($prefijo_intermedio.'-'.$row_entidad_id, '/').'-[a-f0-9]{32}\.pdf$/D', basename($pdf));
         $r_fc_factura_documento = null;
         try {
             $row_entidad = $modelo_entidad->registro(registro_id: $row_entidad_id, retorno_obj: true);

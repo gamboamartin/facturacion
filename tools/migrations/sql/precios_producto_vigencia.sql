@@ -1,0 +1,21 @@
+CREATE TABLE IF NOT EXISTS com_precio_producto_vigencia (
+ id BIGINT NOT NULL AUTO_INCREMENT,
+ com_producto_id BIGINT NOT NULL,
+ com_cliente_id BIGINT DEFAULT NULL,
+ precio DECIMAL(18,2) NOT NULL,
+ vigente_desde DATE NOT NULL,
+ vigente_hasta DATE DEFAULT NULL,
+ status VARCHAR(20) NOT NULL DEFAULT 'activo',
+ usuario_alta_id BIGINT NOT NULL,
+ usuario_update_id BIGINT NOT NULL,
+ fecha_alta TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+ fecha_update TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+ PRIMARY KEY (id),
+ KEY idx_ppv_scope (com_producto_id,com_cliente_id,status,vigente_desde,vigente_hasta),
+ CONSTRAINT fk_ppv_producto FOREIGN KEY (com_producto_id) REFERENCES com_producto(id) ON DELETE CASCADE,
+ CONSTRAINT fk_ppv_cliente FOREIGN KEY (com_cliente_id) REFERENCES com_cliente(id) ON DELETE CASCADE,
+ CONSTRAINT fk_ppv_usuario_alta FOREIGN KEY (usuario_alta_id) REFERENCES adm_usuario(id),
+ CONSTRAINT fk_ppv_usuario_update FOREIGN KEY (usuario_update_id) REFERENCES adm_usuario(id),
+ CONSTRAINT chk_ppv_precio CHECK (precio >= 0 AND precio <= 999999999999.99),
+ CONSTRAINT chk_ppv_fechas CHECK (vigente_hasta IS NULL OR vigente_hasta >= vigente_desde)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
