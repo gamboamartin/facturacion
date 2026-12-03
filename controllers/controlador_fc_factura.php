@@ -76,7 +76,7 @@ class controlador_fc_factura extends _base_system_fc
     public int $fc_factura_id = -1;
     public int $fc_partida_id = -1;
 
-    public bool $aplica_relacion_layout_factura;
+    public bool $aplica_relacion_layout_factura = false;
     public bool $aplica_relacion_agentes = false;
 
     public array $facturas_cliente = array();
@@ -268,7 +268,7 @@ class controlador_fc_factura extends _base_system_fc
             return $this->retorno_error(mensaje: 'Error al generar template', data: $r_alta, header: $header, ws: $ws);
         }
 
-        if ((new generales())->aplica_relacion_layout_factura) {
+        if ($this->aplica_relacion_layout_factura) {
             $modelo_fc_layout_nom = new fc_layout_nom(link: $this->link);
             $filtro_input_select_layout_nom = [
                 'fc_layout_nom.asignado_fc_factura' => 'inactivo',
@@ -624,7 +624,7 @@ class controlador_fc_factura extends _base_system_fc
 
         $this->link->beginTransaction();
 
-        if ((new generales())->aplica_relacion_layout_factura) {
+        if ($this->aplica_relacion_layout_factura) {
             $fc_factura_id = $this->registro_id;
             $fc_layout_factura_modelo = new fc_layout_factura(link: $this->link);
             $rs = $fc_layout_factura_modelo->elimina_con_factura_id(fc_factura_id: $fc_factura_id);

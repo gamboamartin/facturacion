@@ -21,7 +21,7 @@ use config\views; ?>
         <?php include (new views())->ruta_templates."mensajes.php"; ?>
         <form method="post" action="<?php echo $controlador->link_alta_bd; ?>" class="form-additional fc-create-layout" enctype="multipart/form-data" id="<?php echo 'form_'.$controlador->seccion."_".$controlador->accion; ?>" data-fc-create-form>
             <div class="fc-create-fields">
-                <?php if ((new generales())->aplica_relacion_layout_factura): ?>
+                <?php if ($controlador->aplica_relacion_layout_factura): ?>
                     <section class="fc-alta-section" id="fc-create-layout-product" aria-labelledby="fc-alta-layout-title">
                         <h2 id="fc-alta-layout-title">Tipo de producto</h2>
                         <div class="fc-alta-fields">
