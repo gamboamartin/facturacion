@@ -61,13 +61,13 @@ def main():
         require(hashlib.sha256(before).hexdigest()==item['sha256'],'baseline_modificado')
         template_sha=sha(ROOT/'plantillas/factura_finarq.pdf')
         require(template_sha=='031f022d749ed6c6d7c3cce17b810c7111c0d7f96d5f4b4e07568e31f029d6a6','plantilla_distinta')
-        watched=['orm/_pdf.php','orm/_logo_pdf.php','templates/logo_principal_lector.php','pruebas/pdf_logo/renderizar.php',
+        watched=['orm/_pdf.php','orm/_logo_pdf.php','orm/_salida_pdf_temporal.php','templates/logo_principal_lector.php','pruebas/pdf_logo/renderizar.php',
                  'pruebas/pdf_logo/ejecutar.py','pruebas/pdf_folio/ejecutar.py','pruebas/pdf_folio/registro.json']
         hashes={p:sha(ROOT/p) for p in watched}
         sources={}
         for phase in ['antes','despues']:
             source=work/phase;sources[phase]=source
-            for name in ['orm/_pdf.php','orm/_logo_pdf.php','templates/logo_principal_lector.php']:
+            for name in ['orm/_pdf.php','orm/_logo_pdf.php','orm/_salida_pdf_temporal.php','templates/logo_principal_lector.php']:
                 dest=source/name;dest.parent.mkdir(parents=True,exist_ok=True)
                 dest.write_bytes(before if phase=='antes' and name=='orm/_pdf.php' else (ROOT/name).read_bytes())
         for mode in ['factura','nota_credito']:

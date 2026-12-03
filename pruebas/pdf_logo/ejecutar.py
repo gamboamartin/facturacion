@@ -119,7 +119,7 @@ def main():
         hashes={}
         for phase in ['antes','despues']:
             source=work/phase;source.mkdir();sources[phase]=source
-            for name in [*manifest['archivos'],'orm/_logo_pdf.php','templates/logo_principal_lector.php']:
+            for name in [*manifest['archivos'],'orm/_logo_pdf.php','orm/_salida_pdf_temporal.php','templates/logo_principal_lector.php']:
                 dest=source/name;dest.parent.mkdir(parents=True,exist_ok=True)
                 if phase=='antes' and name in manifest['archivos']:
                     info=manifest['archivos'][name];data=gzip.decompress((HERE/'baseline'/info['archivo']).read_bytes())
