@@ -900,6 +900,33 @@ class _transacciones_fc extends modelo
         return $ruta_archivos_tmp;
     }
 
+    /** Una escritura parcial nunca se utiliza como XML para el PAC. */
+    protected function guardar_xml_temporal(string $ruta, mixed $contenido): bool
+    {
+        if (!is_string($contenido) || $contenido === '') return false;
+        try {
+            $bytes = @file_put_contents($ruta, $contenido, LOCK_EX);
+            return $bytes !== false && $bytes === strlen($contenido);
+        } catch (\Throwable) {
+            return false;
+        }
+    }
+
+    /** El modelo heredado consume $_FILES; no debe recibir cargas ajenas al XML. */
+    protected function actualizar_documento_xml(doc_documento $modelo_documento, array $registro,
+                                                int $id, array $archivo): array|stdClass
+    {
+        $existia_files = array_key_exists('_FILES', $GLOBALS);
+        $archivos_anteriores = $existia_files ? $_FILES : null;
+        $_FILES = $archivo;
+        try {
+            return $modelo_documento->modifica_bd(registro: $registro, id: $id);
+        } finally {
+            if ($existia_files) $_FILES = $archivos_anteriores;
+            else unset($_FILES);
+        }
+    }
+
     public function genera_xml(_doc $modelo_documento, _etapa $modelo_etapa, _partida $modelo_partida,
                                _cuenta_predial$modelo_predial, _relacion $modelo_relacion,
                                _relacionada $modelo_relacionada, _data_impuestos $modelo_retencion,
@@ -974,7 +1001,9 @@ class _transacciones_fc extends modelo
         $documento = array();
         $file = array();
         $file_xml_st = $ruta_archivos_tmp . '/' . $this->registro_id . '.st.xml';
-        file_put_contents($file_xml_st, $ingreso);
+        if (!$this->guardar_xml_temporal($file_xml_st, $ingreso)) {
+            return $this->error->error(mensaje: 'No se pudo guardar el XML temporal. No se inició el envío al PAC.', data: []);
+        }
 
         $filtro = array();
         $filtro[$this->key_filtro_id] = $this->registro_id;
@@ -1016,7 +1045,7 @@ class _transacciones_fc extends modelo
 
             $filtro = array();
             $filtro[$this->key_filtro_id] = $this->registro_id;
-            $filtro['doc_extension.descripcion'] = 'xml';
+            $filtro['doc_extension.codigo'] = 'xml';
 
             $r_fc_factura_documento = $modelo_documento->filtro_and(filtro: $filtro);
             if (errores::$error) {
@@ -1035,10 +1064,9 @@ class _transacciones_fc extends modelo
 
             $registro['descripcion'] = $ruta_archivos_tmp;
             $registro['doc_tipo_documento_id'] = $doc_tipo_documento_id;
-            $_FILES['name'] = $file_xml_st;
-            $_FILES['tmp_name'] = $file_xml_st;
-
-            $documento = (new doc_documento(link: $this->link))->modifica_bd(registro: $registro, id: $doc_documento_id);
+            $documento = $this->actualizar_documento_xml(
+                modelo_documento: new doc_documento(link: $this->link), registro: $registro,
+                id: $doc_documento_id, archivo: ['name'=>$file_xml_st, 'tmp_name'=>$file_xml_st]);
             if (errores::$error) {
                 return $this->error->error(mensaje: 'Error  al modificar documento', data: $documento);
             }

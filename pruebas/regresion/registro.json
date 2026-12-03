@@ -485,7 +485,7 @@
       "fuentes": {
         "orm/_timbrado_guardia.php": "cb1264da88015f8ef67fc6395c8dbbae53eba10be17326c98cd56c8c4c2833a9",
         "orm/fc_factura.php": "ade6f612e41f684714c138ef7a8243b6796048027179a1f856699b3da9886066",
-        "orm/_transacciones_fc.php": "341123f60d6aca76119b6b236fa0b76f0bcbae5cddc74d05df67df56f7fddcc1"
+        "orm/_transacciones_fc.php": "9a5d2ad82110d5d3dd888b544a2f5cdeb40aba34d09e6ecd3d62fd83c806fd27"
       },
       "limites": "PDO, fiscal y sesión simulados; no emite timbres ni conecta a BD/servicios reales. La suite integral acredita SQL y bloqueos por separado.",
       "clase_phpunit": "timbrado_guardia/TimbradoGuardiaTest.php",
@@ -522,7 +522,7 @@
       "fuentes": {
         "orm/_timbrado_guardia.php": "cb1264da88015f8ef67fc6395c8dbbae53eba10be17326c98cd56c8c4c2833a9",
         "orm/fc_factura.php": "ade6f612e41f684714c138ef7a8243b6796048027179a1f856699b3da9886066",
-        "orm/_transacciones_fc.php": "341123f60d6aca76119b6b236fa0b76f0bcbae5cddc74d05df67df56f7fddcc1"
+        "orm/_transacciones_fc.php": "9a5d2ad82110d5d3dd888b544a2f5cdeb40aba34d09e6ecd3d62fd83c806fd27"
       },
       "limites": "PDO, fiscal y sesión simulados; no emite timbres ni conecta a BD/servicios reales. La suite integral acredita SQL y bloqueos por separado.",
       "clase_phpunit": "timbrado_guardia/TimbradoModeloTest.php",
@@ -1282,6 +1282,33 @@
         "testSinDestinoRechazaEntrega",
         "testDestinoInvalidoRechazaEntrega",
         "testHookPdfPersonalizadoTienePrioridadSobreDescargaYGuardado"
+      ]
+    },
+    {
+      "id": "XmlReintentoTest",
+      "ejecutor": "ejecutar_phpunit.py",
+      "comprobaciones_esperadas": 15,
+      "fuentes": {
+        "orm/_transacciones_fc.php": "9a5d2ad82110d5d3dd888b544a2f5cdeb40aba34d09e6ecd3d62fd83c806fd27"
+      },
+      "limites": "Ejecuta genera_xml y timbra_xml reales con modelos/documentos y transporte dobles, ficheros ficticios locales; sin BD, configuración privada, PAC ni habilitación de intentos inciertos.",
+      "clase_phpunit": "xml_reintento/XmlReintentoTest.php",
+      "casos": [
+        "testGuardarXmlCompletoUsaBloqueoYContenidoExacto",
+        "testGuardarRechazaContenidoVacioONoTextoSinEscribir",
+        "testGuardarRechazaFalseEscrituraCortaYExcepcion",
+        "testFalloEscrituraDetieneGeneracionAntesDeConsultarDocumentos",
+        "testEscrituraParcialNoSustituyeDocumentoExistente",
+        "testTimbraXmlNoAlcanzaPacSiFallaArchivoTemporal",
+        "testReintentoAislaCargasAnidadasYConservaArchivosOriginales",
+        "testReintentoSinFilesPreservaAusenciaDelSuperglobal",
+        "testErrorDelModeloRestauraFilesYNoConsultaRegistroPosterior",
+        "testExcepcionDelModeloRestauraFilesAntesDePropagarse",
+        "testSinFilesRestauraAusenciaTambienAnteErrorYExcepcion",
+        "testFilesExistenteNullSeRestauraExactamente",
+        "testPrimeraAltaYReintentoLegitimoUsanElNuevoXmlSinDuplicarVinculo",
+        "testFiltroXmlPorCodigoEsElMismoEnExistenciaYRecuperacionTresModulos",
+        "testDocumentoTimbradoNoSeRegeneraNiEnvia"
       ]
     }
   ],
