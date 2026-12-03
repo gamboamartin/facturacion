@@ -11,3 +11,5 @@ python3 pruebas/frontend/descarga_masiva/probar_descarga_masiva.py
 ```
 
 Variables opcionales `NODE_BIN`, `PLAYWRIGHT_MODULE`, `CHROME_PATH`, `CAPTURAS_DESCARGA_MASIVA=/ruta/existente`. Sólo el token ficticio se almacena en sessionStorage. Requiere por separado validación de ACL/backend y render con DataTables real.
+
+El contrato compacto también mide la barra cerrada (máximo90px escritorio y140px móvil), opciones de escritorio máximo230px, apertura nativa con Enter, selección persistente al plegar, selección de filas sin autoabrir, progreso/ZIP visibles con opciones cerradas y errores que despliegan opciones. No desmonta controles ni altera el token.

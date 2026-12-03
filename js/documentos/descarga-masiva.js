@@ -32,7 +32,11 @@
         function scope() { return root.querySelector('[name=fc_bulk_scope]:checked').value; }
         function info() { const dt = api(); return dt ? dt.page.info() : null; }
         function matched() { const current = info(); return current && Number.isFinite(current.recordsDisplay) ? current.recordsDisplay : 0; }
-        function message(text, error) { ui('message').textContent = text; ui('message').classList.toggle('is-error', Boolean(error)); }
+        function message(text, error) {
+            ui('message').textContent = text;
+            ui('message').classList.toggle('is-error', Boolean(error));
+            if (error) ui('options').open = true;
+        }
         function saveToken(value) {
             if (token !== value) { resultRows.clear(); ui('results').replaceChildren(); }
             token = value;
@@ -53,8 +57,11 @@
         function update() {
             const all = scope() === 'filtrados';
             const size = all ? matched() : selected.size;
-            ui('count').textContent = size + (all ? ' resultados filtrados' : ' seleccionados');
+            ui('count').textContent = size + (all ? (size === 1 ? ' resultado filtrado' : ' resultados filtrados') : (size === 1 ? ' seleccionado' : ' seleccionados'));
             ui('filter-count').textContent = '(' + matched() + ')';
+            const formatInput = root.querySelector('[name=fc_bulk_format]:checked');
+            const format = formatInput ? formatInput.value : '';
+            ui('compact-summary').textContent = (format === 'ambos' ? 'XML y PDF' : format.toUpperCase()) + ' · ' + (all ? 'Resultados filtrados' : 'Selección manual');
             ui('start').disabled = requesting || running || !api() || !filtersReady || size === 0 || size > limit;
             ui('clear').disabled = requesting || running || selected.size === 0;
             const visibleRows = rows();
@@ -228,8 +235,9 @@
             }
             update();
         });
-        ui('clear').addEventListener('click',()=>{selected.clear();message('Selección vacía.');update();});
+        ui('clear').addEventListener('click',()=>{selected.clear();message('');update();});
         root.querySelectorAll('[name=fc_bulk_scope]').forEach(input=>input.addEventListener('change',()=>{message(scope()==='filtrados'&&matched()>limit?'Hay más de '+limit+' resultados. Aplica filtros para reducir la descarga.':'');update();}));
+        root.querySelectorAll('[name=fc_bulk_format]').forEach(input=>input.addEventListener('change',update));
         ui('start').addEventListener('click',start);
         ui('resume').addEventListener('click',process);
         ui('cancel').addEventListener('click',async()=>{

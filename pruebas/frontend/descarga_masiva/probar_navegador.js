@@ -16,7 +16,7 @@ function stub(section){return `
 })();`}
 (async()=>{
  const browser=await chromium.launch({headless:true,...(process.env.CHROME_PATH?{executablePath:process.env.CHROME_PATH}:{})});
- let checks=0,external=0;
+ let checks=0,external=0;const heights=[];
  try{
   for(const section of ['fc_factura','fc_nota_credito','fc_complemento_pago'])for(const width of [1280,390,320]){
    const page=await browser.newPage({viewport:{width,height:1100}});const requests=[];let step=0;
@@ -40,8 +40,22 @@ function stub(section){return `
    let html=execFileSync('php',[__dirname+'/renderizar.php',root,section],{encoding:'utf8'});
    html=html.replace('<head>','<head><base href="http://bulk.test/">').replace('</head>','<script>'+stub(section)+'</script></head>');
    await page.goto('http://bulk.test/');await page.locator('[data-fc-bulk]').waitFor({state:'visible'});
+   const options=page.locator('[data-bulk-options]');const toggle=options.locator(':scope > summary');
+   assert.equal(await options.evaluate(e=>e.open),false,'Opciones plegadas por defecto');
+   const collapsedHeight=(await page.locator('[data-fc-bulk]').boundingBox()).height;
+   assert.ok(collapsedHeight<=(width>650?90:140),'Barra compacta '+collapsedHeight);
+   heights.push({section,width,closed:collapsedHeight});
+   if(process.env.CAPTURAS_DESCARGA_MASIVA&&section==='fc_factura')await page.locator('[data-fc-bulk]').screenshot({path:path.join(process.env.CAPTURAS_DESCARGA_MASIVA,'bulk-closed-'+width+'.png')});
+   await toggle.focus();await page.keyboard.press('Enter');assert.equal(await options.evaluate(e=>e.open),true,'Teclado abre opciones');
+   if(width>650)assert.ok((await page.locator('[data-bulk-controls]').boundingBox()).height<=230,'Opciones compactas');
+   if(process.env.CAPTURAS_DESCARGA_MASIVA&&section==='fc_factura')await page.locator('[data-fc-bulk]').screenshot({path:path.join(process.env.CAPTURAS_DESCARGA_MASIVA,'bulk-options-'+width+'.png')});
    await page.locator('input[data-bulk-id="1"]').focus();await page.keyboard.press('Space');
-   assert.equal(await page.locator('[data-bulk-count]').textContent(),'1 seleccionados');
+   assert.equal(await page.locator('[data-bulk-count]').textContent(),'1 seleccionado');
+   await toggle.click();assert.equal(await options.evaluate(e=>e.open),false);
+   await page.locator('input[data-bulk-id="2"]').check();assert.equal(await options.evaluate(e=>e.open),false,'Seleccionar fila no despliega opciones');
+   await page.locator('input[data-bulk-id="2"]').uncheck();
+   assert.equal(await page.locator('input[data-bulk-id="1"]').isChecked(),true,'Cerrar conserva selección');
+   await toggle.focus();await page.keyboard.press('Enter');
    await page.evaluate(()=>{document.querySelector('#fc-invoice-table tbody tr td').style.display='none';qa.responsive();});
    assert.equal(await page.locator('input[data-bulk-id="1"]').isVisible(),true,'Checkbox sigue visible al colapsar columna');
    assert.equal(await page.locator('input[data-bulk-id="1"]').isChecked(),true);
@@ -51,7 +65,9 @@ function stub(section){return `
    await page.locator('[data-bulk-page]').click();assert.equal(await page.locator('[data-bulk-count]').textContent(),'2 seleccionados');
    await page.evaluate(()=>qa.draw([3],4));await page.locator('input[data-bulk-id="3"]').check();
    assert.equal(await page.locator('[data-bulk-count]').textContent(),'3 seleccionados');
-   await page.locator('[data-bulk-start]').click();await page.locator('[data-bulk-download]').waitFor({state:'visible'});
+   await toggle.click();await page.locator('[data-bulk-start]').click();await page.locator('[data-bulk-download]').waitFor({state:'visible'});
+   assert.equal(await options.evaluate(e=>e.open),false);assert.equal(await page.locator('[data-bulk-progress]').isVisible(),true,'Progreso fuera del panel plegado');
+   await toggle.click();
    assert.deepEqual(requests[0].body.ids,[1,2,3]);assert.equal(requests[0].body.csrf,'QA-CSRF');
    assert.equal(requests[0].body.filtros.folio,'A-');assert.equal(requests[0].body.filtros.busqueda,'aplicado');
    assert.equal(requests.filter(r=>r.op==='procesar').length,2);
@@ -61,7 +77,9 @@ function stub(section){return `
    assert.match(await page.locator('[data-bulk-results]').textContent(),/Sin timbrar/);
    assert.match(await page.locator('[data-bulk-download]').getAttribute('href'),/op=descargar/);
    assert.equal(await page.locator('[data-bulk-progress]').getAttribute('value'),'100');
-   await page.locator('[name=fc_bulk_scope][value=filtrados]').check();await page.evaluate(()=>qa.draw([3],1001));
+   await page.locator('[name=fc_bulk_scope][value=filtrados]').check();await page.evaluate(()=>qa.draw([3],1));
+   assert.equal(await page.locator('[data-bulk-count]').textContent(),'1 resultado filtrado');
+   await page.evaluate(()=>qa.draw([3],1001));
    assert.equal(await page.locator('[data-bulk-start]').isDisabled(),true);
    await page.evaluate(()=>qa.pre());assert.equal(await page.locator('[name=fc_bulk_scope][value=manual]').isChecked(),true);
    assert.equal(await page.locator('[data-bulk-start]').isDisabled(),true);
@@ -110,14 +128,14 @@ function stub(section){return `
    await page.goto('http://bulk.test/');
    if(scenario==='recuperar'){
     await page.locator('[data-bulk-resume]').waitFor({state:'visible'});await page.locator('[data-bulk-resume]').click();
-   }else{await page.locator('[data-bulk-page]').click();await page.locator('[data-bulk-start]').click();}
+   }else{await page.locator('[data-bulk-options] > summary').click();await page.locator('[data-bulk-page]').click();await page.locator('[data-bulk-options] > summary').click();await page.locator('[data-bulk-start]').click();}
    if(scenario==='denegado'||scenario==='html'){
-    await page.locator('[data-bulk-message].is-error').waitFor();assert.equal(await page.locator('[data-bulk-start]').isEnabled(),true);assert.equal(await page.locator('[data-bulk-download]').isVisible(),false);
+    await page.locator('[data-bulk-message].is-error').waitFor();assert.equal(await page.locator('[data-bulk-options]').evaluate(e=>e.open),true,'Error abre opciones');assert.equal(await page.locator('[data-bulk-start]').isEnabled(),true);assert.equal(await page.locator('[data-bulk-download]').isVisible(),false);
    }else if(scenario==='cancelar'){
     await page.locator('[data-bulk-cancel]').click();await page.waitForFunction(()=>document.querySelector('[data-bulk-continuity]').textContent.includes('cancelada'));assert.equal(cancelled,true);assert.equal(await page.locator('[data-bulk-download]').isVisible(),false);
    }else{await page.locator('[data-bulk-download]').waitFor({state:'visible'});assert.equal(steps,scenario==='ocupado'?2:1);}
    await page.close();checks++;
   }
-  assert.equal(external,0);console.log('PASS_DESCARGA_MASIVA_UI: '+checks+' escenarios, selección/paginación, filtros aplicados, progreso, ZIP, ACL, móvil y texto seguro. Sin solicitudes externas.');
+  assert.equal(external,0);console.log('PASS_DESCARGA_MASIVA_UI: '+checks+' escenarios, selección/paginación, filtros aplicados, progreso, ZIP, ACL, móvil y texto seguro. Sin solicitudes externas.');console.log('ALTURAS_COMPACTO '+JSON.stringify(heights));
  }finally{await browser.close();}
 })().catch(error=>{console.error(error);process.exit(1);});

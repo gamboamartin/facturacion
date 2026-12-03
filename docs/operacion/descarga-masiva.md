@@ -2,6 +2,8 @@
 
 Desde las listas de Factura, Nota de crédito y Complemento de pago, el usuario autorizado puede seleccionar comprobantes entre páginas o descargar todos los resultados de los filtros aplicados. El máximo es 1,000 comprobantes por trabajo. Los formatos son XML, PDF o ambos, según los permisos individuales existentes.
 
+La barra de descarga permanece compacta para dejar espacio al listado. Desplegar sus opciones para elegir el alcance y los formatos; se puede cerrar el panel y seguir seleccionando en la tabla sin perder la selección. El progreso de un trabajo permanece visible aunque las opciones estén plegadas, y el detalle de resultados se abre cuando se necesita.
+
 «Preparar ZIP» inicia el procesamiento incremental. Mantener la pantalla abierta; si se cierra, volver a la misma lista y sesión y pulsar «Continuar preparación». Se muestra el resultado de cada comprobante, incluidos archivos faltantes, errores y documentos sin timbrar. El ZIP contiene carpetas XML/PDF y reportes CSV/JSON. No timbra, cancela ni envía correos. El PDF usa el renderizador y formato particular de cada instalación sin registrar nuevos documentos en la base.
 
 ## Permisos
