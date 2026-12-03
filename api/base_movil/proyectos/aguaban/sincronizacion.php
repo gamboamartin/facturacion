@@ -6,6 +6,8 @@ use gamboamartin\errores\errores;
 use gamboamartin\facturacion\models\aguaban_lectura;
 use gamboamartin\facturacion\models\aguaban_lectura_evidencia;
 use PDO;
+use RuntimeException;
+use gamboamartin\facturacion\models\_aguaban_ruta_acceso;
 use Throwable;
 
 /**
@@ -25,6 +27,7 @@ class sincronizacion
     private PDO $link;
     private errores $errores;
     private app_sesion $sesion;
+    private ?bool $administrador_sincronizacion = null;
 
     public function __construct(PDO $link, ?errores $errores = null, ?app_sesion $sesion = null)
     {
@@ -54,6 +57,8 @@ class sincronizacion
             return $this->error_http(401, 'Sesión no válida o expirada');
         }
         $this->sesion->usuario_para_modelos(usuario_id: $usuario_id);
+        // La auditoría del lote pertenece al JWT, no a una sesión PHP previa.
+        $_SESSION['usuario_id'] = $usuario_id;
 
         $raw_input = file_get_contents('php://input');
         $body = json_decode((string)$raw_input, true);
@@ -74,6 +79,7 @@ class sincronizacion
                 return $this->error_http(500, 'Error al iniciar la transacción en base de datos');
             }
 
+            $this->administrador_sincronizacion = null;
             $modelo_lectura = new aguaban_lectura(link: $this->link);
             if (errores::$error) {
                 return $this->rollback_error(500, 'Error al inicializar aguaban_lectura');
@@ -111,6 +117,14 @@ class sincronizacion
             if (!$this->link->commit()) {
                 return $this->rollback_error(500, 'Error al confirmar la transacción en base de datos');
             }
+        } catch (RuntimeException $e) {
+            $this->revierte_transaccion();
+            errores::$error = false;
+            if (in_array($e->getCode(), [403, 409], true)) {
+                return $this->error_http($e->getCode(), $e->getMessage());
+            }
+            error_log('base_movil aguaban_sincroniza_lecturas: autorización no disponible');
+            return $this->error_http(500, 'Error interno al sincronizar lecturas');
         } catch (Throwable $e) {
             $this->revierte_transaccion();
             errores::$error = false;
@@ -139,6 +153,7 @@ class sincronizacion
             return $validacion;
         }
 
+        $administrador = $this->autoriza_toma($usuario_id, $validacion['aguaban_toma_id']);
         $uuid = $validacion['uuid'];
         $existente = $this->busca_lectura_por_uuid($modelo_lectura, $uuid);
         if (isset($existente['error'])) {
@@ -147,6 +162,10 @@ class sincronizacion
 
         $lectura_id = $existente['id'];
         $duplicada = $lectura_id > 0;
+        if ($duplicada && ((int)$existente['aguaban_toma_id'] !== $validacion['aguaban_toma_id']
+            || (!$administrador && (int)$existente['adm_usuario_id'] !== $usuario_id))) {
+            return $this->error_http(409, 'El UUID de lectura ya pertenece a otro registro.');
+        }
 
         if (!$duplicada) {
             $modelo_lectura->registro = $this->construye_registro_lectura(
@@ -226,24 +245,51 @@ class sincronizacion
         );
     }
 
+    /** Los bloqueos se conservan hasta confirmar o revertir el lote. */
+    private function autoriza_toma(int $usuario_id, int $toma_id): bool
+    {
+        if (!$this->link->inTransaction()) throw new RuntimeException('La autorización requiere una transacción.');
+        if ($this->administrador_sincronizacion === null) {
+            $actor = $this->consulta_actual("SELECT u.id FROM adm_usuario u
+                INNER JOIN adm_grupo g ON g.id=u.adm_grupo_id
+                WHERE u.id=? AND u.status='activo' AND g.status='activo' LOCK IN SHARE MODE", [$usuario_id]);
+            if (!$actor) throw new RuntimeException('No tienes permiso para sincronizar lecturas.', 403);
+            // Revalidación actual de la política compartida: una instantánea anterior
+            // del ORM nunca puede mantener un permiso ya revocado.
+            $actual = $this->consulta_actual("SELECT ag.id FROM adm_usuario u
+                INNER JOIN adm_grupo g ON g.id=u.adm_grupo_id
+                INNER JOIN adm_accion_grupo ag ON ag.adm_grupo_id=g.id
+                INNER JOIN adm_accion a ON a.id=ag.adm_accion_id
+                INNER JOIN adm_seccion s ON s.id=a.adm_seccion_id
+                WHERE u.id=? AND u.status='activo' AND g.status='activo'
+                  AND g.codigo='PA' AND g.descripcion='Administrador Sistema'
+                  AND ag.status='activo' AND a.status='activo' AND s.status='activo'
+                  AND s.descripcion='aguaban_ruta' AND a.descripcion='modifica_bd' LOCK IN SHARE MODE", [$usuario_id]);
+            $this->administrador_sincronizacion = $actual !== []
+                && (new _aguaban_ruta_acceso($this->link, $usuario_id))->puede('modifica_bd');
+        }
+        $filas = $this->consulta_actual("SELECT t.id,r.adm_usuario_id FROM aguaban_toma t
+            INNER JOIN aguaban_ruta r ON r.id=t.aguaban_ruta_id
+            WHERE t.id=? AND t.status='activo' AND r.status='activo' LOCK IN SHARE MODE", [$toma_id]);
+        if (count($filas) !== 1 || (!$this->administrador_sincronizacion && (int)$filas[0]['adm_usuario_id'] !== $usuario_id)) {
+            throw new RuntimeException('No tienes permiso para sincronizar lecturas de esta toma.', 403);
+        }
+        return $this->administrador_sincronizacion;
+    }
+
+    private function consulta_actual(string $sql, array $valores): array
+    {
+        $q = $this->link->prepare($sql);
+        if (!$q || !$q->execute($valores)) throw new RuntimeException('No se pudo verificar la sincronización.');
+        return $q->fetchAll(PDO::FETCH_ASSOC);
+    }
+
     private function busca_lectura_por_uuid(aguaban_lectura $modelo_lectura, string $uuid): array
     {
-        $r_busqueda = $modelo_lectura->filtro_and(filtro: array('aguaban_lectura.uuid' => $uuid));
-        if (errores::$error || !is_object($r_busqueda) || !isset($r_busqueda->n_registros)) {
-            return $this->error_http(500, 'Error al consultar lectura en base de datos');
-        }
-
-        if ((int)$r_busqueda->n_registros === 0) {
-            return array('id' => 0);
-        }
-
-        $fila = (array)($r_busqueda->registros[0] ?? array());
-        $id = (int)($fila['aguaban_lectura_id'] ?? $fila['id'] ?? 0);
-        if ($id <= 0) {
-            return $this->error_http(500, 'Error id de lectura existente invalido');
-        }
-
-        return array('id' => $id);
+        $filas = $this->consulta_actual('SELECT id,aguaban_toma_id,adm_usuario_id FROM aguaban_lectura WHERE uuid=? LOCK IN SHARE MODE', [$uuid]);
+        if (!$filas) return ['id'=>0];
+        if (count($filas) !== 1 || (int)$filas[0]['id'] <= 0) return $this->error_http(500, 'Error al consultar lectura en base de datos');
+        return $filas[0];
     }
 
     private function construye_registro_lectura(
@@ -357,6 +403,10 @@ class sincronizacion
 
         $evidencia_id = $existente['id'];
         $duplicada = $evidencia_id > 0;
+        if ($duplicada && ((int)$existente['aguaban_lectura_id'] !== $lectura_id
+            || strcasecmp((string)$existente['aguaban_lectura_uuid'], $lectura_uuid) !== 0)) {
+            return $this->error_http(409, 'El UUID de evidencia ya pertenece a otra lectura.');
+        }
 
         if (!$duplicada) {
             $registro = array(
@@ -440,22 +490,10 @@ class sincronizacion
 
     private function busca_evidencia_por_uuid(aguaban_lectura_evidencia $modelo_evidencia, string $uuid): array
     {
-        $r_busqueda = $modelo_evidencia->filtro_and(filtro: array('aguaban_lectura_evidencia.uuid' => $uuid));
-        if (errores::$error || !is_object($r_busqueda) || !isset($r_busqueda->n_registros)) {
-            return $this->error_http(500, 'Error al consultar evidencia en base de datos');
-        }
-
-        if ((int)$r_busqueda->n_registros === 0) {
-            return array('id' => 0);
-        }
-
-        $fila = (array)($r_busqueda->registros[0] ?? array());
-        $id = (int)($fila['aguaban_lectura_evidencia_id'] ?? $fila['id'] ?? 0);
-        if ($id <= 0) {
-            return $this->error_http(500, 'Error id de evidencia existente invalido');
-        }
-
-        return array('id' => $id);
+        $filas = $this->consulta_actual('SELECT id,aguaban_lectura_id,aguaban_lectura_uuid FROM aguaban_lectura_evidencia WHERE uuid=? LOCK IN SHARE MODE', [$uuid]);
+        if (!$filas) return ['id'=>0];
+        if (count($filas) !== 1 || (int)$filas[0]['id'] <= 0) return $this->error_http(500, 'Error al consultar evidencia en base de datos');
+        return $filas[0];
     }
 
     private function asigna_entero_positivo(
