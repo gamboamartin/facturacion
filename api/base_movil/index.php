@@ -8,6 +8,8 @@ use base_movil\v1\src\app_dispositivo;
 use base_movil\v1\src\app_push;
 use base_movil\v1\src\app_screens;
 use base_movil\v1\src\app_sesion;
+use config\generales;
+use ReflectionMethod;
 use Throwable;
 
 header('Content-Type: application/json; charset=utf-8');
@@ -50,6 +52,62 @@ require_once __DIR__ . '/src/fcm_envio.php';
 require_once __DIR__ . '/src/app_push.php';
 require_once __DIR__ . '/src/proyecto.php';
 
+/**
+ * Busca el método solicitado en las clases de servicio del proyecto activo
+ * configuradas en api/base_movil/proyectos/{proyecto}/*.php (excluye pantallas.php).
+ */
+function resuelve_clase_proyecto(string $method): ?string
+{
+    if (preg_match('/^[a-zA-Z_][a-zA-Z0-9_]*$/', $method) !== 1 || str_starts_with($method, '__')) {
+        return null;
+    }
+
+    if (!class_exists(generales::class)) {
+        return null;
+    }
+
+    $proyecto = (new generales())->base_movil_proyecto ?? null;
+    if (!is_string($proyecto) || preg_match('/^[a-z][a-z0-9_]*$/', $proyecto) !== 1) {
+        return null;
+    }
+
+    $directorio = __DIR__ . '/proyectos/' . $proyecto;
+    if (!is_dir($directorio)) {
+        return null;
+    }
+
+    $archivos = glob($directorio . '/*.php');
+    if (!is_array($archivos)) {
+        return null;
+    }
+
+    sort($archivos);
+    foreach ($archivos as $archivo) {
+        $nombre_clase = basename($archivo, '.php');
+        if ($nombre_clase === 'pantallas' || !is_file($archivo)) {
+            continue;
+        }
+        if (preg_match('/^[a-zA-Z_][a-zA-Z0-9_]*$/', $nombre_clase) !== 1) {
+            continue;
+        }
+
+        require_once $archivo;
+        $fqcn = 'base_movil\\v1\\proyectos\\' . $proyecto . '\\' . $nombre_clase;
+        if (!class_exists($fqcn, false) || !method_exists($fqcn, $method)) {
+            continue;
+        }
+
+        $reflexion = new ReflectionMethod($fqcn, $method);
+        if (!$reflexion->isPublic() || $reflexion->isStatic()) {
+            continue;
+        }
+
+        return $fqcn;
+    }
+
+    return null;
+}
+
 if (!isset($_GET['method']) || !is_string($_GET['method']) || trim($_GET['method']) === '') {
     responde_error(400, 'Error $_GET[method] debe existir.');
 }
@@ -70,15 +128,15 @@ $rutas = array(
     'sube_archivo' => app_archivo::class,
 );
 
-if (!isset($rutas[$method])) {
-    responde_error(404, 'Error metodo no habilitado en el router.');
-}
-
 try {
+    $clase = $rutas[$method] ?? resuelve_clase_proyecto($method);
+    if ($clase === null) {
+        responde_error(404, 'Error metodo no habilitado en el router.');
+    }
+
     $con = new conexion();
     $link = conexion::$link;
 
-    $clase = $rutas[$method];
     $app = new $clase($link);
 
     if (!method_exists($app, $method)) {
