@@ -65,5 +65,5 @@ $fcListadoConfig = $fcListadoConfiguraciones[$fcListadoSeccion];
         <p class="fc-list-table-help">Las opciones de cada comprobante corresponden a los permisos de tu perfil.</p>
     </section>
 </div>
-<script src="js/fc_factura/listado.js?v=1" defer></script>
+<script src="js/fc_factura/listado.js?v=<?php echo (int)filemtime(dirname(__DIR__, 2) . '/js/fc_factura/listado.js'); ?>" defer></script>
 <script src="js/fc_factura/acciones-lista.js?v=1" defer></script>

@@ -73,6 +73,11 @@ async function fixture(browser,opts={}){
  if(!opts.failure&&!opts.failOnce)await page.waitForFunction(()=>$('.datatable').DataTable().rows().count()>0||$('.datatable').DataTable().ajax.json()?.recordsFiltered===0);
  await page.addScriptTag({content:input.resources['js/documentos/filtros-lista.js']});
  await page.addScriptTag({content:input.resources['js/'+section+'/lista.js']});
+ if(opts.measureLayout)await page.evaluate(()=>{
+  window.__layoutCounts={adjust:0,recalc:0};
+  jQuery.fn.dataTable.Api.register('columns.adjust()',function(){window.__layoutCounts.adjust++;return this;});
+  jQuery.fn.dataTable.Api.register('responsive.recalc()',function(){window.__layoutCounts.recalc++;return this;});
+ });
  await page.addScriptTag({content:input.resources['js/fc_factura/listado.js']});
  assert.deepEqual(errors,[],'Inicio JS');
  return{page,context,errors,requests,downloads,options:opts};
@@ -89,6 +94,13 @@ async function menu(f,index=0){await f.page.locator('tbody [data-fc-list-actions
    for(const id of ['fecha_inicio','fecha_fin','folio','cantidad-monto','rfc','filtrar','limpiar','descargar_excel'])assert.equal(await f.page.locator('#'+id).count(),1,id);
    assert.equal(await f.page.locator('#folio').getAttribute('data-filtro_campo'),'fc_factura.folio');
    const excel=f.page.locator('#descargar_excel').locator('xpath=ancestor::form');assert.equal(await excel.getAttribute('method'),'post');assert.equal(await excel.getAttribute('enctype'),'multipart/form-data');assert.match(await excel.getAttribute('action'),/accion=exportar_xls/);
+  });
+  await test(browser,'nuevo_contenedor_recalcula_responsive_una_vez_sin_red',{measureLayout:true},async f=>{
+   await f.page.waitForFunction(()=>window.__layoutCounts.adjust===1&&window.__layoutCounts.recalc===1);
+   assert.equal(f.requests.length,1,'Recalcular no consulta el servidor');
+   await f.page.evaluate(()=>jQuery('.datatable').DataTable().draw(false));
+   await f.page.waitForFunction(()=>window.__validXhr===2);
+   assert.deepEqual(await f.page.evaluate(()=>window.__layoutCounts),{adjust:1,recalc:1},'Un draw no repite el ajuste');
   });
   await test(browser,'permisos_cabecera_no_inventados',{limited:true},async f=>{assert.equal(await f.page.locator('a[href*="accion=timbrado_masivo"]').count(),0);assert.equal(await f.page.locator('a[href*="accion=alta"]').count(),1);});
   await test(browser,'acciones_rapidas_con_parametros_originales',{},async f=>{

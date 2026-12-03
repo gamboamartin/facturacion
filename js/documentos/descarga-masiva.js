@@ -63,10 +63,12 @@
             root.querySelectorAll('[name=fc_bulk_scope],[name=fc_bulk_format]').forEach(input => { input.disabled = requesting || running; });
             rows().forEach(row => {
                 if (!row.node) return;
-                let wrapper = row.node.querySelector('.fc-bulk-check');
+                const cell = Array.from(row.node.querySelectorAll('td')).find(item=>item.getClientRects().length);
+                if (!cell) return;
+                const wrappers = Array.from(row.node.querySelectorAll('.fc-bulk-check'));
+                let wrapper = wrappers.shift();
+                wrappers.forEach(duplicate=>duplicate.remove());
                 if (!wrapper) {
-                    const cell = Array.from(row.node.querySelectorAll('td')).find(item=>item.getClientRects().length);
-                    if (!cell) return;
                     wrapper = document.createElement('label');
                     wrapper.className = 'fc-bulk-check';
                     const checkbox = document.createElement('input');
@@ -76,8 +78,8 @@
                     label.className = 'fc-bulk-sr-only';
                     label.textContent = 'Seleccionar ' + row.folio;
                     wrapper.append(checkbox, label);
-                    cell.prepend(wrapper);
                 }
+                if (wrapper.parentElement !== cell) cell.prepend(wrapper);
                 const checkbox = wrapper.querySelector('input');
                 checkbox.checked = all || selected.has(row.id);
                 checkbox.disabled = all || running || requesting;
@@ -237,7 +239,8 @@
         });
         list.querySelectorAll('.filtros-avanzados input').forEach(input=>input.addEventListener('input',invalidateAll));
         jQuery(table).on('preXhr.dt.fcBulk',()=>{filtersReady=false;invalidateAll();update();})
-            .on('draw.dt.fcBulk init.dt.fcBulk',()=>{captureFilters();update();restore();});
+            .on('draw.dt.fcBulk init.dt.fcBulk',()=>{captureFilters();update();restore();})
+            .on('responsive-resize.dt.fcBulk column-visibility.dt.fcBulk',update);
         if(api())captureFilters();
         update();if(api())restore();
     }

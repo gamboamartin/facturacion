@@ -12,7 +12,7 @@ function stub(section){return `
  const dt={page:{info:()=>({recordsDisplay:total})},ajax:{params:()=>params},rows:()=>({every(callback){current.forEach((id,index)=>callback.call({data:()=>({'${section}_id':id,'${section}_folio':'A-'+id}),node:()=>document.querySelectorAll('#fc-invoice-table tbody tr')[index]}));}})};
  window.jQuery=()=>({DataTable:()=>dt,on(events,cb){events.split(' ').forEach(e=>(handlers[e.split('.')[0]]??=[]).push(cb));return this;}});
  jQuery.fn={dataTable:{isDataTable:()=>true}};
- window.qa={draw(ids,count){current=ids;total=count;document.querySelector('#fc-invoice-table tbody').innerHTML=ids.map(id=>'<tr><td>A-'+id+'</td><td>Cliente ficticio</td></tr>').join('');(handlers.draw||[]).forEach(fn=>fn());},pre(){(handlers.preXhr||[]).forEach(fn=>fn());}};
+ window.qa={responsive(){(handlers['responsive-resize']||[]).forEach(fn=>fn());},draw(ids,count){current=ids;total=count;document.querySelector('#fc-invoice-table tbody').innerHTML=ids.map(id=>'<tr><td>A-'+id+'</td><td>Cliente ficticio</td></tr>').join('');(handlers.draw||[]).forEach(fn=>fn());},pre(){(handlers.preXhr||[]).forEach(fn=>fn());}};
 })();`}
 (async()=>{
  const browser=await chromium.launch({headless:true,...(process.env.CHROME_PATH?{executablePath:process.env.CHROME_PATH}:{})});
@@ -42,6 +42,12 @@ function stub(section){return `
    await page.goto('http://bulk.test/');await page.locator('[data-fc-bulk]').waitFor({state:'visible'});
    await page.locator('input[data-bulk-id="1"]').focus();await page.keyboard.press('Space');
    assert.equal(await page.locator('[data-bulk-count]').textContent(),'1 seleccionados');
+   await page.evaluate(()=>{document.querySelector('#fc-invoice-table tbody tr td').style.display='none';qa.responsive();});
+   assert.equal(await page.locator('input[data-bulk-id="1"]').isVisible(),true,'Checkbox sigue visible al colapsar columna');
+   assert.equal(await page.locator('input[data-bulk-id="1"]').isChecked(),true);
+   await page.evaluate(()=>{document.querySelector('#fc-invoice-table tbody tr td').style.display='';qa.responsive();});
+   assert.equal(await page.locator('#fc-invoice-table tbody tr').first().locator('td').first().locator('input[data-bulk-id="1"]').isChecked(),true,'Vuelve a primera columna sin perder selección');
+   assert.equal(await page.locator('input[data-bulk-id="1"]').count(),1);
    await page.locator('[data-bulk-page]').click();assert.equal(await page.locator('[data-bulk-count]').textContent(),'2 seleccionados');
    await page.evaluate(()=>qa.draw([3],4));await page.locator('input[data-bulk-id="3"]').check();
    assert.equal(await page.locator('[data-bulk-count]').textContent(),'3 seleccionados');

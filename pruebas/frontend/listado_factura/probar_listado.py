@@ -32,7 +32,7 @@ class ListadoFactura(unittest.TestCase):
         run=subprocess.run([node,str(HERE/'probar_navegador.js')],input=json.dumps(entry),capture_output=True,text=True,timeout=180)
         self.assertEqual(run.returncode,0,run.stdout+run.stderr)
         result=json.loads(run.stdout);self.assertEqual(result['estado'],'PASS_LISTADO_FACTURA_UI')
-        self.assertEqual(result['casos_ejecutados'],25)
+        self.assertEqual(result['casos_ejecutados'],26)
         self.assertEqual(result['solicitudes_externas'],0);self.assertEqual(result['operaciones_fiscales'],0)
         print(json.dumps(result,ensure_ascii=False))
 

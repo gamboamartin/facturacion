@@ -50,6 +50,13 @@
                 scroll.setAttribute('aria-label', 'Tabla de comprobantes. Desplaza horizontalmente para ver todas las columnas.');
                 table.before(scroll);
                 scroll.appendChild(table);
+                // Responsive measured the previous container. Recalculate once,
+                // after the new scroll region has its final layout, without drawing.
+                window.requestAnimationFrame(function () {
+                    if (!table.isConnected) return;
+                    if (dt.columns && typeof dt.columns.adjust === 'function') dt.columns.adjust();
+                    if (dt.responsive && typeof dt.responsive.recalc === 'function') dt.responsive.recalc();
+                });
             }
         }
         root.querySelectorAll('.fc-list-header-actions a[href]').forEach(function (link) {
