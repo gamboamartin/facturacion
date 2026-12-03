@@ -1,0 +1,1 @@
+{"estado_esperado":"PASS_INDICADORES_LISTADO_INTEGRACION","casos":["sin_timbradas_devuelve_ceros_y_no_lee_sellos","diez_mil_facturas_misma_semantica_con_menos_filas_y_memoria","filtro_seguridad_conserva_ruta_orm"]}

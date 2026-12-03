@@ -62,7 +62,10 @@ use PDO;
 use stdClass;
 use Throwable;
 
+require_once __DIR__.'/_descarga_masiva.php';
+
 class _base_system_fc extends _base_system{
+    use _descarga_masiva;
 
     protected string $cat_sat_tipo_de_comprobante;
     protected _base_fc_html $html_fc;
@@ -139,6 +142,7 @@ class _base_system_fc extends _base_system{
     public function __construct(html_controler $html_, PDO $link, modelo $modelo, stdClass $paths_conf = new stdClass())
     {
         parent::__construct(html_: $html_,link:  $link,modelo:  $modelo,paths_conf:  $paths_conf);
+        $this->inicializa_descarga_masiva();
 
          $generales = new generales();
         if (isset($generales->cambios_titulo_xml)) {
@@ -440,14 +444,6 @@ class _base_system_fc extends _base_system{
         }
         $this->inputs->observaciones = $observaciones;
 
-        $com_tipos_cambio = (new com_tipo_cambio(link: $this->link))->registros_activos();
-        if(errores::$error){
-            $error = $this->errores->error(mensaje: 'Error al obtener tipos de cambio',data:  $com_tipos_cambio);
-            print_r($error);
-            die('Error');
-        }
-
-
         $fc_csds = (new fc_csd(link: $this->link))->registros_activos();
         if(errores::$error){
             $error = $this->errores->error(mensaje: 'Error al obtener fc_csds',data:  $fc_csds);
@@ -461,8 +457,9 @@ class _base_system_fc extends _base_system{
         }
         $cols = 6;
         $link = $this->link;
-        $fc_csd_id = (new fc_csd_html(html: $this->html_base))->select_fc_csd_id(cols: $cols,
-            con_registros:  true,id_selected:  $id_selected, link: $link,label: 'Empresa');
+        $fc_csd_id = (new fc_csd_html(html: $this->html_base))->select_catalogo(cols:$cols,
+            con_registros:$fc_csds !== [], id_selected:$id_selected,
+            modelo:new fc_csd(link:$link), label:'Empresa', registros:$fc_csds);
 
         if(errores::$error){
             $error = $this->errores->error(mensaje: 'Error al obtener fc_csd_id',data:  $fc_csd_id);
@@ -2613,18 +2610,23 @@ class _base_system_fc extends _base_system{
         return $this->inputs;
     }
 
-    /** Limita esta optimización al par de controladores exacto ya verificado. */
-    private function usa_catalogo_precios_factura(): bool
+    /** Optimiza los pares nativos verificados; las personalizaciones conservan su flujo. */
+    private function usa_catalogo_precios_documento(): bool
     {
-        return get_class($this) === controlador_fc_factura::class
-            && get_class($this->ctl_partida) === controlador_fc_partida::class;
+        $controladores_partida = [
+            controlador_fc_factura::class => controlador_fc_partida::class,
+            controlador_fc_nota_credito::class => controlador_fc_partida_nc::class,
+            controlador_fc_complemento_pago::class => controlador_fc_partida_cp::class,
+        ];
+        return ($controladores_partida[get_class($this)] ?? null) === get_class($this->ctl_partida);
     }
 
     private function nueva_partida_inicializa(int $com_cliente_id): array|stdClass{
 
-        if (($this->usa_catalogo_precios_factura()
+        $catalogo_por_lote = $this->usa_catalogo_precios_documento()
             && method_exists($this->ctl_partida, 'prepara_alta')
-            && method_exists(com_producto::class, 'precios_para_alta'))) {
+            && method_exists(com_producto::class, 'precios_para_alta');
+        if ($catalogo_por_lote) {
             $preparacion = $this->ctl_partida->prepara_alta(header: false);
             if (errores::$error) {
                 return $this->errores->error(mensaje: 'Error al obtener template', data: $preparacion);
@@ -2656,9 +2658,7 @@ class _base_system_fc extends _base_system{
             return $this->errores->error(mensaje: 'Error al obtener productos', data: $com_productos);
         }
 
-        if (($this->usa_catalogo_precios_factura()
-            && method_exists($this->ctl_partida, 'prepara_alta')
-            && method_exists(com_producto::class, 'precios_para_alta'))) {
+        if ($catalogo_por_lote) {
             $com_productos = (new com_producto(link: $this->link))->precios_para_alta(
                 productos: $com_productos, com_cliente_id: $com_cliente_id);
             if (errores::$error) {

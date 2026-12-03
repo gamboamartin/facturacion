@@ -595,6 +595,65 @@ class fc_factura extends _transacciones_fc
      */
     public function obtener_indicadores_listado(): array
     {
+        // Los alcances personalizados siguen pasando por el generador de filtros ORM.
+        $agregado = get_class($this) === self::class && empty($this->filtro_seguridad)
+            && empty($this->aplica_seguridad);
+        if ($agregado) {
+            try { $agregado = $this->link->getAttribute(PDO::ATTR_DRIVER_NAME) === 'mysql'; }
+            catch (\Throwable) { $agregado = false; }
+        }
+        return $agregado ? $this->indicadores_agregados() : $this->indicadores_por_orm();
+    }
+
+    /** Transfiere totales y una página de sellos, en lugar de todo el historial. */
+    private function indicadores_agregados(): array
+    {
+        try {
+            $q = $this->link->prepare("SELECT COUNT(*) AS facturas, COALESCE(SUM(f.total),0) AS importe,
+                COUNT(DISTINCT COALESCE(c.id,0)) AS clientes
+                FROM fc_factura f LEFT JOIN com_sucursal s ON s.id=f.com_sucursal_id
+                LEFT JOIN com_cliente c ON c.id=s.com_cliente_id WHERE f.etapa=?");
+            $q->execute(['TIMBRADO']);
+            $totales = $q->fetch(PDO::FETCH_ASSOC);
+            $resultado = ['facturas'=>(int)$totales['facturas'], 'importe'=>round((float)$totales['importe'],2),
+                'clientes'=>(int)$totales['clientes'], 'ultima'=>''];
+            if ($resultado['facturas'] === 0) return $resultado;
+            // La proyección normalizada sólo ordena. La validación PHP mantiene las
+            // reglas previas, incluso fechas imposibles y espacios de XML históricos.
+            $fecha = "REPLACE(REPLACE(REPLACE(REPLACE(TRIM(t.complemento_tfd_fecha_timbrado),CHAR(9),''),CHAR(13),''),CHAR(10),''),'T',' ')";
+            $pagina = 100;
+            for ($offset=0; ; $offset+=$pagina) {
+                $q = $this->link->prepare("SELECT f.id AS fc_factura_id, f.serie AS fc_factura_serie,
+                    f.folio AS fc_factura_folio, t.complemento_tfd_fecha_timbrado AS fecha
+                    FROM fc_cfdi_sellado t JOIN fc_factura f ON f.id=t.fc_factura_id
+                    WHERE f.etapa=? ORDER BY $fecha DESC, f.id DESC LIMIT $pagina OFFSET $offset");
+                $q->execute(['TIMBRADO']);
+                $sellos = $q->fetchAll(PDO::FETCH_ASSOC);
+                foreach ($sellos as $sello) {
+                    if ($this->fecha_indicador_valida((string)$sello['fecha']) !== null) {
+                        $resultado['ultima'] = $this->folio_indicador($sello);
+                        return $resultado;
+                    }
+                }
+                if (count($sellos) < $pagina) return $resultado;
+            }
+        } catch (\Throwable) {
+            return $this->error->error(mensaje:'Error al obtener indicadores de facturación',data:[]);
+        }
+    }
+
+    private function fecha_indicador_valida(string $fecha): ?string
+    {
+        $fecha = str_replace('T',' ',trim($fecha," \t\r\n"));
+        if (!preg_match('/\A[0-9]{4}-[0-9]{2}-[0-9]{2} [0-9]{2}:[0-9]{2}:[0-9]{2}\z/',$fecha)) return null;
+        $instante = \DateTimeImmutable::createFromFormat('!Y-m-d H:i:s',$fecha);
+        return $instante !== false && !str_starts_with($fecha,'0000-')
+            && $instante->format('Y-m-d H:i:s') === $fecha ? $fecha : null;
+    }
+
+    /** Compatibilidad con filtros de seguridad, modelos derivados y otros drivers. */
+    private function indicadores_por_orm(): array
+    {
         $r_facturas = $this->filtro_and(
             columnas: ['fc_factura_id', 'fc_factura_serie', 'fc_factura_folio', 'fc_factura_total', 'com_cliente_id'],
             filtro: ['fc_factura.etapa' => 'TIMBRADO']
@@ -639,16 +698,8 @@ class fc_factura extends _transacciones_fc
                 if (!isset($facturas_por_id[$id])) {
                     continue;
                 }
-                $fecha = str_replace('T', ' ', trim((string)$sello['fc_cfdi_sellado_complemento_tfd_fecha_timbrado'], " \t\r\n"));
-                if (!preg_match('/\A[0-9]{4}-[0-9]{2}-[0-9]{2} [0-9]{2}:[0-9]{2}:[0-9]{2}\z/', $fecha)) {
-                    continue;
-                }
-                $instante = \DateTimeImmutable::createFromFormat('!Y-m-d H:i:s', $fecha);
-                // No convertir fechas ausentes o inválidas en una supuesta fecha de timbrado.
-                if ($instante === false || str_starts_with($fecha, '0000-')
-                    || $instante->format('Y-m-d H:i:s') !== $fecha) {
-                    continue;
-                }
+                $fecha = $this->fecha_indicador_valida((string)$sello['fc_cfdi_sellado_complemento_tfd_fecha_timbrado']);
+                if ($fecha === null) continue;
                 if ($fecha > $ultima_fecha || ($fecha === $ultima_fecha && $id > $ultima_id)) {
                     $ultima_id = $id;
                     $ultima_fecha = $fecha;

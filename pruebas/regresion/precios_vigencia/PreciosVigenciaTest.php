@@ -142,4 +142,22 @@ final class PreciosVigenciaTest extends TestCase {
     public function testLecturaAmbiguaDevuelveErrorEnLugarDePrecioArbitrario(): void {
         $this->db->filas = [$this->row(), $this->row()]; $r = (new Producto($this->db))->precio_aplicable_row(1, 1); self::assertTrue(errores::$error); self::assertTrue($r['error']);
     }
+    public function testCatalogoYResolucionIndividualConservanPrecioImpuestoYCeroConVigencia(): void {
+        $productos=[];
+        for($id=1;$id<=100;$id++) {
+            Estado::$productos[$id]=['precio'=>(string)($id+100),'cat_sat_conf_imps_id'=>3];
+            $productos[]=['com_producto_id'=>$id,'com_producto_precio'=>(string)($id+100),'cat_sat_conf_imps_id'=>3];
+        }
+        Estado::$tipos[1]=[['com_producto_id'=>1,'com_conf_precio_precio'=>'80.00']];
+        Estado::$especiales[1]=[['com_producto_id'=>1,'com_precio_cliente_precio'=>'60.00','cat_sat_conf_imps_id'=>9]];
+        $this->db->filas=[$this->row(1,'0')];$modelo=new Producto($this->db);
+        $lote=$modelo->precios_para_alta($productos,1);
+        self::assertCount(3,Estado::$lecturas);self::assertCount(1,$this->db->consultas);
+        Estado::$lecturas=[];$this->db->consultas=[];$individuales=[];
+        foreach($productos as$row){$r=$modelo->precio_aplicable_row(1,$row['com_producto_id']);$individuales[]=['com_producto_precio'=>$r['com_producto_precio'],'cat_sat_conf_imps_id'=>$r['cat_sat_conf_imps_id']];}
+        self::assertSame(array_map(static fn($r)=>['com_producto_precio'=>$r['com_producto_precio'],'cat_sat_conf_imps_id'=>$r['cat_sat_conf_imps_id']],$lote),$individuales);
+        self::assertSame(['com_producto_precio'=>0.0,'cat_sat_conf_imps_id'=>9],$individuales[0]);
+        self::assertCount(300,Estado::$lecturas);self::assertCount(100,$this->db->consultas);
+    }
+
 }

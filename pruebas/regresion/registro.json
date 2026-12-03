@@ -8,8 +8,8 @@
       "ejecutor": "ejecutar_phpunit.py",
       "comprobaciones_esperadas": 18,
       "fuentes": {
-        "orm/fc_factura.php": "2c425ca4ddaa25ada07d14a38796dc40c2a4980caebeaf474937880d00a1306d",
-        "controllers/controlador_fc_factura.php": "aad676779be98eb763f735cc1acf00587cd1f5804348dcc4fe3ddc2ad009cb46"
+        "orm/fc_factura.php": "ade6f612e41f684714c138ef7a8243b6796048027179a1f856699b3da9886066",
+        "controllers/controlador_fc_factura.php": "3e0360c0778d230b9f9cb9e78c58ce0e9d6ac3e0d4cc18f22db13f00ea7fbe48"
       },
       "limites": "Contratos unitarios aislados; no certifica persistencia, HTML, SQL, herencia real completa ni operaciones fiscales.",
       "clase_phpunit": "fc_factura/FacturaTest.php",
@@ -40,7 +40,7 @@
       "comprobaciones_esperadas": 8,
       "fuentes": {
         "orm/fc_nota_credito.php": "7e3dfc3a90b027f912b5152aa9bdf4b2f54294157380731e9716cd2302641b6d",
-        "controllers/controlador_fc_nota_credito.php": "038760577445ab66210b1311496101d78cbac8d193107111cf8cbf83cc7e774b"
+        "controllers/controlador_fc_nota_credito.php": "19e45fda93b40e384cbc0742d4cb4fb2a761b0628122e1d5fd412ef53980b5b8"
       },
       "limites": "Contratos unitarios aislados; no certifica persistencia, HTML, SQL, herencia real completa ni operaciones fiscales.",
       "clase_phpunit": "fc_nota_credito/NotaCreditoTest.php",
@@ -61,7 +61,7 @@
       "comprobaciones_esperadas": 22,
       "fuentes": {
         "orm/fc_complemento_pago.php": "829a12ab4e33100524d89075305159d04b56629b282295d23b1c55e26318bf7a",
-        "controllers/controlador_fc_complemento_pago.php": "dbd9bfc8462b164695392ad90cf8a8908c31b4998e1e2e738657a046652780cb"
+        "controllers/controlador_fc_complemento_pago.php": "ffbc40c8426883579dcc799b6cdce193f76dc5967f80ed8b72fb6f170f51a59f"
       },
       "limites": "Contratos unitarios aislados; no certifica persistencia, HTML, SQL, herencia real completa ni operaciones fiscales.",
       "clase_phpunit": "fc_complemento_pago/ComplementoPagoTest.php",
@@ -96,7 +96,7 @@
       "comprobaciones_esperadas": 9,
       "fuentes": {
         "orm/fc_nota_credito.php": "7e3dfc3a90b027f912b5152aa9bdf4b2f54294157380731e9716cd2302641b6d",
-        "controllers/controlador_fc_nota_credito.php": "038760577445ab66210b1311496101d78cbac8d193107111cf8cbf83cc7e774b"
+        "controllers/controlador_fc_nota_credito.php": "19e45fda93b40e384cbc0742d4cb4fb2a761b0628122e1d5fd412ef53980b5b8"
       },
       "limites": "Contratos unitarios aislados; no certifica persistencia, HTML, SQL, herencia real completa ni operaciones fiscales.",
       "clase_phpunit": "fc_nota_credito/NotaCreditoErroresTest.php",
@@ -142,8 +142,8 @@
       "ejecutor": "ejecutar_phpunit.py",
       "comprobaciones_esperadas": 23,
       "fuentes": {
-        "orm/com_producto.php": "056aaa44351dd06e4062b3ce684e694a92bf00c8cf59a8c6eda008a66605cce3",
-        "controllers/_base_system_fc.php": "b833992e29d4bbfe3e49feb0eed1e8764c2386ad7b3682a43f6637d2985a75b7"
+        "orm/com_producto.php": "7a185af1f47810422a00f432a75420062bb9eb26aa5ef28de1ab9100dbab44db",
+        "controllers/_base_system_fc.php": "422c2e7b45c914b392c733e721da70b16bfe7870150ae795031cbd4dacc710ff"
       },
       "limites": "Método real local con ORM doble, SELECT ficticio; no snapshot concurrente ni frontend. Errores preservan causa y mensaje público, no trace literal.",
       "clase_phpunit": "catalogo_partida/CatalogoPartidaTest.php",
@@ -165,7 +165,7 @@
         "testFalloPrecioConservaCausaSinReintentar",
         "testDuplicadoDesapareceDespuesLecturaSinReconsulta",
         "testPrecioCambiaDespuesLecturaConservaFilasObservadas",
-        "testAlcanceSoloFacturaYPartidaExactas",
+        "testAlcanceTresParesNativosYPersonalizacionesConservadas",
         "testBaseNoNumericaSeRechazaInclusoConOverride",
         "testPrecioTipoNoNumericoNoSeConvierteEnCero",
         "testPrecioClienteNoNumericoNoSeConvierteEnCero",
@@ -179,7 +179,7 @@
       "comprobaciones_esperadas": 7,
       "fuentes": {
         "controllers/_ctl_partida.php": "533ef33f8c33dd50ce0d85d7fe2e8c26e5bfab4ad593b9066b356852c4499a99",
-        "controllers/_base_system_fc.php": "b833992e29d4bbfe3e49feb0eed1e8764c2386ad7b3682a43f6637d2985a75b7"
+        "controllers/_base_system_fc.php": "422c2e7b45c914b392c733e721da70b16bfe7870150ae795031cbd4dacc710ff"
       },
       "limites": "Preparación/alta reales con colaboradores dobles; integración HTML separada, no navegador ni transacciones.",
       "clase_phpunit": "render_partida/RenderPartidaTest.php",
@@ -217,7 +217,7 @@
       "comprobaciones_esperadas": 4,
       "fuentes": {
         "controllers/controlador_fc_partida.php": "dc6a89d55e041d2042cd86da7b6181d4c54ebfa1788384b5ba192a0cf4523d1f",
-        "controllers/_base_system_fc.php": "b833992e29d4bbfe3e49feb0eed1e8764c2386ad7b3682a43f6637d2985a75b7"
+        "controllers/_base_system_fc.php": "422c2e7b45c914b392c733e721da70b16bfe7870150ae795031cbd4dacc710ff"
       },
       "limites": "Compatibilidad constructor con padres anteriores; 32 combinaciones ORM y FPM/OPcache aparte. No frontend ni transacciones reales.",
       "clase_phpunit": "transicion_partida/TransicionPartidaTest.php",
@@ -249,8 +249,8 @@
       "ejecutor": "ejecutar_phpunit.py",
       "comprobaciones_esperadas": 39,
       "fuentes": {
-        "templates/logo_service.php": "b2abf7ef0258410171bc4ce9fad159c28ba74a74d65e2d0c950a15b0d3cc9aa3",
-        "templates/logo_principal_lector.php": "61efda420132b72d8311eed5fa427accda69112419e73bcd6d8bb41a909d9bda"
+        "templates/logo_service.php": "493fc9a18613e668050201e63da6b0352526f4520768f92aadbd661cd79f072b",
+        "templates/logo_principal_lector.php": "6450e7235ff585ef4a1ab720c29ea4e4fc75ae1d18be1fe3a04110b9437881fd"
       },
       "limites": "Helper y lector reales con modelos dobles y archivos sintéticos. Sin SQL, HTTP, sesiones reales ni despliegue. Branding principal público existente, no permisos nuevos.",
       "clase_phpunit": "logo_principal/LogoPrincipalTest.php",
@@ -303,7 +303,7 @@
       "fuentes": {
         "controllers/controlador_org_logo.php": "7575f7d3939dcc14d50461658889b13c1149ba6715ab51073542a802542f5359",
         "views/org_logo/subir_logo.php": "431d3e8bf6e97bf27a6dec9d6dd743893a642bc21b0b938d2f75cd3ebb2f4dc2",
-        "templates/logo_principal_lector.php": "61efda420132b72d8311eed5fa427accda69112419e73bcd6d8bb41a909d9bda"
+        "templates/logo_principal_lector.php": "6450e7235ff585ef4a1ab720c29ea4e4fc75ae1d18be1fe3a04110b9437881fd"
       },
       "limites": "Controlador y render PHP reales con modelos y checker ACL dobles, archivos ficticios locales. Sin SQL, HTTP, PAC ni sesiones reales. No equivale a prueba visual navegador.",
       "clase_phpunit": "logo_preview/LogoPreviewTest.php",
@@ -334,9 +334,9 @@
       "id": "logo_render",
       "ejecutor": "ejecutar_phpunit.py",
       "fuentes": {
-        "views/adm_session/login_ivitec.php": "afbf2e5f596f1504cf12ed4b70a94395d2473beb7bbfda5678eaa165a9b7f29c",
-        "templates/nav/_menu_superior.php": "0a3e9da30c33ab64d89b34167fe812f73e61935e0d57556761a3e65c16e771ec",
-        "templates/footer/_footer_ivitec.php": "d57224c2d3def0e5ea4f5203119c6d29de19c3cbaf4c2b113723005ed5677f27"
+        "views/adm_session/login_ivitec.php": "55b1889f95019e4ced1beb2c81abc79ea4b104b9e7d9623cc181b7d4ba838d21",
+        "templates/nav/_menu_superior.php": "b70fa1421561540e9d16a238b28954c1ff9c9978752840da9d18b94115ea421d",
+        "templates/footer/_footer_ivitec.php": "6ec2a69ce4578a9004d9eb361a486c7786a73190ecd90474b9926d28223216b0"
       },
       "limites": "Render PHP real con helpers dobles y datos sintéticos. No SQL, HTTP ni prueba visual de navegador.",
       "clase_phpunit": "logo_render/LogoRenderTest.php",
@@ -412,7 +412,7 @@
       "ejecutor": "ejecutar_phpunit.py",
       "comprobaciones_esperadas": 2,
       "fuentes": {
-        "orm/fc_factura.php": "dd0da7978d166f9da00aa324d6c4d75f57b2310d3fa2020f2303564d96fcc13f"
+        "orm/fc_factura.php": "ade6f612e41f684714c138ef7a8243b6796048027179a1f856699b3da9886066"
       },
       "limites": "Constructor real y padre ficticio, sesión sintética; no consulta BD ni inicia sesión de usuario.",
       "clase_phpunit": "informacion_global/InformacionGlobalSesionTest.php",
@@ -459,7 +459,7 @@
       "ejecutor": "ejecutar_phpunit.py",
       "comprobaciones_esperadas": 12,
       "fuentes": {
-        "orm/fc_factura.php": "ef302b23762719fded3152b9ff529eb065885466f1174ee9a484c6a66ca6a1c0"
+        "orm/fc_factura.php": "ade6f612e41f684714c138ef7a8243b6796048027179a1f856699b3da9886066"
       },
       "limites": "Modelo real con filas ORM dobles y datos ficticios; no certifica SQL ni operación fiscal. La consulta real se verifica por separado desde FPM.",
       "clase_phpunit": "indicadores_factura/IndicadoresFacturaTest.php",
@@ -484,8 +484,8 @@
       "comprobaciones_esperadas": 23,
       "fuentes": {
         "orm/_timbrado_guardia.php": "cb1264da88015f8ef67fc6395c8dbbae53eba10be17326c98cd56c8c4c2833a9",
-        "orm/fc_factura.php": "fcca4c2c89674275e54d63057d3122e0ab25878f6ad2b8ab65a8354496d70f0c",
-        "orm/_transacciones_fc.php": "c3b09dadc0db69a29ca2c089f37e1ac713d00ea8d2d4f29a13bfadf3dc483e97"
+        "orm/fc_factura.php": "ade6f612e41f684714c138ef7a8243b6796048027179a1f856699b3da9886066",
+        "orm/_transacciones_fc.php": "341123f60d6aca76119b6b236fa0b76f0bcbae5cddc74d05df67df56f7fddcc1"
       },
       "limites": "PDO, fiscal y sesión simulados; no emite timbres ni conecta a BD/servicios reales. La suite integral acredita SQL y bloqueos por separado.",
       "clase_phpunit": "timbrado_guardia/TimbradoGuardiaTest.php",
@@ -521,8 +521,8 @@
       "comprobaciones_esperadas": 5,
       "fuentes": {
         "orm/_timbrado_guardia.php": "cb1264da88015f8ef67fc6395c8dbbae53eba10be17326c98cd56c8c4c2833a9",
-        "orm/fc_factura.php": "fcca4c2c89674275e54d63057d3122e0ab25878f6ad2b8ab65a8354496d70f0c",
-        "orm/_transacciones_fc.php": "c3b09dadc0db69a29ca2c089f37e1ac713d00ea8d2d4f29a13bfadf3dc483e97"
+        "orm/fc_factura.php": "ade6f612e41f684714c138ef7a8243b6796048027179a1f856699b3da9886066",
+        "orm/_transacciones_fc.php": "341123f60d6aca76119b6b236fa0b76f0bcbae5cddc74d05df67df56f7fddcc1"
       },
       "limites": "PDO, fiscal y sesión simulados; no emite timbres ni conecta a BD/servicios reales. La suite integral acredita SQL y bloqueos por separado.",
       "clase_phpunit": "timbrado_guardia/TimbradoModeloTest.php",
@@ -659,7 +659,7 @@
       "ejecutor": "ejecutar_phpunit.py",
       "comprobaciones_esperadas": 8,
       "fuentes": {
-        "orm/_datos_pdf_complemento.php": "0c149f7ca106cd269b79edf095f8530be5dae15a83ca3eaaf65c6a60c6116e8d"
+        "orm/_datos_pdf_complemento.php": "0c4812de6cdcd2a33b2989eab1259eb08a5e604e6de69aa62a8dc42c6c98f69e"
       },
       "limites": "Parser real de XML ficticio Pagos 2.0; no valida firma ni XSD ni conecta SAT.",
       "clase_phpunit": "pdf_complemento/DatosPdfComplementoTest.php",
@@ -679,8 +679,8 @@
       "ejecutor": "ejecutar_phpunit.py",
       "comprobaciones_esperadas": 3,
       "fuentes": {
-        "orm/_formato_pdf_complemento.php": "aa94241f98f7b0889a89890d5352afe8c3ad3601df9b148daaafea8992758b71",
-        "orm/_datos_pdf_complemento.php": "0c149f7ca106cd269b79edf095f8530be5dae15a83ca3eaaf65c6a60c6116e8d"
+        "orm/_formato_pdf_complemento.php": "e6f98163e4ac1098e003aea45fde5dd153772f41990b2f57889615da79b74ae4",
+        "orm/_datos_pdf_complemento.php": "0c4812de6cdcd2a33b2989eab1259eb08a5e604e6de69aa62a8dc42c6c98f69e"
       },
       "limites": "Selección explícita y compatibilidad de configuración; sin configuración privada.",
       "clase_phpunit": "pdf_complemento/FormatoPdfComplementoTest.php",
@@ -695,7 +695,7 @@
       "ejecutor": "ejecutar_phpunit.py",
       "comprobaciones_esperadas": 5,
       "fuentes": {
-        "orm/_datos_pdf_complemento.php": "0c149f7ca106cd269b79edf095f8530be5dae15a83ca3eaaf65c6a60c6116e8d"
+        "orm/_datos_pdf_complemento.php": "0c4812de6cdcd2a33b2989eab1259eb08a5e604e6de69aa62a8dc42c6c98f69e"
       },
       "limites": "Lector real con PDO simulado y archivos XML ficticios locales; no certifica SQL del servidor, que requiere EXPLAIN/integración aparte.",
       "clase_phpunit": "pdf_complemento/CargaDatosPdfComplementoTest.php",
@@ -712,11 +712,11 @@
       "ejecutor": "ejecutar_phpunit.py",
       "comprobaciones_esperadas": 20,
       "fuentes": {
-        "orm/_pdf.php": "ecbde74dd952a090b0be9f63c92571d27a5307a0835665d80b48736b84332fa0",
-        "controllers/_doctos.php": "69d838a88c30ff7281aacf3502c02baa6bd185196d28e98497c90c82b7030fef",
-        "controllers/controlador_fc_complemento_pago.php": "5456b14c2c60e4dc40043dbd2400c06bd3ff0b784e1c66862110210deda51ea7",
-        "orm/_formato_pdf_complemento.php": "aa94241f98f7b0889a89890d5352afe8c3ad3601df9b148daaafea8992758b71",
-        "orm/_datos_pdf_complemento.php": "0c149f7ca106cd269b79edf095f8530be5dae15a83ca3eaaf65c6a60c6116e8d"
+        "orm/_pdf.php": "bcca02012ccdcfe54300d72bf9ee473744227312b1ce42946031ad72b54232ba",
+        "controllers/_doctos.php": "0ea55c0ce1baa72fa84fc36f3531d1fffce22ab0ff5b67f188d580b22980f75c",
+        "controllers/controlador_fc_complemento_pago.php": "ffbc40c8426883579dcc799b6cdce193f76dc5967f80ed8b72fb6f170f51a59f",
+        "orm/_formato_pdf_complemento.php": "e6f98163e4ac1098e003aea45fde5dd153772f41990b2f57889615da79b74ae4",
+        "orm/_datos_pdf_complemento.php": "0c4812de6cdcd2a33b2989eab1259eb08a5e604e6de69aa62a8dc42c6c98f69e"
       },
       "limites": "Dispatch real, bytes de salida, persistencia de archivo y contrato de registro de adjunto con lectura/renderer/modelos simulados; no envía correo ni escribe BD real.",
       "clase_phpunit": "pdf_complemento/EntregaPdfComplementoTest.php",
@@ -839,12 +839,12 @@
     {
       "id": "precios_vigencia",
       "ejecutor": "ejecutar_phpunit.py",
-      "comprobaciones_esperadas": 28,
+      "comprobaciones_esperadas": 29,
       "fuentes": {
         "orm/_precio_producto_vigente.php": "cdaa998b80514e6efe946eb1cff937a476912c15de36457d85470dac09e44f25",
         "orm/com_precio_producto_vigencia.php": "97fe84de000490ac2fc03a1ba77bf127ed2730b2a29e9093f61cb50584bff0ab",
         "orm/com_producto.php": "7a185af1f47810422a00f432a75420062bb9eb26aa5ef28de1ab9100dbab44db",
-        "controllers/_base_system_fc.php": "b8134d9b4ad59d640a443f213b5cd113c752ff188635912dd01b9c96822326b9",
+        "controllers/_base_system_fc.php": "422c2e7b45c914b392c733e721da70b16bfe7870150ae795031cbd4dacc710ff",
         "orm/fc_ejecucion_automatica.php": "280e9b5de3e95ad5247952b6f3560683599890c03e54379bea4227e355b0a3c5",
         "pruebas/regresion/precios_vigencia/soporte.php": "6b3f0af33013df36b80bfa942bfb6f7951321c1465227838953a5a51192a96b2"
       },
@@ -878,7 +878,8 @@
         "testPrecioClienteVigenteCeroConservaImpuestosLegados",
         "testCatalogoAgrupaLecturasYNoConservaPreciosEntreClientes",
         "testPrecioVigenteSinClienteLegadoUsaImpuestoDelProducto",
-        "testLecturaAmbiguaDevuelveErrorEnLugarDePrecioArbitrario"
+        "testLecturaAmbiguaDevuelveErrorEnLugarDePrecioArbitrario",
+        "testCatalogoYResolucionIndividualConservanPrecioImpuestoYCeroConVigencia"
       ]
     },
     {
@@ -1117,6 +1118,171 @@
         "testParserPermiteDiezDireccionesEIgnoraVacios",
         "testArtistikSinCorreoConservaDatosAdicionales"
       ]
+    },
+    {
+      "id": "CatalogoDocumentosTest",
+      "ejecutor": "ejecutar_phpunit.py",
+      "comprobaciones_esperadas": 6,
+      "fuentes": {
+        "controllers/_base_system_fc.php": "422c2e7b45c914b392c733e721da70b16bfe7870150ae795031cbd4dacc710ff"
+      },
+      "limites": "Contratos aislados; motor ZIP usa ficheros ficticios y procesos PHP locales sin red ni BD. SQL y HTTP se verifican por separado.",
+      "clase_phpunit": "rendimiento_catalogo/CatalogoDocumentosTest.php",
+      "casos": [
+        "testFacturaPreparaUnaVezYResuelveCatalogoCompleto",
+        "testNotaCreditoEvitaConsultaPorProducto",
+        "testComplementoEvitaConsultaPorProducto",
+        "testControladorPersonalizadoConservaFallback",
+        "testPartidaPersonalizadaConservaFallback",
+        "testParNativoDiferenteConservaFallback"
+      ]
+    },
+    {
+      "id": "AltaCatalogosTest",
+      "ejecutor": "ejecutar_phpunit.py",
+      "comprobaciones_esperadas": 3,
+      "fuentes": {
+        "controllers/_base_system_fc.php": "422c2e7b45c914b392c733e721da70b16bfe7870150ae795031cbd4dacc710ff"
+      },
+      "limites": "Contratos aislados; motor ZIP usa ficheros ficticios y procesos PHP locales sin red ni BD. SQL y HTTP se verifican por separado.",
+      "clase_phpunit": "rendimiento_catalogo/AltaCatalogosTest.php",
+      "casos": [
+        "testAltaFacturaReutilizaCsdVacioUnicoYMultiple",
+        "testAltaNotaCreditoReutilizaCsdVacioUnicoYMultiple",
+        "testAltaComplementoReutilizaCsdVacioUnicoYMultiple"
+      ]
+    },
+    {
+      "id": "DescargaLoteTest",
+      "ejecutor": "ejecutar_phpunit.py",
+      "comprobaciones_esperadas": 31,
+      "fuentes": {
+        "orm/_descarga_lote.php": "d34e93bf980c4d17740adfba7b8a9663f65fcf69cbf823368c03a090f5e2a75f"
+      },
+      "limites": "Contratos aislados; motor ZIP usa ficheros ficticios y procesos PHP locales sin red ni BD. SQL y HTTP se verifican por separado.",
+      "clase_phpunit": "descarga_lote/DescargaLoteTest.php",
+      "casos": [
+        "testIdsRechazaVaciosOverflowArreglosYMasDeMil",
+        "testIniciarSinAclNoCreaCarpeta",
+        "testModoInvalidoYTokenTraversalSeRechazan",
+        "testXmlProcesaDiezPorPasoYNoRepiteResultados",
+        "testPdfYAmbosProcesanUnaFacturaPorPaso",
+        "testZipContieneAmbosArchivosYReportesConPermisosPrivados",
+        "testOtroUsuarioSesionOSeccionNoAccedeAlJob",
+        "testRevocarPermisoImpideTodasLasOperaciones",
+        "testCancelarNoResuelveDocumentosYRetiraZip",
+        "testNoPermiteDescargarZipParcial",
+        "testFalloFormatoEsParcialYNoFiltraExcepcionNiRutas",
+        "testRechazaOrigenFueraDeRaizYEnlacesSimbolicos",
+        "testNombreHostilNoCreaZipSlipNiColisionesEntreIds",
+        "testOcupadoNoEscribeManifestNiInvocaResolver",
+        "testExpiradoNoDescargaYGetNoLimpiaArchivos",
+        "testLimiteTamanoNoIncluyeArchivoQueLoExcede",
+        "testZipSimbolicoNoModificaArchivoExterno",
+        "testSpoolSimbolicoNoSobrescribeArchivoExterno",
+        "testTresInterrupcionesNoReejecutanResolverIndefinidamente",
+        "testReporteFiscalYModoNoEjecutanFormulasCsv",
+        "testCancelarTrabajoListoEliminaZipConservandoResultado",
+        "testProgresoPostRenuevaTtlYGetNoLoExtiende",
+        "testReanudacionTrasZipGuardadoReemplazaEntradaDelMismoId",
+        "testJanitorOfflineCruzaSesionesSinBorrarVigentesOcupadosNiEnlaces",
+        "testPdfTemporalPrivadoSeIncluyeYSeLimpiaTrasExito",
+        "testPdfTemporalPrivadoSeLimpiaSiResolverFalla",
+        "testPdfTemporalDeOtroJobEsRechazadoYNoSeBorra",
+        "testPdfHuerfanoSeRetiraAntesDeReintentoYAlCancelar",
+        "testMilXmlRealesGeneranZipSinDuplicadosConMemoriaAcotada",
+        "testZipCorruptoTerminaEnErrorSinBucleDeReintentos",
+        "testNombresHumanosPorModuloConservanZipYExtensiones"
+      ]
+    },
+    {
+      "id": "IndicadoresAgregadoTest",
+      "ejecutor": "ejecutar_phpunit.py",
+      "comprobaciones_esperadas": 6,
+      "fuentes": {
+        "orm/fc_factura.php": "ade6f612e41f684714c138ef7a8243b6796048027179a1f856699b3da9886066"
+      },
+      "limites": "Contratos aislados; motor ZIP usa ficheros ficticios y procesos PHP locales sin red ni BD. SQL y HTTP se verifican por separado.",
+      "clase_phpunit": "indicadores_factura/IndicadoresAgregadoTest.php",
+      "casos": [
+        "testAgregadoVacioSoloTransfiereTotales",
+        "testAgregadoConservaSerieFolioYValidaFechaReal",
+        "testPaginaInvalidaCompletaBuscaLaSiguienteSinCargarHistorialCompleto",
+        "testErrorSqlRetornaErrorSinExponerConsultaNiRuta",
+        "testFiltroSeguridadConservaOrm",
+        "testSeguridadPorUsuarioPermitidoConservaOrmAunqueFiltroVacio"
+      ]
+    },
+    {
+      "id": "DescargaDocumentosTest",
+      "ejecutor": "ejecutar_phpunit.py",
+      "comprobaciones_esperadas": 12,
+      "fuentes": {
+        "orm/_descarga_documentos.php": "109b5ee99098bad5368a304a257e364589ab19b9e7d5b916d10549fb1a77de16"
+      },
+      "limites": "Contratos aislados con datos ficticios, sin transporte ni configuración privada; persistencia/HTML/render real se verifican por separado.",
+      "clase_phpunit": "descarga_documentos/DescargaDocumentosTest.php",
+      "casos": [
+        "testFiltrosVisiblesUsanProyeccionLimiteOrdenYContratosOrm",
+        "testFiltrosNoAceptanColumnasTiposNulosNiFechasImposibles",
+        "testMasDeMilResultadosYBusquedaNoConfiableSeRechazan",
+        "testSeleccionManualVerificaInDeUnSoloLoteConSeguridadDelModelo",
+        "testErrorOrmEnSeleccionNoSeConfundeConVacio",
+        "testXmlCfdiBorradorYTimbreUuidCorrectoOSinCoincidencia",
+        "testXmlNoAceptaHtmlDoctypeEntidadesNiTimbresMultiples",
+        "testModoXmlNuncaGeneraPdfYConservaBorrador",
+        "testRutasFueraDeRaizSymlinkYTraversalNoSeLeen",
+        "testAmbosConPdfFallidoConservaXmlYReseteaErrorGlobal",
+        "testPdfValidaFirmaRutaYSituacionCancelado",
+        "testRegistroNoVisibleNoConsultaArchivosNiGeneraPdf"
+      ]
+    },
+    {
+      "id": "DescargaMasivaControladorTest",
+      "ejecutor": "ejecutar_phpunit.py",
+      "comprobaciones_esperadas": 15,
+      "fuentes": {
+        "controllers/_descarga_masiva.php": "9faa580ffa305c1f1c9476c55e4e3ee106fdc02e42887d0c228b5f50b48cd3a2",
+        "orm/_salida_pdf_temporal.php": "59d4e097270c94186505b244d12f1d2fd24413ee9e801a06fbddf56be4e8bf76"
+      },
+      "limites": "Contratos aislados con datos ficticios, sin transporte ni configuración privada; persistencia/HTML/render real se verifican por separado.",
+      "clase_phpunit": "descarga_documentos/DescargaMasivaControladorTest.php",
+      "casos": [
+        "testGetNoPuedeIniciarProcesarNiCancelarTrabajos",
+        "testPostRechazaCsrfAusenteArrayIncorrectoOVacio",
+        "testUsuarioSinSesionNoConsultaAclNiCreaTrabajos",
+        "testAclExigeUsuarioGrupoPermisoAccionSeccionActivos",
+        "testPermisoXmlNoAutorizaPdfNiAmbos",
+        "testPermisoPdfNoAutorizaXml",
+        "testInicioManualConservaOwnerSeccionSesionYNoResuelveDocumentos",
+        "testInicioFiltradoPasaDtoSinConvertirloEnSql",
+        "testTokenArrayYMetodoNoPermitidoNoInvocanMotor",
+        "testEstadoGetYCancelarPostTienenContratoJsonSinPdfNiEmision",
+        "testProcesarXmlNoInicializaModelosPdf",
+        "testConfigSoloMuestraFormatosPermitidosYConservaContexto",
+        "testConfigNoSeExponeFueraListaOSinPermiso",
+        "testPdfUsaFactoryFormatoParticularYSpoolSinReferenciasBd",
+        "testProcesarPdfCalientaModelosAntesDeProcesarTrabajo"
+      ]
+    },
+    {
+      "id": "SalidaPdfTemporalTest",
+      "ejecutor": "ejecutar_phpunit.py",
+      "comprobaciones_esperadas": 5,
+      "fuentes": {
+        "orm/_salida_pdf_temporal.php": "59d4e097270c94186505b244d12f1d2fd24413ee9e801a06fbddf56be4e8bf76",
+        "orm/_pdf.php": "bcca02012ccdcfe54300d72bf9ee473744227312b1ce42946031ad72b54232ba",
+        "orm/_PDF/aguaban/_factura_and_nota_credito.php": "031ef3c66b4dc8a4fce011c67efd0317b90468f041f94941e2e02a80eaf03d07"
+      },
+      "limites": "Contratos aislados con datos ficticios, sin transporte ni configuración privada; persistencia/HTML/render real se verifican por separado.",
+      "clase_phpunit": "pdf_temporal/SalidaPdfTemporalTest.php",
+      "casos": [
+        "testEntregaBytesCompletosSinSalidaNiHeaders",
+        "testPdfInvalidoNoInvocaDestino",
+        "testSinDestinoRechazaEntrega",
+        "testDestinoInvalidoRechazaEntrega",
+        "testHookPdfPersonalizadoTienePrioridadSobreDescargaYGuardado"
+      ]
     }
   ],
   "suites_complementarias": [
@@ -1323,6 +1489,22 @@
       "ejecutor": "pruebas/correos_cliente_integracion/ejecutar.py",
       "obligatoria_antes_commit": true,
       "casos": 20
+    },
+    {
+      "id": "indicadores_listado_integracion",
+      "tipo": "integracion_sql_orm_real_y_medicion_10000_filas_sin_red",
+      "registro": "pruebas/indicadores_listado_integracion/registro.json",
+      "ejecutor": "pruebas/indicadores_listado_integracion/ejecutar.py",
+      "obligatoria_antes_commit": true,
+      "casos": 3
+    },
+    {
+      "id": "descarga_masiva_integracion",
+      "tipo": "integracion_sql_orm_permisos_tres_modulos_sin_transporte",
+      "registro": "pruebas/descarga_masiva_integracion/registro.json",
+      "ejecutor": "pruebas/descarga_masiva_integracion/ejecutar.py",
+      "obligatoria_antes_commit": true,
+      "casos": 14
     }
   ]
 }

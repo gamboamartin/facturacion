@@ -1,0 +1,5 @@
+<?php
+declare(strict_types=1);
+$root=$argv[1];$section=$argv[2]??'fc_factura';$limited=($argv[3]??'')==='sin_permiso';
+$controlador=(object)['descarga_masiva_config'=>$limited?[]:['url'=>'index.php?seccion='.$section.'&accion=descarga_masiva&session_id=QA','csrf'=>'QA-CSRF','formatos'=>['xml','pdf','ambos'],'limite'=>1000]];
+?><!doctype html><html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><style>body{margin:0;padding:20px;background:#f7f7fa;font-family:Arial,sans-serif}table{width:100%}td{padding:12px}button,input{font:inherit}</style></head><body><div id="fc-invoice-list" data-fc-document-section="<?= htmlspecialchars($section,ENT_QUOTES,'UTF-8') ?>"><div class="filtros-avanzados"><label for="folio">Folio (pendiente de aplicar)</label><input id="folio" value="NO-APLICADO"></div><?php include $root.'/templates/listados/_descarga_masiva.php'; ?><table id="fc-invoice-table"><thead><tr><th>Folio</th><th>Cliente</th></tr></thead><tbody><tr><td>A-0001</td><td>Cliente ficticio</td></tr><tr><td>A-0002</td><td>Cliente ficticio</td></tr></tbody></table></div></body></html>

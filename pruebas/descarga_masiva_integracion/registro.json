@@ -1,0 +1,19 @@
+{
+  "id": "descarga_masiva_integracion",
+  "casos": [
+    "plan_permisos_sin_escrituras",
+    "diario_fallido_revierte_catalogos",
+    "habilitacion_explicita_conserva_usuarios_y_formatos",
+    "migracion_idempotente_y_reversa_exacta",
+    "permiso_revocado_no_se_reactiva",
+    "perfil_sin_descargas_previas_no_recibe_acceso",
+    "lote_no_reactiva_formato_xml_revocado",
+    "fc_factura_seleccion_y_xml_oficial_sin_generar_pdf",
+    "fc_factura_id_ajeno_y_busqueda_inyectada_rechazados",
+    "fc_nota_credito_seleccion_y_xml_oficial_sin_generar_pdf",
+    "fc_nota_credito_id_ajeno_y_busqueda_inyectada_rechazados",
+    "fc_complemento_pago_seleccion_y_xml_oficial_sin_generar_pdf",
+    "fc_complemento_pago_id_ajeno_y_busqueda_inyectada_rechazados",
+    "descarga_no_modifica_comprobantes_o_referencias"
+  ]
+}

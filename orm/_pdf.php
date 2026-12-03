@@ -12,8 +12,11 @@ use setasign\Fpdi\Fpdi;
 use stdClass;
 use Throwable;
 
+require_once __DIR__.'/_salida_pdf_temporal.php';
+
 class _pdf
 {
+    use _salida_pdf_temporal;
     private errores $error;
     private array $cfg = []; // nuevo
     private bool $cambios_titulo_pdf = false;
@@ -651,6 +654,7 @@ class _pdf
     /** Publica bytes completos y exclusivos; descarga, ZIP y adjuntos comparten el mismo diseño. */
     private function entregar_pdf_personalizado(array $datos, string $contenido, bool $descarga, bool $guarda, int $registro_id, string $prefijo): array|string|bool
     {
+        if ($this->tiene_salida_temporal_pdf()) return $this->entregar_salida_temporal_pdf($contenido);
         $temporal = null;
         $publicado = null;
         try {
@@ -981,6 +985,7 @@ class _pdf
                 $add_razon_total = '_' . $razon_social . '_' . $total;
             }
 
+            if ($this->tiene_salida_temporal_pdf()) return $this->entregar_salida_temporal_pdf($pdf->Output('S'));
             $nombre_documento = $factura[$key_serie] . $factura[$key_folio] . $add_razon_total;
 
             if ($descarga) {

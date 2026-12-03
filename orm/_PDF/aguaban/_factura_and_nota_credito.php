@@ -22,8 +22,11 @@ use setasign\Fpdi\Fpdi;
 use stdClass;
 use Throwable;
 
+require_once dirname(__DIR__, 2).'/_salida_pdf_temporal.php';
+
 class _factura_and_nota_credito
 {
+    use \gamboamartin\facturacion\models\_salida_pdf_temporal;
     private errores $error;
     private generales $config_generales;
     private string $tabla;
@@ -125,6 +128,7 @@ class _factura_and_nota_credito
         $key_serie = $modelo_entidad->tabla . '_serie';
         $key_folio = $modelo_entidad->tabla . '_folio';
 
+        if ($this->tiene_salida_temporal_pdf()) return $this->entregar_salida_temporal_pdf($pdf->Output('S'));
         $nombre_documento = $this->factura[$key_serie] . $this->factura[$key_folio];
 
         if ($descarga) {

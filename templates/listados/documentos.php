@@ -55,6 +55,7 @@ $fcListadoConfig = $fcListadoConfiguraciones[$fcListadoSeccion];
             </form>
             <?php endif; ?></div>
     </section>
+    <?php include __DIR__ . '/_descarga_masiva.php'; ?>
     <section class="agents-table-card fc-list-table-card" aria-labelledby="fc-list-table-title">
         <div class="fc-list-table-heading"><div><h2 id="fc-list-table-title"><?php echo $fcListadoConfig['titulo_lista']; ?></h2><p>Abre el comprobante, descarga sus archivos o consulta todas sus acciones.</p></div>
             <div class="fc-list-status-group"><span id="fc-list-table-status" class="fc-list-table-status" role="status" aria-live="polite">Consultando comprobantes…</span><button type="button" id="fc-list-retry" class="fc-list-retry" hidden>Reintentar consulta</button></div></div>
