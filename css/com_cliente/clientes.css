@@ -125,3 +125,43 @@
 @media (max-width:900px) { .com-cliente-header { align-items:flex-start; flex-direction:column; gap:17px; } .com-cliente-actions { margin-left:82px; } .com-cliente-cif { grid-template-columns:1fr; gap:20px; } }
 @media (max-width:600px) { .com-cliente h1 { font-size:27px; } .com-cliente-icon { width:48px; height:48px; flex-basis:48px; font-size:23px; border-radius:14px; } .com-cliente-heading { gap:12px; align-items:flex-start; } .com-cliente-header { margin-bottom:22px; } .com-cliente-heading p { font-size:13px; } .com-cliente-actions { margin-left:0; width:100%; } .com-cliente-actions .btn { flex:1; } .com-cliente-directory-heading { align-items:flex-start; padding:20px 16px 0; flex-direction:column; gap:12px; } .com-cliente-search-bar { padding:18px 16px; align-items:stretch; flex-direction:column; } .com-cliente-search { max-width:none; } .com-cliente-search-bar .com-cliente-button { align-self:flex-start; min-height:40px; padding:8px 13px; font-size:12px; } .com-cliente-table-wrap { padding:16px 12px 20px; } .com-cliente-cif { padding:20px 16px; } .com-cliente-cif-intro { gap:12px; } .com-cliente-section { padding:21px 16px 12px; } .com-cliente-section h2 { font-size:17px; } .com-cliente-fields > .control-group, .com-cliente-fields > .form-group, .com-cliente-fields > [class*="col-"] { width:100%; } .com-cliente .form-control, .com-cliente .bootstrap-select > .dropdown-toggle, .com-cliente-search input { font-size:16px; } .com-cliente .com-cliente-save-bar { flex-direction:column; padding:18px 16px; align-items:stretch; gap:14px; } .com-cliente-save-bar .com-cliente-button { width:100%; } .com-cliente-footnote { align-items:flex-start; line-height:1.5; text-align:left; } .com-cliente .dataTables_info { float:none; text-align:left; } .com-cliente .dataTables_paginate { float:none; margin:15px 0 0; text-align:left; } }
 @media (prefers-reduced-motion:reduce) { .com-cliente * { transition:none !important; animation:none !important; } }
+
+/* Invoice recipients stay within customer administration and use plain forms. */
+.com-cliente-mail-identity, .com-cliente-mail-shortcut { padding:24px 26px; display:flex; align-items:center; justify-content:space-between; gap:20px; margin-bottom:20px; }
+.com-cliente-mail-identity h2 { margin-top:6px; overflow-wrap:anywhere; }
+.com-cliente-mail-identity p { margin:0; color:var(--cliente-muted); font-size:13px; }
+.com-cliente-mail-shortcut { margin-top:20px; }
+.com-cliente-mail-shortcut .com-cliente-heading { align-items:flex-start; gap:13px; }
+.com-cliente-mail-shortcut .com-cliente-button { flex-shrink:0; }
+.com-cliente-mail-notice { display:flex; align-items:flex-start; gap:12px; background:var(--cliente-soft); border:1px solid #e4d8f6; border-radius:12px; padding:17px 20px; margin-bottom:20px; font-size:13px; line-height:1.6; }
+.com-cliente-mail-notice > i { color:var(--cliente-accent); padding-top:2px; }
+.com-cliente-mail-notice p { margin:3px 0 0; color:#655576; }
+.com-cliente-mail-add { display:flex; gap:16px; align-items:flex-start; max-width:900px; padding-bottom:5px; }
+.com-cliente-mail-add > div { flex:1; min-width:0; }
+.com-cliente-mail-add label { display:block; font-weight:600; font-size:12px; margin-bottom:7px; }
+.com-cliente-mail-add > button { margin-top:25px; flex-shrink:0; }
+.com-cliente-mail-list { margin:0 0 15px; padding:0; list-style:none; border:1px solid var(--cliente-line); border-radius:12px; overflow:hidden; }
+.com-cliente-mail-row { display:flex; align-items:center; gap:16px; padding:16px; border-bottom:1px solid var(--cliente-line); }
+.com-cliente-mail-row:last-child { border-bottom:0; }
+.com-cliente-mail-address { display:flex; align-items:flex-start; gap:10px; flex:1; min-width:0; font-size:14px; }
+.com-cliente-mail-address span { overflow-wrap:anywhere; }
+.com-cliente-mail-address i { color:#9680b0; flex-shrink:0; }
+.com-cliente-mail-row form { margin:0; flex-shrink:0; }
+.com-cliente-mail-badge { display:inline-block; font-size:11px; font-weight:600; padding:5px 9px; border-radius:20px; }
+.com-cliente-mail-badge.is-active { color:#216347; background:#eaf6ef; }
+.com-cliente-mail-badge.is-inactive { color:#6b6275; background:#f0edf3; }
+.com-cliente-mail-empty { text-align:center; padding:28px 16px 35px; color:var(--cliente-muted); }
+.com-cliente-mail-empty > i { display:block; font-size:32px; color:#a38abf; }
+.com-cliente-mail-empty h3 { font-size:17px; color:var(--cliente-ink); margin:14px 0 8px; }
+.com-cliente-mail-empty p { font-size:13px; line-height:1.6; }
+.com-cliente-mail-success { border:1px solid #b6ddc7; border-radius:11px; background:#eff9f3; color:#216347; padding:14px 17px; margin-bottom:20px; }
+@media (max-width:600px) {
+ .com-cliente-mail-identity, .com-cliente-mail-shortcut { align-items:flex-start; flex-direction:column; padding:20px 16px; }
+ .com-cliente-mail-shortcut .com-cliente-button { width:100%; }
+ .com-cliente-mail-add { flex-direction:column; gap:10px; }
+ .com-cliente-mail-add > div, .com-cliente-mail-add > button { width:100%; }
+ .com-cliente-mail-add > button { margin-top:0; }
+ .com-cliente-mail-row { flex-wrap:wrap; gap:12px; }
+ .com-cliente-mail-address { flex-basis:100%; }
+ .com-cliente-mail-row form { margin-left:auto; }
+}

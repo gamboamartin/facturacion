@@ -1,0 +1,22 @@
+{
+  "estado_esperado": "PASS_CORREOS_CLIENTE_INTEGRACION",
+  "casos": [
+    "alta_crea_destinatario_y_receptor_reales_sin_transporte",
+    "duplicado_normalizado_rechaza_sin_duplicar_receptor",
+    "misma_direccion_otro_cliente_comparte_receptor_con_mapping_propio",
+    "ownership_rechaza_estado_de_otro_cliente",
+    "desactivar_conserva_vinculos_y_excluye_proximas_notificaciones",
+    "reactivar_sin_duplicar_y_fuente_documental_vuelve_a_operar",
+    "direccion_nueva_preserva_destinatario_documental_anterior",
+    "fallo_receptor_revierte_alta_email_y_mapping",
+    "limite195_persiste_direccion_y_receptor_sin_truncar",
+    "limite196_y201_rechazado_sin_escrituras_parciales",
+    "no_modifica_comprobantes_fiscales",
+    "migracion_plan_no_escribe",
+    "migracion_diario_fallido_revierte_todo",
+    "migracion_solo_grupos_explicitos_idempotente_y_metadata_correcta",
+    "migracion_no_revive_permisos_revocados",
+    "migracion_no_concede_sin_administracion_previa"
+  ],
+  "limites": "Sin transporte SMTP ni PAC, configuración ficticia, motor efímero sin red, permisos sólo en catálogo ficticio."
+}

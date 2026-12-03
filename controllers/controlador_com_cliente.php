@@ -83,6 +83,114 @@ class controlador_com_cliente extends \gamboamartin\comercial\controllers\contro
         if (isset($_GET['adm_menu_id'])) {
             $this->link_modifica_telefono_contacto_bd .= "&adm_menu_id=" . $_GET['adm_menu_id'];
         }
+        try {
+            if ($this->registro_id > 0 && $this->correo_cliente_puede('correo')) {
+                $this->link_correo_cliente = $this->correo_cliente_url('correo');
+            }
+        } catch (\Throwable $e) {
+            // La tarjeta es opcional; ante un fallo de permisos no se ofrece la acción.
+            $this->link_correo_cliente = '';
+        }
+    }
+
+    public array $cliente_correos = [];
+    public array $cliente_correo_cliente = [];
+    public string $cliente_correo_token = '';
+    public bool $cliente_correo_puede_guardar = false;
+    public string $link_guardar_correo_bd = '';
+    public string $cliente_correo_volver = '';
+    public string $link_correo_cliente = '';
+    public string $cliente_correo_error = '';
+    public string $cliente_correo_exito = '';
+
+    private function correo_cliente_puede(string $accion): bool
+    {
+        $usuario = filter_var($_SESSION['usuario_id'] ?? null, FILTER_VALIDATE_INT);
+        if (!$usuario || $usuario < 1) return false;
+        $q = $this->link->prepare("SELECT COUNT(*) FROM adm_usuario u
+            JOIN adm_grupo g ON g.id=u.adm_grupo_id
+            JOIN adm_accion_grupo p ON p.adm_grupo_id=g.id
+            JOIN adm_accion a ON a.id=p.adm_accion_id
+            JOIN adm_seccion s ON s.id=a.adm_seccion_id
+            WHERE u.id=? AND u.status='activo' AND g.status='activo' AND p.status='activo'
+            AND a.status='activo' AND a.seguridad='activo' AND s.status='activo'
+            AND s.descripcion='com_cliente' AND a.descripcion=?");
+        $q->execute([$usuario, $accion]);
+        return (int)$q->fetchColumn() > 0;
+    }
+
+    private function correo_cliente_url(string $accion): string
+    {
+        $query = ['seccion'=>'com_cliente', 'accion'=>$accion, 'registro_id'=>$this->registro_id];
+        foreach (['session_id','adm_menu_id'] as $key) {
+            if (is_scalar($_GET[$key] ?? null)) $query[$key] = (string)$_GET[$key];
+        }
+        return 'index.php?'.http_build_query($query);
+    }
+
+    public function correo(bool $header, bool $ws = false): array|stdClass
+    {
+        try {
+            if (!$this->correo_cliente_puede('correo')) {
+                http_response_code(403);
+                return $this->errores->error(mensaje:'No tienes permiso para consultar correos del cliente.', data:[]);
+            }
+            $gestor = new \gamboamartin\facturacion\models\_correos_cliente($this->link);
+            $this->cliente_correo_cliente = $gestor->cliente($this->registro_id);
+            $this->cliente_correos = $gestor->listar($this->registro_id);
+            if (empty($_SESSION['cliente_correo_token']) || !is_string($_SESSION['cliente_correo_token'])) {
+                $_SESSION['cliente_correo_token'] = bin2hex(random_bytes(32));
+            }
+            $this->cliente_correo_token = $_SESSION['cliente_correo_token'];
+            $this->cliente_correo_puede_guardar = $this->correo_cliente_puede('guarda_correo_bd');
+            $this->link_guardar_correo_bd = $this->correo_cliente_url('guarda_correo_bd');
+            $this->cliente_correo_volver = $this->correo_cliente_puede('modifica')
+                ? $this->correo_cliente_url('modifica') : $this->correo_cliente_url('lista');
+            $feedback = $_SESSION['cliente_correo_feedback'][$this->registro_id] ?? [];
+            unset($_SESSION['cliente_correo_feedback'][$this->registro_id]);
+            $this->cliente_correo_error = $feedback['error'] ?? '';
+            $this->cliente_correo_exito = $feedback['exito'] ?? '';
+            $this->accion_titulo = 'Correos de facturación';
+            return (object)['cliente'=>$this->cliente_correo_cliente];
+        } catch (\Throwable $e) {
+            return $this->errores->error(mensaje:'No se pudieron consultar los correos del cliente.', data:[]);
+        }
+    }
+
+    public function guarda_correo_bd(bool $header, bool $ws = false): array|stdClass
+    {
+        try {
+            if (($_SERVER['REQUEST_METHOD'] ?? '') !== 'POST'
+                || !$this->correo_cliente_puede('correo') || !$this->correo_cliente_puede('guarda_correo_bd')
+                || !is_string($_POST['cliente_correo_token'] ?? null)
+                || !is_string($_SESSION['cliente_correo_token'] ?? null)
+                || $_SESSION['cliente_correo_token'] === ''
+                || !hash_equals($_SESSION['cliente_correo_token'], $_POST['cliente_correo_token'])) {
+                http_response_code(403);
+                return $this->errores->error(mensaje:'Solicitud no autorizada. Recarga la página e inténtalo nuevamente.', data:[]);
+            }
+            $gestor = new \gamboamartin\facturacion\models\_correos_cliente($this->link);
+            $gestor->guardar($this->registro_id, $_POST);
+            $mensaje = ($_POST['operacion'] ?? '') === 'alta'
+                ? 'Correo agregado para nuevos comprobantes. No se ha enviado ningún mensaje.'
+                : 'Estado actualizado. Los correos inactivos se omitirán al preparar nuevos envíos; no se cancelan envíos ya solicitados.';
+            if ($header && !$ws) {
+                $_SESSION['cliente_correo_feedback'][$this->registro_id] = ['exito'=>$mensaje];
+                header('Location: '.$this->correo_cliente_url('correo'), true, 303);
+                exit;
+            }
+            return (object)['mensaje'=>$mensaje];
+        } catch (\Throwable $e) {
+            $mensaje = $e instanceof \InvalidArgumentException ? $e->getMessage()
+                : 'No se pudo guardar el correo. Inténtalo nuevamente.';
+            if ($header && !$ws) {
+                $_SESSION['cliente_correo_feedback'][$this->registro_id] = ['error'=>$mensaje];
+                errores::$error = false;
+                header('Location: '.$this->correo_cliente_url('correo'), true, 303);
+                exit;
+            }
+            return $this->errores->error(mensaje:$mensaje, data:[]);
+        }
     }
 
     public function asigna_contacto(bool $header, bool $ws = false, array $not_actions = array()): array|string

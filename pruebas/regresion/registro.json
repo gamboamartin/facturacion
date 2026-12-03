@@ -992,6 +992,104 @@
         "testAuditDeSesionPreviaSeReemplazaPorJwt",
         "testAuxiliaresNoSonAccionesPublicasDescubribles"
       ]
+    },
+    {
+      "id": "CorreosClienteControladorTest",
+      "ejecutor": "ejecutar_phpunit.py",
+      "comprobaciones_esperadas": 13,
+      "fuentes": {
+        "controllers/controlador_com_cliente.php": "0cca7908b388d911c07ac8c1af28d0a22b14b47e099af8e3b2c4e96dc2f8c884"
+      },
+      "limites": "Contratos unitarios aislados con datos ficticios y dobles PDO; sin SMTP, configuración privada ni PAC. SQL real se verifica por separado.",
+      "clase_phpunit": "correos_cliente/CorreosClienteControladorTest.php",
+      "casos": [
+        "testConsultaSinSesionNoConsultaDatos",
+        "testConsultaSinPermisoNoConsultaCliente",
+        "testAclExigeTodasLasEntidadesActivas",
+        "testConsultaSoloLeeClienteYGestionNoImplicaEscritura",
+        "testConsultaGeneraTokenYConservaContextoUrl",
+        "testFeedbackEsPorClienteYSeConsumeUnaVez",
+        "testEscrituraRechazaGetSinInvocarModelo",
+        "testEscrituraRequiereAmbosPermisos",
+        "testEscrituraRechazaTokenAusenteIncorrectoYArray",
+        "testEscrituraRechazaTokenDeSesionAusenteYArray",
+        "testTokensVaciosNoPermitenEscritura",
+        "testContextoClienteAutoritativoIgnoraClienteInyectado",
+        "testModeloRechazaDatosYRetornaErrorSinRedireccionWs"
+      ]
+    },
+    {
+      "id": "CorreosClienteModeloTest",
+      "ejecutor": "ejecutar_phpunit.py",
+      "comprobaciones_esperadas": 14,
+      "fuentes": {
+        "orm/_correos_cliente.php": "4e90f54c232c3e57558ae5a852d314cd3b35501405bae007c662a6bb032b7268"
+      },
+      "limites": "Contratos unitarios aislados con datos ficticios y dobles PDO; sin SMTP, configuración privada ni PAC. SQL real se verifica por separado.",
+      "clase_phpunit": "correos_cliente/CorreosClienteModeloTest.php",
+      "casos": [
+        "testNormalizaDireccionSinInventarla",
+        "testRechazaDireccionAusenteArrayInyeccionYLongitud",
+        "testLimite195ConservaDireccionYRechaza196SinPersistir",
+        "testClienteInexistenteNoSeInventa",
+        "testListaSoloDireccionesDelCliente",
+        "testAltaUsaModeloFiscalYClienteDelContexto",
+        "testAltaDuplicadaNormalizadaIncluyeInactivos",
+        "testMismaDireccionOtroClienteNoEsDuplicado",
+        "testStatusIdAjenoSeRechazaSinModificar",
+        "testStatusSoloCambiaEstadoSinEditarDireccion",
+        "testStatusRechazaEstadoYIdsMalformados",
+        "testRechazaEditarEliminarYAsignacionDeOperacionArray",
+        "testFalloModeloRevierteTransaccionPropia",
+        "testTransaccionExternaNoSeConfirmaNiRevierte"
+      ]
+    },
+    {
+      "id": "CorreosDocumentoTest",
+      "ejecutor": "ejecutar_phpunit.py",
+      "comprobaciones_esperadas": 2,
+      "fuentes": {
+        "orm/_email.php": "5dce40ae34b82425d08a90ad352a7f7cbb06cca9bfa1ff98fa98e0ddff70b948"
+      },
+      "limites": "Contratos unitarios aislados con datos ficticios y dobles PDO; sin SMTP, configuración privada ni PAC. SQL real se verifica por separado.",
+      "clase_phpunit": "correos_cliente/CorreosDocumentoTest.php",
+      "casos": [
+        "testNuevaNotificacionExigeCorreoMaestroYVinculoActivos",
+        "testSinDestinatariosNoCreaMensajeNiInvocaTransporte"
+      ]
+    },
+    {
+      "id": "CorreosReceptorMappingTest",
+      "ejecutor": "ejecutar_phpunit.py",
+      "comprobaciones_esperadas": 3,
+      "fuentes": {
+        "orm/fc_receptor_email.php": "1b3d6f2661fe2ccdd18c524482273d4d863a2dff4e7104639b5ba4ca069ca9a4"
+      },
+      "limites": "Contrato unitario con padres aislados, sin BD ni SMTP; strict SQL real por separado.",
+      "clase_phpunit": "correos_cliente/CorreosReceptorMappingTest.php",
+      "casos": [
+        "testMismoCorreoNoSeDuplicaEnDescripcionMapping",
+        "testCorreosDiferentesConservanDescripcionPrevia",
+        "testDescripcionExplicitaSeConserva"
+      ]
+    },
+    {
+      "id": "CorreosDataMailTest",
+      "ejecutor": "ejecutar_phpunit.py",
+      "comprobaciones_esperadas": 6,
+      "fuentes": {
+        "orm/_data_mail.php": "0e8916ea7c3100a44f4a811a1a2b8433210875c948c34b220d56b609d535f974"
+      },
+      "limites": "Contrato unitario identificadores tres tipos de documentos, sin BD ni SMTP; strict SQL real por separado.",
+      "clase_phpunit": "correos_cliente/CorreosDataMailTest.php",
+      "casos": [
+        "testFacturaCodigoUsaClavesSinDuplicarDescripcion",
+        "testNotaCreditoCodigoUsaClavesSinDuplicarDescripcion",
+        "testComplementoCodigoUsaClavesSinDuplicarDescripcion",
+        "testFolio255UsaEtiquetaCortaSinCambiarCorreoNiFolio",
+        "testCodigoExplicitoSeConserva",
+        "testVinculoExistenteRetornaCodigoLegadoSinAlta"
+      ]
     }
   ],
   "suites_complementarias": [
@@ -1190,6 +1288,14 @@
       "ejecutor": "pruebas/cancelacion_etapa/ejecutar.py",
       "casos_previstos": 40,
       "obligatoria_antes_commit": true
+    },
+    {
+      "id": "correos_cliente_integracion",
+      "tipo": "integracion_sql_orm_real_sin_red_ni_smtp",
+      "registro": "pruebas/correos_cliente_integracion/registro.json",
+      "ejecutor": "pruebas/correos_cliente_integracion/ejecutar.py",
+      "obligatoria_antes_commit": true,
+      "casos": 16
     }
   ]
 }

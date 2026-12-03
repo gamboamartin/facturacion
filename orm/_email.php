@@ -195,6 +195,7 @@ class _email{
                                int $registro_entidad_id){
         $filtro[$name_entidad_modelo.'.id'] = $registro_entidad_id;
         $filtro[$modelo_email->tabla.'.status'] = 'activo';
+        $filtro['com_email_cte.status'] = 'activo';
         $r_fc_email = $modelo_email->filtro_and(filtro: $filtro);
         if (errores::$error) {
             return $this->error->error(mensaje: 'Error al obtener receptores de correo', data: $r_fc_email);
