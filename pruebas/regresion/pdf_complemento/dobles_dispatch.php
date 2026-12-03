@@ -7,12 +7,14 @@ namespace config {
         public static string $proyecto = '';
         public static bool $titulo = false;
         public static string $formatoFactura = '';
+        public static string $formatoFacturaExplicito = '';
+        public string $formato_pdf_factura;
         public string $formato_pdf_factura_nota;
         public string $path_base;
         public mixed $formato_pdf_complemento_pago;
         public string $proyecto_custom_pdf;
         public bool $cambios_titulo_pdf;
-        public function __construct() {$this->formato_pdf_factura_nota=self::$formatoFactura;$this->path_base=self::$base;$this->formato_pdf_complemento_pago=self::$formato;$this->proyecto_custom_pdf=self::$proyecto;$this->cambios_titulo_pdf=self::$titulo;}
+        public function __construct() {$this->formato_pdf_factura=self::$formatoFacturaExplicito;$this->formato_pdf_factura_nota=self::$formatoFactura;$this->path_base=self::$base;$this->formato_pdf_complemento_pago=self::$formato;$this->proyecto_custom_pdf=self::$proyecto;$this->cambios_titulo_pdf=self::$titulo;}
     }
 }
 namespace gamboamartin\errores {
@@ -93,4 +95,4 @@ namespace gamboamartin\documento\models {
 }
 
 namespace gamboamartin\cat_sat\models { class cat_sat_regimen_fiscal {public function __construct(\PDO$p){}public function registro(...$args):array{return ['cat_sat_regimen_fiscal_codigo'=>'601','cat_sat_regimen_fiscal_descripcion'=>'Regimen QA'];}} }
-namespace gamboamartin\facturacion\models\_PDF\finarq { class _documento {public static string $contenido="%PDF-1.4\nFINARQ FICTICIO ENTREGA\n%%EOF";public static array $datos=[];public function render(array$datos):string{self::$datos[]=$datos;return self::$contenido;}} }
+namespace gamboamartin\facturacion\models\_PDF\finarq { class _documento {public static string $contenido="%PDF-1.4\nFINARQ FICTICIO ENTREGA\n%%EOF";public static array $datos=[];public static array $perfiles=[];public function __construct(?string $plantilla=null,?string $tempDir=null,string $perfil='finarq'){self::$perfiles[]=$perfil;}public function render(array$datos):string{self::$datos[]=$datos;return self::$contenido;}} }

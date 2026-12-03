@@ -142,7 +142,7 @@ final class _complemento_pago
         $this->pdf->SetFillColor(238,246,251);
         $this->pdf->RoundedRect(140,$inicio-6,55,22,2,'F');
         $this->celda(143,$inicio-4,49,4,'MONTO DEL PAGO',7.5,true,'R',[0,121,169]);
-        $monto = $this->numero($pago['monto'] ?? '').' '.$this->texto($pago['moneda'] ?? '');
+        $monto = \gamboamartin\facturacion\models\_importe_pdf::formatear($pago['monto'] ?? '',$this->texto($pago['moneda'] ?? '')).' '.$this->texto($pago['moneda'] ?? '');
         $this->bloque(trim($monto),143,$inicio+2,49,9,true,'R');
         $fin = $inicio;
         foreach ([[15,68,'Fecha de pago',$pago['fecha'] ?? ''],[86,49,'Moneda',$pago['moneda'] ?? ''],
@@ -164,7 +164,7 @@ final class _complemento_pago
                 $this->tabla(['Serie / Folio','Moneda','Equivalencia','Objeto de impuesto','Parcialidad','Saldo anterior','Importe pagado','Saldo insoluto'],
                     [21,16,25,23,25,23,23,24],[[trim($serie.($serie!==''&&$folio!==''?' / ':'').$folio),
                     $docto['moneda'] ?? '',$docto['equivalencia'] ?? '',$docto['objeto_impuesto'] ?? '',$docto['parcialidad'] ?? '',
-                    $this->numero($docto['saldo_anterior'] ?? ''),$this->numero($docto['importe_pagado'] ?? ''),$this->numero($docto['saldo_insoluto'] ?? '')]]);
+                    \gamboamartin\facturacion\models\_importe_pdf::formatear($docto['saldo_anterior'] ?? '',$this->texto($docto['moneda'] ?? '')),\gamboamartin\facturacion\models\_importe_pdf::formatear($docto['importe_pagado'] ?? '',$this->texto($docto['moneda'] ?? '')),\gamboamartin\facturacion\models\_importe_pdf::formatear($docto['saldo_insoluto'] ?? '',$this->texto($docto['moneda'] ?? ''))]]);
                 $this->y += 3;
             }
         }
@@ -173,18 +173,18 @@ final class _complemento_pago
         $filas=[];
         foreach ($doctos as $i=>$docto) {
             foreach (($docto['impuestos'] ?? []) as $impuesto) {
-                $filas[]=$this->filaImpuesto($impuesto,'Documento '.($i+1));
+                $filas[]=$this->filaImpuesto($impuesto,'Documento '.($i+1),$this->texto($docto['moneda'] ?? ''));
             }
         }
-        foreach (($pago['impuestos'] ?? []) as $impuesto) {$filas[]=$this->filaImpuesto($impuesto,'Pago '.$numero);}
+        foreach (($pago['impuestos'] ?? []) as $impuesto) {$filas[]=$this->filaImpuesto($impuesto,'Pago '.$numero,$this->texto($pago['moneda'] ?? ''));}
         $this->tabla(['Tipo de impuesto','Base','Impuesto','Tipo de factor','Tasa o cuota','Importe'],[35,25,30,30,30,30],$filas);
         $this->y += 5;
     }
 
-    private function filaImpuesto(array $i,string $ambito): array
+    private function filaImpuesto(array $i,string $ambito,string $moneda = ''): array
     {
-        return [$this->texto($i['tipo'] ?? '').' - '.$ambito,$this->numero($i['base'] ?? ''),$i['impuesto'] ?? '',
-            $i['factor'] ?? '',$i['tasa'] ?? '',$this->numero($i['importe'] ?? '')];
+        return [$this->texto($i['tipo'] ?? '').' - '.$ambito,\gamboamartin\facturacion\models\_importe_pdf::formatear($i['base'] ?? '',$moneda!==''?$moneda:($this->texto($this->datos['moneda_comprobante'] ?? 'MXN'))),$i['impuesto'] ?? '',
+            $i['factor'] ?? '',$i['tasa'] ?? '',\gamboamartin\facturacion\models\_importe_pdf::formatear($i['importe'] ?? '',$moneda!==''?$moneda:($this->texto($this->datos['moneda_comprobante'] ?? 'MXN')))];
     }
 
     /** Las filas que exceden una página se continúan con cabecera repetida; no se recortan. */
@@ -344,9 +344,7 @@ final class _complemento_pago
     private function etiqueta(string $nombre,mixed $valor): string {$v=$this->texto($valor);return $v===''?'':$nombre.': '.$v;}
     private function numero(mixed $valor): string
     {
-        $v=$this->texto($valor);
-        if (!preg_match('/^(-?)(\d+)(\.\d+)?$/D',$v,$m)) {return $v;}
-        return $m[1].preg_replace('/\B(?=(\d{3})+(?!\d))/D',',',$m[2]).($m[3] ?? '');
+        return \gamboamartin\facturacion\models\_importe_pdf::formatear($valor,'MXN');
     }
 
     private function limpiar(string $directorio): void

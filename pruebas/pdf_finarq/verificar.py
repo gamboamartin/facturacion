@@ -13,7 +13,8 @@ for path in sorted(out.glob('*.pdf')):
     assert 'FIN171207CKA' not in text and 'Razón social\n' not in text,path
     assert 'EMISOR DEMOSTRACIÓN SA DE CV' in text,path
     assert 'CLIENTE DE PRUEBA & ASOCIADOS' in text,path
-    assert 'Certificación fiscal' not in text,path # ningún texto de la plantilla anterior
+    # CP adopta el encabezado de certificación solicitado; FC/NC conservan el layout previo.
+    if not path.stem.startswith('complemento'):assert 'Certificación fiscal' not in text,path
     checks+=5
     bbox=cmd('pdftotext','-bbox',str(path),'-')
     doc=ET.fromstring(bbox);pages=doc.findall('.//{*}page')
@@ -28,7 +29,8 @@ for path in sorted(out.glob('*.pdf')):
     if path.stem=='sin_conceptos':assert 'CONCEPTOS' in text and 'Obj impuesto' in text and 'Servicios profesionales' not in text;checks+=1
     if path.stem=='nota_credito':assert 'Nota de crédito' in text and '\nFactura\n' not in text;checks+=1
     if path.stem=='factura_extensa':assert 'Concepto 65:' in text and len(pages)>2;checks+=1
-    if path.stem=='complemento_extenso':assert text.count('UUID del documento:')==72 and len(pages)>2;checks+=1
+    # La nueva cuadrícula conserva 72 UUID de documentos + 1 relación general.
+    if path.stem=='complemento_extenso':assert text.count('99999999-8888-4777')==73 and len(pages)>2;checks+=1
     if path.stem=='pendiente':assert 'COMPROBANTE PENDIENTE DE TIMBRAR' in text and '11111111-2222-4333' not in text;checks+=1
     if path.stem=='sellos_extensos':assert len(pages)>3 and text.count('CONTINUACIÓN')>2;checks+=1
     results.append({'caso':path.stem,'paginas':len(pages)})

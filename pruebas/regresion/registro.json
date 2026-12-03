@@ -657,9 +657,9 @@
     {
       "id": "pdf_complemento_xml",
       "ejecutor": "ejecutar_phpunit.py",
-      "comprobaciones_esperadas": 8,
+      "comprobaciones_esperadas": 10,
       "fuentes": {
-        "orm/_datos_pdf_complemento.php": "0c4812de6cdcd2a33b2989eab1259eb08a5e604e6de69aa62a8dc42c6c98f69e"
+        "orm/_datos_pdf_complemento.php": "c7d5a983c3dcd327353ad31f57009092032a1e8361283f0abf306ee5271b2a23"
       },
       "limites": "Parser real de XML ficticio Pagos 2.0; no valida firma ni XSD ni conecta SAT.",
       "clase_phpunit": "pdf_complemento/DatosPdfComplementoTest.php",
@@ -671,7 +671,9 @@
         "testPendienteNoAdoptaCertificacionNiQrRecibido",
         "testCadenaTimbreCanonicaYLeyendaOpcional",
         "testQrUsaTotalDelCfdiYNoMontoDePago",
-        "testRechazaXmlRotoEntidadesYComprobanteDistinto"
+        "testRechazaXmlRotoEntidadesYComprobanteDistinto",
+        "testConceptosDelXmlSonDinamicosYNoSeSustituyenPorPagoFijo",
+        "testXmlSinConceptosNoInventaProductoImportesOTipoDeUnidad"
       ]
     },
     {
@@ -680,7 +682,7 @@
       "comprobaciones_esperadas": 3,
       "fuentes": {
         "orm/_formato_pdf_complemento.php": "e6f98163e4ac1098e003aea45fde5dd153772f41990b2f57889615da79b74ae4",
-        "orm/_datos_pdf_complemento.php": "0c4812de6cdcd2a33b2989eab1259eb08a5e604e6de69aa62a8dc42c6c98f69e"
+        "orm/_datos_pdf_complemento.php": "c7d5a983c3dcd327353ad31f57009092032a1e8361283f0abf306ee5271b2a23"
       },
       "limites": "Selección explícita y compatibilidad de configuración; sin configuración privada.",
       "clase_phpunit": "pdf_complemento/FormatoPdfComplementoTest.php",
@@ -693,9 +695,9 @@
     {
       "id": "pdf_complemento_lectura",
       "ejecutor": "ejecutar_phpunit.py",
-      "comprobaciones_esperadas": 5,
+      "comprobaciones_esperadas": 7,
       "fuentes": {
-        "orm/_datos_pdf_complemento.php": "0c4812de6cdcd2a33b2989eab1259eb08a5e604e6de69aa62a8dc42c6c98f69e"
+        "orm/_datos_pdf_complemento.php": "c7d5a983c3dcd327353ad31f57009092032a1e8361283f0abf306ee5271b2a23"
       },
       "limites": "Lector real con PDO simulado y archivos XML ficticios locales; no certifica SQL del servidor, que requiere EXPLAIN/integración aparte.",
       "clase_phpunit": "pdf_complemento/CargaDatosPdfComplementoTest.php",
@@ -704,19 +706,22 @@
         "testXmlHistoricoEsAutoridadYNoConsultaPagosActuales",
         "testXmlAjenoEnUuidRfcOSerieSeRechaza",
         "testFaltaXmlCertificadoNoImprimeDatosActualesComoTimbrados",
-        "testRutaFueraDeInstalacionYArchivoDuplicadoSeRechazan"
+        "testRutaFueraDeInstalacionYArchivoDuplicadoSeRechazan",
+        "testBorradorLeeConceptosRealesYTotalMxnSinConfundirCabecera",
+        "testXmlHistoricoNoConsultaConceptosActualesNiRecalculaTotales"
       ]
     },
     {
       "id": "pdf_complemento_entrega",
       "ejecutor": "ejecutar_phpunit.py",
-      "comprobaciones_esperadas": 20,
+      "comprobaciones_esperadas": 21,
       "fuentes": {
-        "orm/_pdf.php": "bcca02012ccdcfe54300d72bf9ee473744227312b1ce42946031ad72b54232ba",
-        "controllers/_doctos.php": "0ea55c0ce1baa72fa84fc36f3531d1fffce22ab0ff5b67f188d580b22980f75c",
+        "orm/_pdf.php": "39c782c5f07a4e9b772f89357a845444eb4ee0f9424416355f4e34c411c8d9c9",
+        "controllers/_doctos.php": "45f6ae41dac466c731c1df4311ce20d14858bcfb96771d38ebc137e6870753c2",
         "controllers/controlador_fc_complemento_pago.php": "ffbc40c8426883579dcc799b6cdce193f76dc5967f80ed8b72fb6f170f51a59f",
         "orm/_formato_pdf_complemento.php": "e6f98163e4ac1098e003aea45fde5dd153772f41990b2f57889615da79b74ae4",
-        "orm/_datos_pdf_complemento.php": "0c4812de6cdcd2a33b2989eab1259eb08a5e604e6de69aa62a8dc42c6c98f69e"
+        "orm/_datos_pdf_complemento.php": "c7d5a983c3dcd327353ad31f57009092032a1e8361283f0abf306ee5271b2a23",
+        "orm/_formato_pdf_comprobante.php": "8a39e91038eadb2e84e22acd08faa6182b9cda9a2ab30e66133039df965b0fbd"
       },
       "limites": "Dispatch real, bytes de salida, persistencia de archivo y contrato de registro de adjunto con lectura/renderer/modelos simulados; no envía correo ni escribe BD real.",
       "clase_phpunit": "pdf_complemento/EntregaPdfComplementoTest.php",
@@ -740,7 +745,8 @@
         "testComplementoFinarqDescargaSinActivarAguabanNiConsultarFactura",
         "testComplementoFinarqRegistraCopiaYRetiraIntermedio",
         "testOptInFinarqFacturaTienePrioridadSobreProyectoAguaban",
-        "testFacturaYNotaFinarqGuardanMismosBytesConPrefijoYRetiranIntermedio"
+        "testFacturaYNotaFinarqGuardanMismosBytesConPrefijoYRetiranIntermedio",
+        "testGutellExplicitoLlegaAlRendererDeFacturaSinCambiarNota"
       ]
     },
     {
@@ -920,8 +926,8 @@
       "ejecutor": "ejecutar_phpunit.py",
       "comprobaciones_esperadas": 19,
       "fuentes": {
-        "orm/_datos_pdf_finarq.php": "9195ec888fe25801983ad489edde83fe1c10f8b1b9d74d06450cb2dec9d3dc20",
-        "orm/_datos_pdf_complemento.php": "0c4812de6cdcd2a33b2989eab1259eb08a5e604e6de69aa62a8dc42c6c98f69e"
+        "orm/_datos_pdf_finarq.php": "80104f773eb6f330f5bcc52e4709b16e335157d63d1042be15c758e15307177b",
+        "orm/_datos_pdf_complemento.php": "c7d5a983c3dcd327353ad31f57009092032a1e8361283f0abf306ee5271b2a23"
       },
       "limites": "Adaptación/selección pura con datos ficticios; sin BD/configuración privada/PAC. No acredita render PDF ni integración productiva.",
       "clase_phpunit": "pdf_finarq/DatosPdfFinarqTest.php",
@@ -1271,7 +1277,7 @@
       "comprobaciones_esperadas": 5,
       "fuentes": {
         "orm/_salida_pdf_temporal.php": "59d4e097270c94186505b244d12f1d2fd24413ee9e801a06fbddf56be4e8bf76",
-        "orm/_pdf.php": "bcca02012ccdcfe54300d72bf9ee473744227312b1ce42946031ad72b54232ba",
+        "orm/_pdf.php": "39c782c5f07a4e9b772f89357a845444eb4ee0f9424416355f4e34c411c8d9c9",
         "orm/_PDF/aguaban/_factura_and_nota_credito.php": "031ef3c66b4dc8a4fce011c67efd0317b90468f041f94941e2e02a80eaf03d07"
       },
       "limites": "Contratos aislados con datos ficticios, sin transporte ni configuración privada; persistencia/HTML/render real se verifican por separado.",
@@ -1309,6 +1315,56 @@
         "testPrimeraAltaYReintentoLegitimoUsanElNuevoXmlSinDuplicarVinculo",
         "testFiltroXmlPorCodigoEsElMismoEnExistenciaYRecuperacionTresModulos",
         "testDocumentoTimbradoNoSeRegeneraNiEnvia"
+      ]
+    },
+    {
+      "id": "pdf_comprobante_selector",
+      "ejecutor": "ejecutar_phpunit.py",
+      "comprobaciones_esperadas": 7,
+      "fuentes": {
+        "orm/_formato_pdf_comprobante.php": "8a39e91038eadb2e84e22acd08faa6182b9cda9a2ab30e66133039df965b0fbd"
+      },
+      "limites": "Selector real puro por módulo; datos ficticios, sin configuración privada, BD ni PAC. No acredita render visual.",
+      "clase_phpunit": "pdf_finarq/FormatoComprobanteTest.php",
+      "casos": [
+        "testGutellExplicitoAfectaSoloFactura",
+        "testNotaConservaFormatoLegacyAunqueFacturaUseGutell",
+        "testOverridesPorModuloSonIndependientesYEstandarEsExplicito",
+        "testDefaultYValoresLegacyDesconocidosConservanFallback",
+        "testValorExplicitoInvalidoNoSeInterpretaComoRutaOClase",
+        "testGutellNoEsUnFormatoDeNotaCredito",
+        "testNullOVacioExplicitoUsanLaConfiguracionHeredada"
+      ]
+    },
+    {
+      "id": "pdf_importe_presentacion",
+      "ejecutor": "ejecutar_phpunit.py",
+      "comprobaciones_esperadas": 5,
+      "fuentes": {
+        "orm/_importe_pdf.php": "8e17dabeb3edb9732f7ec619227b99ecb8919f670ebd530c988b7d4468d89b2f"
+      },
+      "limites": "Presentación decimal pura: no convierte moneda, modifica XML ni calcula impuestos; sin BD/PAC.",
+      "clase_phpunit": "pdf_finarq/ImportePdfTest.php",
+      "casos": [
+        "testAgregaSimboloMilesYDosDecimalesSinRecalcular",
+        "testConservaPrecisionSignificativaSinFloatNiRedondeo",
+        "testMonedasDePagoSeIdentificanSinConvertirElMonto",
+        "testSimboloHeredadoNoSeDuplica",
+        "testNegativosYValoresAusentesNoInventanImportes"
+      ]
+    },
+    {
+      "id": "pdf_montos_artistik",
+      "ejecutor": "ejecutar_phpunit.py",
+      "comprobaciones_esperadas": 1,
+      "fuentes": {
+        "orm/_pdf.php": "39c782c5f07a4e9b772f89357a845444eb4ee0f9424416355f4e34c411c8d9c9",
+        "orm/_importe_pdf.php": "8e17dabeb3edb9732f7ec619227b99ecb8919f670ebd530c988b7d4468d89b2f"
+      },
+      "limites": "Método real de presentación Artistik con captura Write/MultiCell, sin FPDF real ni BD. Comprueba importe numérico y con letra existente.",
+      "clase_phpunit": "pdf_finarq/MontosArtistikTest.php",
+      "casos": [
+        "testTotalConFondoMonetarioConservaImporteConLetraSinVariableIndefinida"
       ]
     }
   ],
@@ -1532,6 +1588,22 @@
       "ejecutor": "pruebas/descarga_masiva_integracion/ejecutar.py",
       "obligatoria_antes_commit": true,
       "casos": 14
+    },
+    {
+      "id": "pdf_complemento_integracion",
+      "tipo": "integracion_sql_efimera_conceptos_y_decimal_multimoneda_sin_red",
+      "registro": "pruebas/pdf_complemento_integracion/registro.json",
+      "ejecutor": "pruebas/pdf_complemento_integracion/ejecutar.py",
+      "obligatoria_antes_commit": true,
+      "casos": 1
+    },
+    {
+      "id": "pdf_gutell_finarq",
+      "tipo": "render_pdf_real_sintetico_y_revision_visual",
+      "registro": "pruebas/pdf_gutell_finarq/registro.json",
+      "ejecutor": "pruebas/pdf_gutell_finarq/verificar.py",
+      "obligatoria_antes_commit": true,
+      "casos": 5
     }
   ]
 }

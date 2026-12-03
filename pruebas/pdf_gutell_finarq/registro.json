@@ -1,0 +1,10 @@
+{
+  "casos": [
+    "gutell",
+    "gutell_extensa",
+    "gutell_pendiente",
+    "finarq_cp_multimoneda",
+    "finarq_cp_extenso"
+  ],
+  "limites": "Fixtures ficticios sin fiscalización, red, BD ni configuración privada. Exige revisión humana de renders."
+}

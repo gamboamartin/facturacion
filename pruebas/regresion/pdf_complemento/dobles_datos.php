@@ -7,12 +7,14 @@ final class PdoDatosPdfComplemento extends PDO
     public array $sentencias = [];
     public array $documentos = [];
     public array $sellados = [];
+    public array $conceptos = [];
+    public ?string $totalPagosMxn = '580.00';
     public array $cabecera = ['id'=>1,'serie'=>'CP','folio'=>'000042','total'=>'0','fecha'=>'2026-11-24T12:00:01',
         'emisor_nombre'=>'EMISOR FICTICIO ÁRBOL','emisor_rfc'=>'AAA010101AAA','emisor_telefono'=>'',
         'emisor_regimen'=>'601','cp_expedicion'=>'45010','receptor_nombre'=>'RECEPTOR FICTICIO MUÑOZ',
         'receptor_rfc'=>'BBB010101BBB','receptor_regimen'=>'601','receptor_cp'=>'64000','uso_cfdi'=>'CP01',
         'calle'=>'CALLE FICTICIA','numero_exterior'=>'1','numero_interior'=>'','colonia'=>'','municipio'=>'','estado'=>'',
-        'folio_fiscal'=>'SIN UUID','etapa'=>'ALTA'];
+        'folio_fiscal'=>'SIN UUID','etapa'=>'ALTA','tipo_comprobante'=>'P','moneda_comprobante'=>'XXX'];
     public function __construct() {}
     public function prepare(string $query, array $options=[]): PDOStatement|false
     {
@@ -29,6 +31,8 @@ final class PdoDatosPdfComplemento extends PDO
         if (str_contains($sql, 'FROM fc_complemento_pago c INNER JOIN fc_csd')) { return [$this->cabecera]; }
         if (str_contains($sql, 'FROM fc_cfdi_sellado_cp')) { return $this->sellados; }
         if (str_contains($sql, 'FROM fc_complemento_pago_documento')) { return $this->documentos; }
+        if (str_contains($sql, 'FROM fc_partida_cp p')) { return $this->conceptos; }
+        if (str_contains($sql, 'AS monto_total_pagos_mxn')) { return [['monto_total_pagos_mxn'=>$this->totalPagosMxn]]; }
         if (str_contains($sql, 'FROM fc_pago_pago pp')) {
             return [['id'=>10,'fecha_pago'=>'2026-11-20T08:30:00','monto'=>'580.00','forma'=>'03','moneda'=>'MXN','tipo_cambio'=>'1']];
         }

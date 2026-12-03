@@ -601,7 +601,7 @@ class _factura_and_nota_credito
         // Total
         $total = (float)$factura[$tabla.'_total'];
 
-        $fc_factura_total = $this->mx_currency($total);
+        $fc_factura_total = $this->mx_currency($factura[$tabla.'_total']);
         $pdf->SetXY(165, 181.7);
         $pdf->Cell(30, 9, $fc_factura_total, 0, 0, 'R');
 
@@ -772,19 +772,8 @@ class _factura_and_nota_credito
 
     private function mx_currency(float|int|string|null $cantidad): string
     {
-        if ($cantidad === null || !is_numeric($cantidad)) {
-            return '';
-        }
-
-        $cantidad = round((float)$cantidad, 2);
-
-        $resultado = $this->fmt->formatCurrency($cantidad, 'MXN');
-
-        if ($resultado === false) {
-            return '';
-        }
-
-        return $resultado;
+        return \gamboamartin\facturacion\models\_importe_pdf::paraFpdi(
+            $cantidad,(string)($this->factura['cat_sat_moneda_codigo'] ?? 'MXN'));
     }
 
 }

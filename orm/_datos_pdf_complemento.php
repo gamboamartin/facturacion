@@ -20,7 +20,7 @@ final class _datos_pdf_complemento
             e.telefono_1 AS emisor_telefono,rf.codigo AS emisor_regimen,cl.rfc AS receptor_rfc,
             cl.razon_social AS receptor_nombre,rfc.codigo AS receptor_regimen,u.codigo AS uso_cfdi,
             cs.calle,cs.numero_exterior,cs.numero_interior,cs.colonia,cs.municipio,cs.estado,cl.cp AS receptor_cp,
-            cp.descripcion AS cp_expedicion
+            cp.descripcion AS cp_expedicion,cm.codigo AS moneda_comprobante,td.codigo AS tipo_comprobante
             FROM fc_complemento_pago c INNER JOIN fc_csd cert ON cert.id=c.fc_csd_id
             INNER JOIN org_sucursal os ON os.id=cert.org_sucursal_id INNER JOIN org_empresa e ON e.id=os.org_empresa_id
             INNER JOIN com_sucursal cs ON cs.id=c.com_sucursal_id INNER JOIN com_cliente cl ON cl.id=cs.com_cliente_id
@@ -29,7 +29,9 @@ final class _datos_pdf_complemento
             LEFT JOIN cat_sat_uso_cfdi u ON u.id=c.cat_sat_uso_cfdi_id
             LEFT JOIN dp_calle_pertenece dcp ON dcp.id=c.dp_calle_pertenece_id
             LEFT JOIN dp_colonia_postal dcol ON dcol.id=dcp.dp_colonia_postal_id
-            LEFT JOIN dp_cp cp ON cp.id=dcol.dp_cp_id WHERE c.id=?", [$id]);
+            LEFT JOIN dp_cp cp ON cp.id=dcol.dp_cp_id
+            LEFT JOIN cat_sat_moneda cm ON cm.id=c.cat_sat_moneda_id
+            LEFT JOIN cat_sat_tipo_de_comprobante td ON td.id=c.cat_sat_tipo_de_comprobante_id WHERE c.id=?", [$id]);
         if (count($cabeceras) !== 1) { throw new RuntimeException('No se encontró un complemento de pago único.'); }
         $cabecera = $cabeceras[0];
         $sellados = $this->filas($link, 'SELECT uuid,cadena_complemento_sat FROM fc_cfdi_sellado_cp WHERE fc_complemento_pago_id=?', [$id]);
@@ -94,6 +96,15 @@ final class _datos_pdf_complemento
         $datos['fecha_emision'] = $root->getAttribute('Fecha');
         $datos['nombre_documento'] = $root->getAttribute('Serie').$root->getAttribute('Folio');
         $datos['total_comprobante'] = $root->getAttribute('Total');
+        $datos['moneda_comprobante'] = $root->getAttribute('Moneda');
+        $datos['tipo_comprobante'] = $root->getAttribute('TipoDeComprobante');
+        foreach ($xp->query('/c:Comprobante/c:Conceptos/c:Concepto') as $concepto) {
+            $datos['conceptos'][] = ['cantidad'=>$concepto->getAttribute('Cantidad'),
+                'unidad'=>$concepto->getAttribute('ClaveUnidad'), 'clave'=>$concepto->getAttribute('ClaveProdServ'),
+                'descripcion'=>$concepto->getAttribute('Descripcion'), 'objeto_impuesto'=>$concepto->getAttribute('ObjetoImp'),
+                'valor_unitario'=>$concepto->getAttribute('ValorUnitario'), 'importe'=>$concepto->getAttribute('Importe'),
+                'descuento'=>$concepto->getAttribute('Descuento')];
+        }
         $datos['emisor'] = ['nombre'=>$emisor->getAttribute('Nombre'),'rfc'=>$emisor->getAttribute('Rfc'),
             'regimen'=>$emisor->getAttribute('RegimenFiscal'),'cp'=>$root->getAttribute('LugarExpedicion'),'direccion'=>'','telefono'=>''];
         $datos['receptor'] = ['nombre'=>$receptor->getAttribute('Nombre'),'rfc'=>$receptor->getAttribute('Rfc'),
@@ -197,7 +208,7 @@ final class _datos_pdf_complemento
     private static function vacio(): array
     {
         return ['folio'=>'','fecha_emision'=>'','estado'=>'pendiente','emisor'=>[],'receptor'=>[], 'pagos'=>[],
-            'totales'=>[], 'fiscales'=>['uuid'=>'','fecha_certificacion'=>'','certificado_emisor'=>'','certificado_sat'=>'','rfc_proveedor'=>''],
+            'conceptos'=>[], 'tipo_comprobante'=>'','moneda_comprobante'=>'','totales'=>[], 'fiscales'=>['uuid'=>'','fecha_certificacion'=>'','certificado_emisor'=>'','certificado_sat'=>'','rfc_proveedor'=>''],
             'sellos'=>['cfdi'=>'','sat'=>'','cadena_original'=>''], 'relaciones'=>[], 'qr'=>'', 'qr_url'=>''];
     }
 
@@ -222,6 +233,30 @@ final class _datos_pdf_complemento
         $datos['folio'] = self::folio($c['serie'], $c['folio']);
         $datos['nombre_documento'] = (string)$c['serie'].(string)$c['folio'];
         $datos['total_comprobante'] = (string)$c['total'];
+        $datos['tipo_comprobante'] = (string)($c['tipo_comprobante'] ?? '');
+        $datos['moneda_comprobante'] = (string)($c['moneda_comprobante'] ?? '');
+        $conceptos = $this->filas($link, "SELECT p.cantidad,p.descripcion,p.valor_unitario,p.sub_total_base,p.descuento,
+            pr.codigo_sat AS clave,u.codigo AS unidad,oi.codigo AS objeto
+            FROM fc_partida_cp p INNER JOIN com_producto pr ON pr.id=p.com_producto_id
+            INNER JOIN cat_sat_unidad u ON u.id=pr.cat_sat_unidad_id
+            INNER JOIN cat_sat_obj_imp oi ON oi.id=pr.cat_sat_obj_imp_id
+            WHERE p.fc_complemento_pago_id=? ORDER BY p.id", [$id]);
+        foreach ($conceptos as $concepto) {
+            $datos['conceptos'][] = ['cantidad'=>(string)$concepto['cantidad'],'unidad'=>(string)$concepto['unidad'],
+                'clave'=>(string)$concepto['clave'],'descripcion'=>(string)$concepto['descripcion'],
+                'objeto_impuesto'=>(string)$concepto['objeto'],'valor_unitario'=>(string)$concepto['valor_unitario'],
+                'importe'=>(string)$concepto['sub_total_base'],'descuento'=>(string)$concepto['descuento']];
+        }
+        // Sólo para borradores sin XML: aritmética DECIMAL en BD, nunca flotantes PHP.
+        $totales = $this->filas($link, "SELECT CAST(ROUND(SUM(CASE WHEN m.codigo='MXN' THEN CAST(pp.monto AS DECIMAL(65,10))
+            ELSE CAST(pp.monto AS DECIMAL(65,10))*CAST(tc.monto AS DECIMAL(65,10)) END),2) AS CHAR) AS monto_total_pagos_mxn
+            FROM fc_pago_pago pp INNER JOIN fc_pago p ON p.id=pp.fc_pago_id
+            INNER JOIN cat_sat_moneda m ON m.id=pp.cat_sat_moneda_id
+            INNER JOIN com_tipo_cambio tc ON tc.id=pp.com_tipo_cambio_id
+            WHERE p.fc_complemento_pago_id=?", [$id]);
+        if (isset($totales[0]['monto_total_pagos_mxn'])) {
+            $datos['totales']['MontoTotalPagos'] = (string)$totales[0]['monto_total_pagos_mxn'];
+        }
         $datos['fecha_emision'] = (string)$c['fecha'];
         $datos['emisor'] = ['nombre'=>(string)$c['emisor_nombre'],'rfc'=>(string)$c['emisor_rfc'],
             'regimen'=>(string)$c['emisor_regimen'],'cp'=>(string)$c['cp_expedicion'],'direccion'=>'','telefono'=>(string)$c['emisor_telefono']];

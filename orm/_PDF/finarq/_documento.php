@@ -19,11 +19,22 @@ final class _documento
     private float $y = 34.0;
     private array $datos = [];
 
-    public function __construct(private readonly ?string $plantilla = null, private readonly ?string $tempDir = null) {}
+    public function __construct(private readonly ?string $plantilla = null, private readonly ?string $tempDir = null,
+                                private readonly string $perfil = 'finarq') {}
 
     public function render(array $datos): string
     {
-        $template = realpath($this->plantilla ?? dirname(__DIR__, 3).'/plantillas/finarq/documento.pdf');
+        $tipo = $datos['tipo_documento'] ?? 'complemento_pago';
+        if (!in_array($this->perfil,['finarq','gutell'],true)
+            || ($this->perfil === 'gutell' && $tipo !== 'factura')) {
+            throw new \InvalidArgumentException('El perfil PDF no corresponde al comprobante.');
+        }
+        $this->datos=$datos;
+        $this->datos['tipo_documento']=$tipo;
+        $predeterminada=$this->referencia()
+            ? dirname(__DIR__,2).'/plantillas/comercial-neutro.pdf'
+            : dirname(__DIR__,3).'/plantillas/finarq/documento.pdf';
+        $template = realpath($this->plantilla ?? $predeterminada);
         if ($template === false || !is_file($template) || !is_readable($template)) {
             throw new RuntimeException('No está disponible la plantilla del documento FINARQ.');
         }
@@ -44,7 +55,7 @@ final class _documento
                 'margin_right'=>15, 'margin_top'=>55, 'margin_bottom'=>12]);
             $this->pdf->SetAutoPageBreak(false);
             $this->pdf->SetTitle($this->nombre().' '.$this->texto($datos['folio'] ?? ''));
-            $this->pdf->SetAuthor('FINARQ');
+            $this->pdf->SetAuthor($this->perfil === 'gutell' ? $this->texto($datos['emisor']['nombre'] ?? '') : 'FINARQ');
             $this->pdf->setSourceFile($template);
             $pagina = $this->pdf->importPage(1);
             $size = $this->pdf->getTemplateSize($pagina);
@@ -64,9 +75,11 @@ final class _documento
             }
             $this->partes();
             if ($tipo === 'complemento_pago') {
+                $this->conceptos();
                 foreach (($datos['pagos'] ?? []) as $indice=>$pago) {
                     $this->pago($pago, $indice+1, count($datos['pagos']));
                 }
+                $this->resumenComplementoReferencia();
             } else {
                 $this->conceptos();
                 $this->impuestosComprobante();
@@ -89,6 +102,7 @@ final class _documento
 
     private function pagina(): void
     {
+        if ($this->referencia()) { $this->paginaReferencia(); return; }
         $this->pdf->AddPage();
         // La plantilla limpia conserva únicamente la marca original; los datos se recomponen.
         $this->pdf->SetFillColor(255,255,255);
@@ -124,15 +138,16 @@ final class _documento
                 $descripcion, $c['objeto_impuesto'] ?? '',
                 $this->numero($c['valor_unitario'] ?? ''), $this->numero($c['importe'] ?? '') ];
         }
-        $this->titulo('CONCEPTOS');
+        if (!$this->referencia()) $this->titulo('CONCEPTOS');
         $this->tabla(['Cant','Unidad','Clave','Descripción','Obj impuesto','Valor Unitario','Importe'],
             [10.3,13.3,18.9,52.2,36.3,26.5,22.5],$filas);
-        $this->y+=6;
+        $this->y+=$this->referencia()?4:6;
     }
 
     /** Desglose recibido del XML; no agrupa tasas ni interpreta códigos como totales. */
-    private function impuestosComprobante(): void
+    private function impuestosComprobante(bool $forzar = false): void
     {
+        if ($this->perfil === 'gutell' && !$forzar) return;
         $impuestos=$this->datos['impuestos'] ?? [];
         if ($impuestos===[]) {return;}
         $this->titulo('DESGLOSE DE IMPUESTOS');
@@ -144,6 +159,12 @@ final class _documento
     }
 
     private function resumen(): void
+    {
+        if ($this->perfil === 'gutell') { $this->resumenGutell(); return; }
+        $this->resumenComun();
+    }
+
+    private function resumenComun(): void
     {
         $this->titulo('PAGO E IMPORTES');
         $p=$this->datos['pago'] ?? [];
@@ -176,6 +197,215 @@ final class _documento
         $this->y+=5;
     }
 
+    /** Los diseños nuevos comparten tablas, medición, paginado y datos; FC/NC FINARQ conservan su estilo. */
+    private function referencia(): bool
+    {
+        return $this->perfil === 'gutell' || ($this->datos['tipo_documento'] ?? '') === 'complemento_pago';
+    }
+
+    private function paginaReferencia(): void
+    {
+        $this->pdf->AddPage();
+        $this->pdf->SetFillColor(255,255,255);
+        $this->pdf->Rect(0,0,216,280,'F');
+        $this->celda(15,15,140,4,$this->datos['tipo_documento'] === 'factura' ? 'COMPROBANTE DE INGRESO' : 'COMPROBANTE DE PAGO',6.4,true,'L',[16,39,72]);
+        $this->celda(15,23,148,11,$this->nombre(),$this->datos['tipo_documento'] === 'factura'?23:21);
+        if ($this->perfil === 'finarq') {
+            $logo=dirname(__DIR__,3).'/img/finarq/logo.png';
+            if (!is_file($logo)) throw new RuntimeException('No está disponible la marca del formato FINARQ.');
+            $this->pdf->Image($logo,166,5,30,26.7);
+        }
+        $this->celda(15,37,36,4,'Folio',7,true);
+        $this->celda(57,37,102,4,'Fecha y hora de emisión',7,true);
+        $folio=$this->texto($this->datos['folio'] ?? '');
+        $this->fuente($folio,7);
+        $visible=$this->pdf->GetStringWidth($folio)>39 ? 'Folio en el detalle' : $folio;
+        $this->celda(15,42,39,4,$visible,7);
+        $this->celda(57,42,105,4,$this->texto($this->datos['fecha_emision'] ?? ''),7);
+        $this->celda(15,269,160,4,'Este documento es una representación impresa de un CFDI.',6);
+        $this->celda(176,269,19,4,'Página '.$this->pdf->PageNo(),6,false,'R');
+        $this->y=$this->datos['tipo_documento'] === 'factura'?56:49;
+        if ($this->pdf->PageNo()>1) {
+            $this->textoFluido(mb_strtoupper($this->nombre()).' - CONTINUACIÓN',7,true);
+            $this->y+=2;
+        }
+    }
+
+    private function partesReferencia(): void
+    {
+        $emisor=$this->datos['emisor'] ?? [];
+        $receptor=$this->datos['receptor'] ?? [];
+        $inicio=$this->y;
+        $fin=$inicio;
+        foreach ([[15,89,'EMISOR',$emisor],[110,85,'RECEPTOR',$receptor]] as [$x,$w,$titulo,$parte]) {
+            $this->celda($x,$inicio,$w,4,$titulo,7,true,'L',[16,39,72]);
+            $y=$inicio+6;
+            foreach (['nombre'=>'','rfc'=>'RFC','regimen'=>'Régimen fiscal','direccion'=>'','cp'=>'CP',
+                'uso_cfdi'=>'Uso de CFDI','telefono'=>'Teléfono'] as $campo=>$label) {
+                $valor=$this->texto($parte[$campo] ?? '');
+                if ($valor==='') continue;
+                $texto=$label!==''?$label.': '.$valor:$valor;
+                $lineas=$this->lineas($texto,$w,7,$campo==='nombre');
+                foreach ($lineas as $linea) {
+                    if ($y+3.5>self::LIMITE) throw new RuntimeException('Los datos del emisor o receptor exceden el área disponible.');
+                    $this->celda($x,$y,$w,3.5,$linea,7,$campo==='nombre');$y+=3.8;
+                }
+            }
+            $fin=max($fin,$y);
+        }
+        $this->y=max($inicio+27,$fin+5);
+    }
+
+    private function pagoReferencia(array $pago,int $numero,int $total): void
+    {
+        $this->asegurar(33);
+        $this->titulo('DATOS DEL PAGO'.($total>1?' '.$numero.' DE '.$total:''));
+        foreach ([
+            ['Fecha de pago',$pago['fecha'] ?? '',15,84],
+            ['Forma de pago',$pago['forma_pago'] ?? '',100,95],
+            ['Moneda del pago',$pago['moneda'] ?? '',15,64],
+            ['Tipo de cambio',$pago['tipo_cambio'] ?? '',80,54],
+            ['Monto recibido',\gamboamartin\facturacion\models\_importe_pdf::formatear($pago['monto'] ?? '',$this->texto($pago['moneda'] ?? '')),135,60]
+        ] as $i=>[$label,$valor,$x,$ancho]) {
+            $y=$this->y+($i>=2?8:0);
+            $this->celda($x,$y,$ancho,3.5,$label,6.5);
+            $this->bloque($this->texto($valor),$x,$y+3.5,$ancho,7);
+        }
+        $this->y+=18;
+        $this->titulo('DOCUMENTOS RELACIONADOS');
+        $filas=[];
+        foreach (($pago['doctos'] ?? []) as $d) {
+            $filas[] = [$d['uuid'] ?? '',$d['serie'] ?? '',$d['folio'] ?? '',$d['moneda'] ?? '',
+                $d['equivalencia'] ?? '',$d['parcialidad'] ?? '',\gamboamartin\facturacion\models\_importe_pdf::formatear($d['saldo_anterior'] ?? '',$this->texto($d['moneda'] ?? '')),
+                \gamboamartin\facturacion\models\_importe_pdf::formatear($d['importe_pagado'] ?? '',$this->texto($d['moneda'] ?? '')),\gamboamartin\facturacion\models\_importe_pdf::formatear($d['saldo_insoluto'] ?? '',$this->texto($d['moneda'] ?? ''))];
+        }
+        $this->tabla(['Folio fiscal (UUID)','Serie','Folio','Moneda','Equiv.','Núm. de parcialidad',
+            'Saldo anterior','Importe pagado','Saldo insoluto'],[50,9,13,15,18,18,20,19,18],$filas);
+        $this->y+=3;
+        $this->titulo('IMPUESTOS DEL PAGO');
+        $filas=[];
+        foreach (($pago['impuestos'] ?? []) as $impuesto) $filas[]=$this->filaImpuesto($impuesto,'Pago '.$numero,$this->texto($pago['moneda'] ?? ''));
+        $cabeceras=['Tipo de impuesto','Base','Impuesto','Tipo de factor','Tasa o cuota','Importe'];
+        $this->tabla($cabeceras,[35,25,30,30,30,30],$filas);
+        $filas=[];
+        foreach (($pago['doctos'] ?? []) as $i=>$docto) {
+            foreach (($docto['impuestos'] ?? []) as $impuesto) $filas[]=$this->filaImpuesto($impuesto,'Documento '.($i+1),$this->texto($docto['moneda'] ?? ''));
+        }
+        if ($filas!==[]) {
+            $this->y+=4;$this->titulo('IMPUESTOS DE DOCUMENTOS RELACIONADOS');
+            $this->tabla($cabeceras,[35,25,30,30,30,30],$filas);
+        }
+        $this->y+=3;
+    }
+
+    private function resumenGutell(): void
+    {
+        $p=$this->datos['pago'] ?? [];$impuestos=$this->datos['impuestos'] ?? [];
+        $campos=[];
+        foreach (['forma'=>'Forma','metodo'=>'Método','condiciones'=>'Condiciones','moneda'=>'Moneda',
+            'tipo_cambio'=>'Tipo de cambio','exportacion'=>'Exportación'] as $campo=>$label) {
+            if ($this->texto($p[$campo] ?? '')!=='') $campos[]=$label.': '.$this->texto($p[$campo]);
+        }
+        $lineas=0;foreach($campos as $c)$lineas+=count($this->lineas($c,89,7));
+        if ($lineas>14 || count($impuestos)>8) {
+            $this->impuestosComprobante(true);$this->resumenComun();return;
+        }
+        $this->asegurar(max(43,$lineas*3.5+16));$inicio=$this->y;
+        $this->celda(15,$inicio,89,4,'PAGO',7,true);$this->y+=6;
+        foreach($campos as $c)$this->textoFluido($c,7,false,89);
+        $fin=$this->y;
+        $this->y=$inicio;$i=$this->datos['importes'] ?? [];
+        $filas=[['Subtotal',$i['subtotal'] ?? ''],['Descuento',$i['descuento'] ?? '']];
+        $hayTraslados=false;$hayRetenciones=false;
+        foreach ($impuestos as $impuesto) {
+            $codigo=$this->texto($impuesto['impuesto'] ?? '');
+            $label=match($codigo){'001'=>'ISR','002'=>'IVA','003'=>'IEPS',default=>$codigo};
+            $retencion=str_contains(mb_strtolower($this->texto($impuesto['tipo'] ?? '')),'ret');
+            if ($retencion) $hayRetenciones=true; else $hayTraslados=true;
+            $filas[]=[$label.($retencion?' retenido':''),$impuesto['importe'] ?? ''];
+        }
+        if (!$hayTraslados) $filas[]=['Impuestos trasladados',$i['traslados'] ?? ''];
+        if (!$hayRetenciones) $filas[]=['Impuestos retenidos',$i['retenciones'] ?? ''];
+        $filas[]=['TOTAL',$i['total'] ?? ''];
+        foreach($filas as [$label,$valor]) {
+            if ($label==='TOTAL') {$this->pdf->SetDrawColor(177,192,211);$this->pdf->Line(120,$this->y,195,$this->y);$this->y+=1;}
+            $this->celda(120,$this->y,44,5,$label,7.3,$label==='TOTAL');
+            $this->celda(164,$this->y,31,5,$this->numero($valor),7.5,$label==='TOTAL','R');$this->y+=5;
+        }
+        $this->y=max($fin,$this->y)+3;
+        foreach ($impuestos as $impuesto) {
+            $this->textoFluido($this->texto($impuesto['tipo'] ?? '').' '.$this->texto($impuesto['impuesto'] ?? '')
+                .' · Base '.$this->numero($impuesto['base'] ?? '').' · '.$this->texto($impuesto['factor'] ?? '')
+                .' '.$this->texto($impuesto['tasa'] ?? '').' · Importe '.$this->numero($impuesto['importe'] ?? ''),6);
+        }
+        foreach(['importe_letra'=>'Importe con letra','observaciones'=>'Observaciones'] as $campo=>$label) {
+            if($this->texto($this->datos[$campo] ?? '')!=='')$this->textoFluido($label.': '.$this->texto($this->datos[$campo]),6.5);
+        }
+        $this->y+=5;
+    }
+
+    private function resumenComplementoReferencia(): void
+    {
+        $this->asegurar(23);
+        $this->celda(15,$this->y,90,4,'Tipo de comprobante: '.$this->texto($this->datos['tipo_comprobante'] ?? ''),7);
+        $this->celda(120,$this->y,50,4,'Total del comprobante',7);
+        $this->celda(170,$this->y,25,4,$this->numero($this->datos['total_comprobante'] ?? ''),7,false,'R');
+        $this->y+=4;
+        $this->celda(15,$this->y,90,4,'Moneda del comprobante: '.$this->texto($this->datos['moneda_comprobante'] ?? ''),7);
+        $this->celda(120,$this->y,75,4,'MONTO TOTAL DE PAGOS (MXN)',7,true);
+        $this->y+=4;
+        $this->celda(150,$this->y,45,5,\gamboamartin\facturacion\models\_importe_pdf::formatear($this->datos['totales']['MontoTotalPagos'] ?? '','MXN'),9,true,'R');
+        $this->y+=5;
+        $otros=$this->datos['totales'] ?? [];unset($otros['MontoTotalPagos']);
+        if ($otros!==[]) {
+            $this->titulo('RESUMEN DE IMPUESTOS EN MXN');
+            foreach ($otros as $campo=>$valor) $this->textoFluido($campo.': '.\gamboamartin\facturacion\models\_importe_pdf::formatear($valor,'MXN'),6.5);
+            $this->y+=4;
+        }
+    }
+
+    private function relacionesReferencia(): void
+    {
+        $relaciones=$this->datos['relaciones'] ?? [];
+        if ($this->datos['tipo_documento'] !== 'factura' && $relaciones===[]) return;
+        $this->asegurar(13);
+        if ($relaciones===[]) {
+            $this->textoFluido('Tipo de relación: —',6.6,true);
+            $this->textoFluido('CFDI relacionados: —',6.6);
+        } else {
+            $this->titulo('CFDI RELACIONADOS');
+            foreach ($relaciones as $r) $this->textoFluido('Tipo de relación: '.$this->texto($r['tipo'] ?? '').' · '.$this->texto($r['uuid'] ?? ''),6.5);
+        }
+        $this->y+=4;
+    }
+
+    private function fiscalesReferencia(): void
+    {
+        $this->asegurar(35);
+        $this->pdf->SetDrawColor(177,192,211);$this->pdf->Line(15,$this->y,195,$this->y);
+        $this->y+=4;
+        $this->celda(43,$this->y,152,6,'Certificación fiscal',11,true);$this->y+=8;
+        if (($this->datos['estado'] ?? '')!=='timbrado') {
+            $this->textoFluido('Pendiente de certificación. Este documento aún no cuenta con timbre fiscal.',7);
+            return;
+        }
+        $f=$this->datos['fiscales'] ?? [];
+        $inicio=$this->y;$qr=$this->qr();
+        if ($qr!=='') $this->pdf->Image($qr,15,$inicio,22,22);
+        foreach (['uuid'=>'Folio SAT','fecha_certificacion'=>'Fecha y hora de certificación'] as $campo=>$label) {
+            $this->bloque($label.': '.$this->texto($f[$campo] ?? ''),43,$this->y,152,7);$this->y+=6;
+        }
+        $this->bloque('CERTIFICADO DEL EMISOR: '.$this->texto($f['certificado_emisor'] ?? ''),43,$this->y,73,6);
+        $this->bloque('CERTIFICADO DEL SAT: '.$this->texto($f['certificado_sat'] ?? ''),120,$this->y,75,6);
+        $this->y=max($this->y+8,$inicio+24);
+        foreach (['cadena_original'=>'Cadena original del complemento de certificación digital del SAT',
+            'cfdi'=>'Sello digital del CFDI','sat'=>'Sello del SAT'] as $campo=>$label) {
+            $this->titulo($label);
+            $this->textoFluido($this->texto($this->datos['sellos'][$campo] ?? ''),5.8,false,180,$label);
+            $this->y+=3;
+        }
+    }
+
     private function asegurar(float $alto): bool
     {
         if ($this->y+$alto<=self::LIMITE) { return false; }
@@ -188,13 +418,14 @@ final class _documento
         $this->asegurar(10);
         $this->pdf->SetDrawColor(180,204,229);
         $this->pdf->SetLineWidth(0.15);
-        $this->pdf->Line(15,$this->y-2,15+$ancho,$this->y-2);
-        $this->celda(15,$this->y,$ancho,4,$texto,8.3,true,'L',[16,39,72]);
+        if (!$this->referencia()) $this->pdf->Line(15,$this->y-2,15+$ancho,$this->y-2);
+        $this->celda(15,$this->y,$ancho,4,$texto,$this->referencia()?7:8.3,true,'L',[16,39,72]);
         $this->y += 5;
     }
 
     private function partes(): void
     {
+        if ($this->referencia()) { $this->partesReferencia(); return; }
         $emisor = $this->datos['emisor'] ?? [];
         $receptor = $this->datos['receptor'] ?? [];
         $longitud=0;
@@ -240,13 +471,14 @@ final class _documento
 
     private function pago(array $pago, int $numero, int $total): void
     {
+        if ($this->referencia()) { $this->pagoReferencia($pago,$numero,$total); return; }
         $this->asegurar(47);
         $this->titulo('DETALLE DEL PAGO'.($total>1?' '.$numero.' DE '.$total:''));
         $inicio = $this->y;
         $this->pdf->SetFillColor(244,246,250);
         $this->pdf->RoundedRect(140,$inicio-6,55,22,2,'F');
         $this->celda(143,$inicio-4,49,4,'MONTO DEL PAGO',7.5,true,'R',[16,39,72]);
-        $monto = $this->numero($pago['monto'] ?? '').' '.$this->texto($pago['moneda'] ?? '');
+        $monto = \gamboamartin\facturacion\models\_importe_pdf::formatear($pago['monto'] ?? '',$this->texto($pago['moneda'] ?? '')).' '.$this->texto($pago['moneda'] ?? '');
         $this->bloque(trim($monto),143,$inicio+2,49,9,true,'R');
         $fin = $inicio;
         foreach ([[15,68,'Fecha de pago',$pago['fecha'] ?? ''],[86,49,'Moneda',$pago['moneda'] ?? ''],
@@ -268,7 +500,7 @@ final class _documento
                 $this->tabla(['Serie / Folio','Moneda','Equivalencia','Objeto de impuesto','Parcialidad','Saldo anterior','Importe pagado','Saldo insoluto'],
                     [21,16,25,23,25,23,23,24],[[trim($serie.($serie!==''&&$folio!==''?' / ':'').$folio),
                     $docto['moneda'] ?? '',$docto['equivalencia'] ?? '',$docto['objeto_impuesto'] ?? '',$docto['parcialidad'] ?? '',
-                    $this->numero($docto['saldo_anterior'] ?? ''),$this->numero($docto['importe_pagado'] ?? ''),$this->numero($docto['saldo_insoluto'] ?? '')]]);
+                    \gamboamartin\facturacion\models\_importe_pdf::formatear($docto['saldo_anterior'] ?? '',$this->texto($docto['moneda'] ?? '')),\gamboamartin\facturacion\models\_importe_pdf::formatear($docto['importe_pagado'] ?? '',$this->texto($docto['moneda'] ?? '')),\gamboamartin\facturacion\models\_importe_pdf::formatear($docto['saldo_insoluto'] ?? '',$this->texto($docto['moneda'] ?? ''))]]);
                 $this->y += 3;
             }
         }
@@ -277,26 +509,26 @@ final class _documento
         $filas=[];
         foreach ($doctos as $i=>$docto) {
             foreach (($docto['impuestos'] ?? []) as $impuesto) {
-                $filas[]=$this->filaImpuesto($impuesto,'Documento '.($i+1));
+                $filas[]=$this->filaImpuesto($impuesto,'Documento '.($i+1),$this->texto($docto['moneda'] ?? ''));
             }
         }
-        foreach (($pago['impuestos'] ?? []) as $impuesto) {$filas[]=$this->filaImpuesto($impuesto,'Pago '.$numero);}
+        foreach (($pago['impuestos'] ?? []) as $impuesto) {$filas[]=$this->filaImpuesto($impuesto,'Pago '.$numero,$this->texto($pago['moneda'] ?? ''));}
         $this->tabla(['Tipo de impuesto','Base','Impuesto','Tipo de factor','Tasa o cuota','Importe'],[35,25,30,30,30,30],$filas);
         $this->y += 5;
     }
 
-    private function filaImpuesto(array $i,string $ambito): array
+    private function filaImpuesto(array $i,string $ambito,string $moneda = ''): array
     {
         $codigo=$this->texto($i['impuesto'] ?? '');
         $etiqueta=match($codigo) {'001'=>'001 ISR','002'=>'002 IVA','003'=>'003 IEPS',default=>$codigo};
-        return [$this->texto($i['tipo'] ?? '').' - '.$ambito,$this->numero($i['base'] ?? ''),$etiqueta,
-            $i['factor'] ?? '',$i['tasa'] ?? '',$this->numero($i['importe'] ?? '')];
+        return [$this->texto($i['tipo'] ?? '').' - '.$ambito,\gamboamartin\facturacion\models\_importe_pdf::formatear($i['base'] ?? '',$moneda!==''?$moneda:($this->texto($this->datos['moneda_comprobante'] ?? 'MXN'))),$etiqueta,
+            $i['factor'] ?? '',$i['tasa'] ?? '',\gamboamartin\facturacion\models\_importe_pdf::formatear($i['importe'] ?? '',$moneda!==''?$moneda:($this->texto($this->datos['moneda_comprobante'] ?? 'MXN')))];
     }
 
     /** Las filas que exceden una página se continúan con cabecera repetida; no se recortan. */
     private function tabla(array $cabeceras,array $anchos,array $filas): void
     {
-        $minimo=($cabeceras[0] ?? '')==='Cant'?14.0:7.0;
+        $minimo=($cabeceras[0] ?? '')==='Cant'?($this->referencia()?8.0:14.0):7.0;
         $dibujar=function(float $alto)use($anchos):void {
             $this->pdf->SetDrawColor(170,188,211);
             $this->pdf->SetLineWidth(0.15);
@@ -308,7 +540,7 @@ final class _documento
         };
         $header=function()use($cabeceras,$anchos,$minimo,$dibujar):void {
             $lineas=[];
-            foreach ($cabeceras as $i=>$texto) {$lineas[$i]=$this->lineas($texto,$anchos[$i]-2,6.7,true);}
+            foreach ($cabeceras as $i=>$texto) {$lineas[$i]=$this->lineas($texto,$anchos[$i]-2,$this->referencia()&&count($cabeceras)===9?6.2:6.7,true);}
             $alto=max(8.5,max(array_map('count',$lineas))*3.5+2);
             $this->asegurar($alto+$minimo);
             $dibujar($alto);
@@ -316,7 +548,7 @@ final class _documento
             foreach ($cabeceras as $i=>$texto) {
                 $y=$this->y+($alto-count($lineas[$i])*3.5)/2;
                 foreach ($lineas[$i] as $linea) {
-                    $this->celda($x+1,$y,$anchos[$i]-2,3.5,$linea,6.7,true,'C',[16,39,72]);
+                    $this->celda($x+1,$y,$anchos[$i]-2,3.5,$linea,$this->referencia()&&count($cabeceras)===9?6.2:6.7,true,'C',[16,39,72]);
                     $y+=3.5;
                 }
                 $x+=$anchos[$i];
@@ -326,10 +558,11 @@ final class _documento
         $header();
         if ($filas===[]) {$dibujar($minimo);$this->y+=$minimo;return;}
         foreach ($filas as $fila) {
-            $lines=[];$fonts=[];
+            $lines=[];$fonts=[];$sizes=[];
             foreach ($fila as $i=>$texte) {
                 $texte=$this->texto($texte);
-                $lines[$i]=$this->lineas($texte,$anchos[$i]-2,6.5);
+                $sizes[$i]=$this->referencia()&&count($cabeceras)===9&&$i===0?6.0:6.5;
+                $lines[$i]=$this->lineas($texte,$anchos[$i]-2,$sizes[$i]);
                 $fonts[$i]=$this->familia($texte);
             }
             $max=max(array_map('count',$lines));$offset=0;
@@ -342,7 +575,7 @@ final class _documento
                 $dibujar($alto);$x=15.0;
                 foreach ($fila as $i=>$_) {
                     foreach (array_slice($lines[$i],$offset,$take) as $j=>$linea) {
-                        $this->celda($x+1,$this->y+1+$j*3.2,$anchos[$i]-2,3.2,$linea,6.5,false,'C',null,$fonts[$i]);
+                        $this->celda($x+1,$this->y+1+$j*3.2,$anchos[$i]-2,3.2,$linea,$sizes[$i],false,$this->referencia()&&count($cabeceras)===7&&$i===3?'L':'C',null,$fonts[$i]);
                     }
                     $x+=$anchos[$i];
                 }
@@ -354,6 +587,7 @@ final class _documento
 
     private function relaciones(): void
     {
+        if ($this->referencia()) { $this->relacionesReferencia(); return; }
         $relaciones=$this->datos['relaciones'] ?? [];
         $this->asegurar(10);$this->pdf->SetFillColor(244,246,250);$this->pdf->RoundedRect(15,$this->y,180,9,2,'F');
         $this->celda(17,$this->y+2,75,5,'TIPO DE RELACIÓN',8,true,'L',[16,39,72]);
@@ -380,6 +614,7 @@ final class _documento
 
     private function fiscales(): void
     {
+        if ($this->referencia()) { $this->fiscalesReferencia(); return; }
         $this->titulo('DATOS FISCALES Y CERTIFICACIÓN SAT');
         if (($this->datos['estado'] ?? '') !== 'timbrado') {
             $this->textoFluido('Pendiente de certificación. Este documento aún no cuenta con timbre fiscal.',7);
@@ -477,9 +712,8 @@ final class _documento
     private function etiqueta(string $nombre,mixed $valor): string {$v=$this->texto($valor);return $v===''?'':$nombre.': '.$v;}
     private function numero(mixed $valor): string
     {
-        $v=$this->texto($valor);
-        if (!preg_match('/^(-?)(\d+)(\.\d+)?$/D',$v,$m)) {return $v;}
-        return $m[1].preg_replace('/\B(?=(\d{3})+(?!\d))/D',',',$m[2]).($m[3] ?? '');
+        return \gamboamartin\facturacion\models\_importe_pdf::formatear($valor,
+            $this->texto($this->datos['pago']['moneda'] ?? $this->datos['moneda_comprobante'] ?? 'MXN'));
     }
 
     private function limpiar(string $directorio): void

@@ -84,6 +84,7 @@ final class _datos_pdf_finarq
             'folio'=>_datos_pdf_complemento::folio($prefijo('serie'), $prefijo('folio')),
             'nombre_documento'=>$prefijo('serie').$prefijo('folio'), 'total_comprobante'=>$decimal($prefijo('total')),
             'fecha_emision'=>$prefijo('fecha'), 'estado'=>$timbrado ? 'timbrado' : 'pendiente',
+            'moneda_comprobante'=>$texto($factura,'cat_sat_moneda_codigo'),
             'emisor'=>['nombre'=>$texto($factura,'org_empresa_razon_social'),'rfc'=>$texto($factura,'org_empresa_rfc'),
                 'regimen'=>$catalogo($rf_emisor,'cat_sat_regimen_fiscal'),'cp'=>$texto($factura,'org_empresa_cp_txt'),
                 'direccion'=>$direccion('org_empresa_'),'telefono'=>$texto($factura,'org_empresa_telefono_1')],

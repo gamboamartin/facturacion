@@ -48,6 +48,7 @@ final class DescargaMasivaControladorTest extends TestCase {
  public function testPdfUsaFactoryFormatoParticularYSpoolSinReferenciasBd():void {
   require RAIZ_REPOSITORIO_PRUEBAS.'/orm/_salida_pdf_temporal.php';
   require __DIR__.'/soporte_pdf.php';
+  require_once RAIZ_REPOSITORIO_PRUEBAS.'/orm/_formato_pdf_comprobante.php';
   require RAIZ_REPOSITORIO_PRUEBAS.'/controllers/_doctos.php';
   mkdir($this->base.'/spool',0700);
   $method=new ReflectionMethod($this->ctl,'pdf_descarga');

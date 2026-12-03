@@ -101,4 +101,21 @@ final class DatosPdfComplementoTest extends TestCase
             self::assertInstanceOf(InvalidArgumentException::class, $error);
         }
     }
+    public function testConceptosDelXmlSonDinamicosYNoSeSustituyenPorPagoFijo():void
+    {
+        $xml=str_replace('<c:Complemento>', '<c:Conceptos><c:Concepto Cantidad="2" ClaveUnidad="ACT" ClaveProdServ="10102030" Descripcion="Abono QA &amp; detalle" ObjetoImp="01" ValorUnitario="0.00" Importe="0.00" Descuento="0.00"/><c:Concepto Cantidad="3" ClaveUnidad="E48" ClaveProdServ="30102010" Descripcion="Segundo concepto real del XML" ObjetoImp="03" ValorUnitario="0" Importe="0"/></c:Conceptos><c:Complemento>',xmlComplementoPrueba());
+        $d=_datos_pdf_complemento::desde_xml($xml);
+        self::assertCount(2,$d['conceptos']);
+        self::assertSame(['cantidad'=>'2','unidad'=>'ACT','clave'=>'10102030','descripcion'=>'Abono QA & detalle','objeto_impuesto'=>'01','valor_unitario'=>'0.00','importe'=>'0.00','descuento'=>'0.00'],$d['conceptos'][0]);
+        self::assertSame('30102010',$d['conceptos'][1]['clave']);
+        self::assertSame('',$d['conceptos'][1]['descuento']);
+        self::assertSame('P',$d['tipo_comprobante']);self::assertSame('XXX',$d['moneda_comprobante']);
+        self::assertSame('0',$d['total_comprobante']);self::assertSame('2430.00',$d['totales']['MontoTotalPagos']);
+    }
+    public function testXmlSinConceptosNoInventaProductoImportesOTipoDeUnidad():void
+    {
+        $d=_datos_pdf_complemento::desde_xml(xmlComplementoPrueba());
+        self::assertSame([],$d['conceptos']);self::assertSame('0',$d['total_comprobante']);
+        self::assertSame('730.00',$d['pagos'][0]['monto']);
+    }
 }

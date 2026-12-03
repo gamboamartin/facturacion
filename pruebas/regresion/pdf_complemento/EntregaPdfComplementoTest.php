@@ -17,12 +17,13 @@ final class EntregaPdfComplementoTest extends TestCase
     {
         require_once __DIR__.'/dobles_dispatch.php';
         require_once RAIZ_REPOSITORIO_PRUEBAS.'/orm/_formato_pdf_complemento.php';
+        require_once RAIZ_REPOSITORIO_PRUEBAS.'/orm/_formato_pdf_comprobante.php';
         require_once RAIZ_REPOSITORIO_PRUEBAS.'/orm/_pdf.php';
         require_once RAIZ_REPOSITORIO_PRUEBAS.'/orm/_datos_pdf_finarq.php';
         require_once __DIR__.'/../pdf_finarq/fixture.php';
         require_once RAIZ_REPOSITORIO_PRUEBAS.'/controllers/_doctos.php';
         $this->base=sys_get_temp_dir().'/qa-entrega-complemento-'.bin2hex(random_bytes(6)).'/';mkdir($this->base,0700);
-        generales::$formatoFactura='';generales::$base=$this->base;generales::$formato='aguaban';generales::$proyecto='';generales::$titulo=false;
+        generales::$formatoFactura='';generales::$formatoFacturaExplicito='';generales::$base=$this->base;generales::$formato='aguaban';generales::$proyecto='';generales::$titulo=false;
         \gamboamartin\facturacion\models\DiscoEntregaPdf::$fallarPublicacion=false;\gamboamartin\facturacion\models\DiscoEntregaPdf::$fallosRetiroTemporal=0;
         \gamboamartin\facturacion\models\_datos_pdf_complemento::$porId=[];
         \gamboamartin\facturacion\models\_transacciones_fc::$facturasPrueba=[];\gamboamartin\facturacion\models\_PDF\finarq\_documento::$datos=[];
@@ -217,6 +218,23 @@ final class EntregaPdfComplementoTest extends TestCase
             $archivo=end(\gamboamartin\documento\models\doc_documento::$archivos)['file'];self::assertFileDoesNotExist($archivo['tmp_name']);
             self::assertSame(\gamboamartin\facturacion\models\_PDF\finarq\_documento::$contenido,file_get_contents(\gamboamartin\documento\models\doc_documento::$ultimaRuta));
         }
+    }
+
+    public function testGutellExplicitoLlegaAlRendererDeFacturaSinCambiarNota():void
+    {
+        generales::$formatoFacturaExplicito='gutell';generales::$proyecto='aguaban';
+        $d=new \gamboamartin\facturacion\controllers\_doctos();
+        self::assertInstanceOf(_pdf::class,$d->renderizador_pdf('fc_factura'));
+        self::assertInstanceOf(_factura_and_nota_credito::class,$d->renderizador_pdf('fc_nota_credito'));
+        [$f]=facturaFinarqPrueba();$f['fc_factura_id']=1;$f['org_empresa_id']=1;$f['org_empresa_dp_cp_id']=0;
+        $f['org_empresa_cat_sat_regimen_fiscal_id']=1;$f['com_cliente_cat_sat_regimen_fiscal_id']=1;$f['com_sucursal_cp']='45010';
+        \gamboamartin\facturacion\models\_transacciones_fc::$facturasPrueba['fc_factura']=$f;
+        $a=$this->argumentos('fc_factura');$a['modelo_partida']->tabla='fc_partida';
+        \gamboamartin\facturacion\models\_PDF\finarq\_documento::$perfiles=[];
+        $ruta=(new _pdf())->pdf(...$a);
+        self::assertFalse(errores::$error);
+        self::assertSame(['gutell'],\gamboamartin\facturacion\models\_PDF\finarq\_documento::$perfiles);
+        self::assertSame(\gamboamartin\facturacion\models\_PDF\finarq\_documento::$contenido,file_get_contents($ruta));unlink($ruta);
     }
 
 }

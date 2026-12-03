@@ -468,42 +468,36 @@ class _pdf
         $x = 172;
         $y = 136;
 
-        $fc_factura_sub_total = round($factura[$tabla.'_sub_total'], 2);
-        $fc_factura_sub_total = $fmt->formatCurrency($fc_factura_sub_total, "MXN");
+        $fc_factura_sub_total = _importe_pdf::paraFpdi($factura[$tabla.'_sub_total'], (string)($factura['cat_sat_moneda_codigo'] ?? 'MXN'));
         $pdf->SetXY($x, $y);
         $pdf->Write(10, $fc_factura_sub_total);
 
         $y = $y + 5.5;
 
-        $fc_factura_descuento = round($factura[$tabla.'_descuento'], 2);
-        $fc_factura_descuento = $fmt->formatCurrency($fc_factura_descuento, "MXN");
+        $fc_factura_descuento = _importe_pdf::paraFpdi($factura[$tabla.'_descuento'], (string)($factura['cat_sat_moneda_codigo'] ?? 'MXN'));
         $pdf->SetXY($x, $y);
         $pdf->Write(10, $fc_factura_descuento);
 
         $y = $y + 4.7;
 
-        $fc_factura_total_traslados = round($factura[$tabla.'_total_traslados'], 2);
-        $fc_factura_total_traslados = $fmt->formatCurrency($fc_factura_total_traslados, "MXN");
+        $fc_factura_total_traslados = _importe_pdf::paraFpdi($factura[$tabla.'_total_traslados'], (string)($factura['cat_sat_moneda_codigo'] ?? 'MXN'));
         $pdf->SetXY($x, $y);
         $pdf->Write(10, $fc_factura_total_traslados);
         $y = $y + 5;
 
 
-        $fc_factura_total_retenciones = round($factura[$tabla.'_total_retenciones'], 2);
-        $fc_factura_total_retenciones = $fmt->formatCurrency($fc_factura_total_retenciones, "MXN");
+        $fc_factura_total_retenciones = _importe_pdf::paraFpdi($factura[$tabla.'_total_retenciones'], (string)($factura['cat_sat_moneda_codigo'] ?? 'MXN'));
         $pdf->SetXY($x, $y);
         $pdf->Write(10, $fc_factura_total_retenciones);
 
         $y = $y + 5;
 
-        $fc_factura_total_retenciones = round($factura[$tabla.'_total_retenciones'], 2);
-        $fc_factura_total_retenciones = $fmt->formatCurrency($fc_factura_total_retenciones, "MXN");
+        $fc_factura_total_retenciones = _importe_pdf::paraFpdi($factura[$tabla.'_total_retenciones'], (string)($factura['cat_sat_moneda_codigo'] ?? 'MXN'));
         $pdf->SetXY($x, $y);
         $pdf->Write(10, $fc_factura_total_retenciones);
 
         $y = $y + 4.4;
-        $fc_factura_total = round($factura[$tabla.'_total'], 2);
-        $fc_factura_total = $fmt->formatCurrency($fc_factura_total, "MXN");
+        $fc_factura_total = _importe_pdf::paraFpdi($factura[$tabla.'_total'], (string)($factura['cat_sat_moneda_codigo'] ?? 'MXN'));
         $pdf->SetXY($x, $y);
         $pdf->Write(10, $fc_factura_total);
 
@@ -804,16 +798,18 @@ class _pdf
         $generales = new generales();
 
         // Opt-in privado de la instalación: los formatos de las demás interfaces permanecen intactos.
-        if (($generales->formato_pdf_factura_nota ?? '') === 'finarq'
+        try { $formato_comprobante = _formato_pdf_comprobante::seleccionar($generales,$modelo_entidad->tabla); }
+        catch (\InvalidArgumentException $error) { return $this->error->error(mensaje:$error->getMessage(),data:[]); }
+        if (in_array($formato_comprobante, ['finarq','gutell'], true)
             && in_array($modelo_entidad->tabla, ['fc_factura', 'fc_nota_credito'], true)) {
             try {
                 $datos = _datos_pdf_finarq::desde_factura($factura, $modelo_entidad->tabla, $modelo_partida->tabla,
                     $data, $relacionadas, $rf_emisor, $rf_receptor, (string)$cod_postal_receptor, (string)$ruta_qr);
-                $contenido = (new \gamboamartin\facturacion\models\_PDF\finarq\_documento())->render($datos);
+                $contenido = (new \gamboamartin\facturacion\models\_PDF\finarq\_documento(perfil:$formato_comprobante))->render($datos);
                 return $this->entregar_pdf_personalizado($datos, $contenido, $descarga, $guarda, $registro_id,
                     $modelo_entidad->tabla === 'fc_factura' ? 'factura' : 'nota-credito');
             } catch (Throwable $error) {
-                return $this->error->error(mensaje: 'No se pudo generar el PDF FINARQ del comprobante.', data: []);
+                return $this->error->error(mensaje: 'No se pudo generar el PDF personalizado del comprobante.', data: []);
             }
         }
 
@@ -942,15 +938,13 @@ class _pdf
                     $pdf->MultiCell(27, $h,
                         mb_convert_encoding($partida['cat_sat_obj_imp_descripcion'], 'ISO-8859-1', 'UTF-8'), $border, 'C');
 
-                    $fc_partida_valor_unitario = round($partida[$tabla_partida.'_valor_unitario'], 2);
-                    $fc_partida_valor_unitario = $fmt->formatCurrency($fc_partida_valor_unitario, "MXN");
+                    $fc_partida_valor_unitario = _importe_pdf::paraFpdi($partida[$tabla_partida.'_valor_unitario'], (string)($factura['cat_sat_moneda_codigo'] ?? 'MXN'));
 
                     $x = 155;
                     $pdf->SetXY($x, $y);
                     $pdf->MultiCell(24, $h, $fc_partida_valor_unitario, $border, 'C');
 
-                    $fc_partida_sub_total = round($partida[$tabla_partida.'_sub_total'], 2);
-                    $fc_partida_sub_total = $fmt->formatCurrency($fc_partida_sub_total, "MXN");
+                    $fc_partida_sub_total = _importe_pdf::paraFpdi($partida[$tabla_partida.'_sub_total'], (string)($factura['cat_sat_moneda_codigo'] ?? 'MXN'));
 
                     $x = 182;
                     $pdf->SetXY($x, $y);
@@ -1268,8 +1262,8 @@ class _pdf
         $pdf->SetFont('Arial', 'B', '11');
         $pdf->SetTextColor(0, 0, 0);
 
-        $fc_total = round($factura[$tabla . '_total'], 2);
-        $fc_total_fmt = number_format($fc_total, 2); // sin símbolo: el $ está en la plantilla
+        $fc_total = round($factura[$tabla . '_total'], 2); // cálculo heredado del importe con letra
+        $fc_total_fmt = _importe_pdf::sinSimbolo($factura[$tabla . '_total']); // el fondo ya imprime el símbolo
 
         $pdf->SetXY(235, 160.9); // centro vertical de la caja (165.9) - 5
         $pdf->Write(10, $fc_total_fmt);
@@ -1315,7 +1309,7 @@ class _pdf
                 $val = $partida[$key] ?? '';
 
                 if ($col['format'] === 'currency') {
-                    $val = $fmt->formatCurrency(round((float)$val, 2), "MXN");
+                    $val = _importe_pdf::paraFpdi($val,(string)($factura['cat_sat_moneda_codigo'] ?? 'MXN'));
                 } else {
                     $val = mb_convert_encoding((string)$val, 'ISO-8859-1', 'UTF-8');
                 }
@@ -1572,25 +1566,25 @@ class _pdf
         $x = 159.45;
         $w = 40.90;
 
-        $subtotal = $fmt->formatCurrency(round($factura[$tabla . '_sub_total'], 2), 'MXN');
+        $subtotal = _importe_pdf::paraFpdi($factura[$tabla . '_sub_total'],(string)($factura['cat_sat_moneda_codigo'] ?? 'MXN'));
         $pdf->SetXY($x, 149.0);
         $pdf->MultiCell($w, 3, $subtotal, 0, 'R');
 
-        $descuento = $fmt->formatCurrency(round($factura[$tabla . '_descuento'], 2), 'MXN');
+        $descuento = _importe_pdf::paraFpdi($factura[$tabla . '_descuento'],(string)($factura['cat_sat_moneda_codigo'] ?? 'MXN'));
         $pdf->SetXY($x, 154.0);
         $pdf->MultiCell($w, 3, $descuento, 0, 'R');
 
-        $traslados = $fmt->formatCurrency(round($factura[$tabla . '_total_traslados'], 2), 'MXN');
+        $traslados = _importe_pdf::paraFpdi($factura[$tabla . '_total_traslados'],(string)($factura['cat_sat_moneda_codigo'] ?? 'MXN'));
         $pdf->SetXY($x, 159.0);
         $pdf->MultiCell($w, 3, $traslados, 0, 'R');
 
-        $retenidos = $fmt->formatCurrency(round($factura[$tabla . '_total_retenciones'], 2), 'MXN');
+        $retenidos = _importe_pdf::paraFpdi($factura[$tabla . '_total_retenciones'],(string)($factura['cat_sat_moneda_codigo'] ?? 'MXN'));
         $pdf->SetXY($x, 164.0);
         $pdf->MultiCell($w, 3, $retenidos, 0, 'R');
 
         $pdf->SetFont('Arial', 'B', 9);
         $total_num = round($factura[$tabla . '_total'], 2);
-        $total_fmt = $fmt->formatCurrency($total_num, 'MXN');
+        $total_fmt = _importe_pdf::paraFpdi($factura[$tabla . '_total'],(string)($factura['cat_sat_moneda_codigo'] ?? 'MXN'));
         $pdf->SetXY(144.64, 169.0);
         $pdf->MultiCell(55.74, 3, $total_fmt, 0, 'R');
 
@@ -1839,13 +1833,7 @@ class _pdf
 
                 if ($col['format'] === 'currency') {
 
-                    $val = $fmt->formatCurrency(
-                        round(
-                            (float)$val,
-                            2
-                        ),
-                        'MXN'
-                    );
+                    $val = _importe_pdf::paraFpdi($val,(string)($factura['cat_sat_moneda_codigo'] ?? 'MXN'));
 
                 } else {
 

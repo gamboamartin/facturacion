@@ -36,7 +36,8 @@ final class CargaDatosPdfComplementoTest extends TestCase
         self::assertSame('500.00', $d['pagos'][0]['doctos'][0]['impuestos'][0]['base']);
         self::assertSame('', $d['fiscales']['uuid']);
         self::assertSame('', $d['qr_url']);
-        self::assertCount(11, $p->sentencias);
+        // Dos lecturas nuevas: conceptos reales y agregado decimal MXN del borrador.
+        self::assertCount(13, $p->sentencias);
     }
     public function testXmlHistoricoEsAutoridadYNoConsultaPagosActuales(): void
     {
@@ -76,5 +77,25 @@ final class CargaDatosPdfComplementoTest extends TestCase
         $this->xml($p); $p->documentos[] = $p->documentos[0];
         $this->expectException(RuntimeException::class);
         (new _datos_pdf_complemento())->cargar($p, 1, $this->directorio);
+    }
+    public function testBorradorLeeConceptosRealesYTotalMxnSinConfundirCabecera():void
+    {
+        $p=new PdoDatosPdfComplemento();
+        $p->conceptos=[['cantidad'=>'2','descripcion'=>'Concepto QA desde BD','valor_unitario'=>'0.00','sub_total_base'=>'0.00','descuento'=>'0.00','clave'=>'10102030','unidad'=>'ACT','objeto'=>'01']];
+        $p->totalPagosMxn='2430.00';
+        $d=(new _datos_pdf_complemento())->cargar($p,1,$this->directorio);
+        self::assertSame('10102030',$d['conceptos'][0]['clave']);self::assertSame('Concepto QA desde BD',$d['conceptos'][0]['descripcion']);
+        self::assertSame('2',$d['conceptos'][0]['cantidad']);self::assertSame('ACT',$d['conceptos'][0]['unidad']);
+        self::assertSame('2430.00',$d['totales']['MontoTotalPagos']);self::assertSame('0',$d['total_comprobante']);
+        self::assertSame('P',$d['tipo_comprobante']);self::assertSame('XXX',$d['moneda_comprobante']);
+        self::assertCount(13,$p->sentencias);
+    }
+    public function testXmlHistoricoNoConsultaConceptosActualesNiRecalculaTotales():void
+    {
+        $p=new PdoDatosPdfComplemento();$this->xml($p);$p->totalPagosMxn='99999.00';
+        $p->conceptos=[['descripcion'=>'NO DEBE LEERSE']];
+        $d=(new _datos_pdf_complemento())->cargar($p,1,$this->directorio);
+        self::assertSame([],$d['conceptos']);self::assertSame('2430.00',$d['totales']['MontoTotalPagos']);
+        self::assertCount(3,$p->sentencias);
     }
 }
