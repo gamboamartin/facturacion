@@ -165,3 +165,26 @@
  .com-cliente-mail-address { flex-basis:100%; }
  .com-cliente-mail-row form { margin-left:auto; }
 }
+.com-cliente-mail-capture .com-cliente-section-heading { align-items:flex-start; }
+.com-cliente-mail-capture .com-cliente-section-heading > div { flex:1; min-width:0; }
+.com-cliente-mail-optional { display:inline-block; margin-left:6px; color:var(--cliente-muted); background:#f4f1f7; padding:3px 7px; border-radius:6px; font-size:10px; font-weight:500; vertical-align:middle; }
+.com-cliente-mail-capture-rows { display:grid; gap:16px; }
+.com-cliente-mail-capture-row { display:flex; align-items:flex-end; gap:12px; }
+.com-cliente-mail-capture-row > div { flex:1; min-width:0; }
+.com-cliente-mail-capture-row label { display:block; font-size:12px; font-weight:600; margin-bottom:7px; }
+.com-cliente-mail-capture-row > button { flex-shrink:0; }
+.com-cliente-mail-capture-footer { display:flex; align-items:center; gap:18px; margin-top:18px; }
+.com-cliente-mail-capture-footer .com-cliente-help { margin:0; }
+.com-cliente-mail-capture-footer button { flex-shrink:0; }
+.com-cliente-mail-capture [hidden] { display:none !important; }
+@media(max-width:600px) {
+ .com-cliente-mail-capture .com-cliente-section-heading { flex-wrap:wrap; }
+ .com-cliente-mail-capture .com-cliente-count { margin-left:47px; }
+ .com-cliente-mail-capture-row { flex-wrap:wrap; }
+ .com-cliente-mail-capture-row > div { flex-basis:100%; }
+ .com-cliente-mail-capture-row > button { margin-left:auto; min-height:38px; padding:8px 12px; }
+ .com-cliente-mail-capture-footer { flex-direction:column; align-items:stretch; }
+}
+@media(max-width:600px) {
+ .com-cliente-mail-capture .com-cliente-section-heading > div { flex:1 1 calc(100% - 47px); }
+}

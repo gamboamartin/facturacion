@@ -40,12 +40,31 @@ final class _correos_cliente
         return $direccion;
     }
 
-    public function guardar(int $cliente_id, array $datos): void
+    public static function direcciones_alta(mixed $datos): array
+    {
+        if (!is_array($datos) || count($datos) > 10) {
+            throw new InvalidArgumentException('Puedes agregar hasta 10 correos de facturación.');
+        }
+        $direcciones = [];
+        foreach ($datos as $direccion) {
+            if (is_string($direccion) && trim($direccion) === '') continue;
+            $normalizada = self::direccion($direccion);
+            if (in_array($normalizada, $direcciones, true)) {
+                throw new InvalidArgumentException('Hay correos repetidos. Captura cada dirección una sola vez.');
+            }
+            $direcciones[] = $normalizada;
+        }
+        return $direcciones;
+    }
+
+    public function guardar(int $cliente_id, array $datos, bool $participar = false): void
     {
         $operacion = $datos['operacion'] ?? '';
         if (!in_array($operacion, ['alta','status'], true)) throw new InvalidArgumentException('La operación no es válida.');
-        if ($this->link->inTransaction()) throw new RuntimeException('Transacción pendiente.');
-        $this->link->beginTransaction();
+        $externa = $this->link->inTransaction();
+        if ($externa && !$participar) throw new RuntimeException('Transacción pendiente.');
+        if ($externa) $this->link->exec('SAVEPOINT correos_cliente_guardar');
+        else $this->link->beginTransaction();
         try {
             // Serializa altas del mismo cliente para impedir duplicados concurrentes.
             $q = $this->link->prepare('SELECT id FROM com_cliente WHERE id=? FOR UPDATE');
@@ -77,9 +96,15 @@ final class _correos_cliente
                     throw new RuntimeException('No se pudo cambiar el estado del destinatario.');
                 }
             }
-            $this->link->commit();
+            if ($externa) $this->link->exec('RELEASE SAVEPOINT correos_cliente_guardar');
+            else $this->link->commit();
         } catch (Throwable $e) {
-            if ($this->link->inTransaction()) $this->link->rollBack();
+            if ($this->link->inTransaction()) {
+                if ($externa) {
+                    $this->link->exec('ROLLBACK TO SAVEPOINT correos_cliente_guardar');
+                    $this->link->exec('RELEASE SAVEPOINT correos_cliente_guardar');
+                } else $this->link->rollBack();
+            }
             throw $e;
         }
     }

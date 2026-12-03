@@ -998,7 +998,7 @@
       "ejecutor": "ejecutar_phpunit.py",
       "comprobaciones_esperadas": 13,
       "fuentes": {
-        "controllers/controlador_com_cliente.php": "0cca7908b388d911c07ac8c1af28d0a22b14b47e099af8e3b2c4e96dc2f8c884"
+        "controllers/controlador_com_cliente.php": "0afc9a00410c33fde9a9bc7fc8b69bc083b662517ab67524d027f4f0a7302c55"
       },
       "limites": "Contratos unitarios aislados con datos ficticios y dobles PDO; sin SMTP, configuración privada ni PAC. SQL real se verifica por separado.",
       "clase_phpunit": "correos_cliente/CorreosClienteControladorTest.php",
@@ -1023,7 +1023,7 @@
       "ejecutor": "ejecutar_phpunit.py",
       "comprobaciones_esperadas": 14,
       "fuentes": {
-        "orm/_correos_cliente.php": "4e90f54c232c3e57558ae5a852d314cd3b35501405bae007c662a6bb032b7268"
+        "orm/_correos_cliente.php": "a06f8889e9dc814bec1c93f01106f054932d0bbb9d6245ab211e8bc978fdd89d"
       },
       "limites": "Contratos unitarios aislados con datos ficticios y dobles PDO; sin SMTP, configuración privada ni PAC. SQL real se verifica por separado.",
       "clase_phpunit": "correos_cliente/CorreosClienteModeloTest.php",
@@ -1089,6 +1089,33 @@
         "testFolio255UsaEtiquetaCortaSinCambiarCorreoNiFolio",
         "testCodigoExplicitoSeConserva",
         "testVinculoExistenteRetornaCodigoLegadoSinAlta"
+      ]
+    },
+    {
+      "id": "CorreosAltaClienteTest",
+      "ejecutor": "ejecutar_phpunit.py",
+      "comprobaciones_esperadas": 14,
+      "fuentes": {
+        "orm/_correos_cliente.php": "a06f8889e9dc814bec1c93f01106f054932d0bbb9d6245ab211e8bc978fdd89d",
+        "controllers/controlador_com_cliente.php": "0afc9a00410c33fde9a9bc7fc8b69bc083b662517ab67524d027f4f0a7302c55"
+      },
+      "limites": "Alta cliente con padres y PDO aislados; CIF sólo verifica preservación archivo/campos, sin lectura ni red. SQL real separado.",
+      "clase_phpunit": "correos_cliente/CorreosAltaClienteTest.php",
+      "casos": [
+        "testAltaConCorreosNormalizadosEsAtomica",
+        "testCamposCorreoNoLleganAlModeloClienteNiCambianCif",
+        "testAltaLegacySinCampoCorreoMantieneFlujoNativo",
+        "testAltaConCamposVaciosNoExigePermisoNiTokenNuevo",
+        "testAltaConCorreosRequierePost",
+        "testAltaConCorreosRequiereAmbosPermisos",
+        "testAltaConCorreosRechazaTokensInvalidos",
+        "testListaDuplicadaOMalformadaNoCreaCliente",
+        "testFalloSegundoCorreoRevierteClienteSucursalYPrimerCorreoAntesArtistik",
+        "testFalloClienteRevierteYNoIntentaCorreos",
+        "testTransaccionExternaExitosaSigueBajoControlDelCaller",
+        "testFalloEnTransaccionExternaConservaTrabajoPrevio",
+        "testParserPermiteDiezDireccionesEIgnoraVacios",
+        "testArtistikSinCorreoConservaDatosAdicionales"
       ]
     }
   ],
@@ -1295,7 +1322,7 @@
       "registro": "pruebas/correos_cliente_integracion/registro.json",
       "ejecutor": "pruebas/correos_cliente_integracion/ejecutar.py",
       "obligatoria_antes_commit": true,
-      "casos": 16
+      "casos": 20
     }
   ]
 }

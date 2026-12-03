@@ -9,9 +9,9 @@ try:
  deps=Path(os.environ.get('QA_CSD_DEPS',ROOT)).resolve(strict=True)
  pins=ROOT/'pruebas/csd_integral/infra/engine-pins.json'
  for name,digest in json.loads(pins.read_text()).items():assert hashlib.sha256((engine/name).read_bytes()).hexdigest()==digest,'Motor no coincide con pins'
- sources=[ROOT/'orm/_correos_cliente.php',ROOT/'orm/com_email_cte.php',ROOT/'orm/_email.php',ROOT/'orm/_data_mail.php',ROOT/'orm/fc_receptor_email.php',ROOT/'tools/migrations/_correos_clientes.php',pins]+[x for x in HERE.iterdir()if x.is_file()and x.suffix in ['.py','.php','.json','.md']]
+ sources=[ROOT/'orm/_correos_cliente.php',ROOT/'orm/com_cliente.php',ROOT/'orm/com_email_cte.php',ROOT/'orm/_email.php',ROOT/'orm/_data_mail.php',ROOT/'orm/fc_receptor_email.php',ROOT/'tools/migrations/_correos_clientes.php',pins]+[x for x in HERE.iterdir()if x.is_file()and x.suffix in ['.py','.php','.json','.md']]
  sources += sorted((deps/'vendor/gamboa.martin/administrador/base/orm').glob('*.php'))
- sources += [deps/'vendor/gamboa.martin/comercial/orm/com_email_cte.php',deps/'vendor/gamboa.martin/notificaciones/orm/not_receptor.php',deps/'vendor/gamboa.martin/errores/src/errores.php',ROOT/'pruebas/complemento_orm_real/fixture.php',ROOT/'pruebas/complemento_orm_real/esquema.json']
+ sources += [deps/'vendor/gamboa.martin/comercial/orm/com_email_cte.php',deps/'vendor/gamboa.martin/comercial/orm/com_cliente.php',deps/'vendor/gamboa.martin/comercial/orm/com_sucursal.php',deps/'vendor/gamboa.martin/notificaciones/orm/not_receptor.php',deps/'vendor/gamboa.martin/errores/src/errores.php',ROOT/'pruebas/complemento_orm_real/fixture.php',ROOT/'pruebas/complemento_orm_real/esquema.json']
  hashes={str(x):hashlib.sha256(x.read_bytes()).hexdigest()for x in sources}
  base=Path(os.environ.get('QA_CORREOS_OUTPUT','/tmp/correos-clientes-sql-20261203'));base.mkdir(parents=True,exist_ok=True)
  evidence=Path(tempfile.mkdtemp(prefix='ejecucion-',dir=base));r['evidencia']=str(evidence)

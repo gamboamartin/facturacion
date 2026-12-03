@@ -102,6 +102,8 @@ class controlador_com_cliente extends \gamboamartin\comercial\controllers\contro
     public string $link_correo_cliente = '';
     public string $cliente_correo_error = '';
     public string $cliente_correo_exito = '';
+    private string $cliente_correo_foto_nueva = '';
+    private array $cliente_correo_cumpleanos = [];
 
     private function correo_cliente_puede(string $accion): bool
     {
@@ -754,12 +756,77 @@ class controlador_com_cliente extends \gamboamartin\comercial\controllers\contro
             $this->inputs->input_select_agente_asesor = $input_select_agente_asesor;
         }
 
+        $this->cliente_correo_puede_guardar = $this->correo_cliente_puede('correo')
+            && $this->correo_cliente_puede('guarda_correo_bd');
+        if ($this->cliente_correo_puede_guardar) {
+            if (empty($_SESSION['cliente_correo_token']) || !is_string($_SESSION['cliente_correo_token'])) {
+                $_SESSION['cliente_correo_token'] = bin2hex(random_bytes(32));
+            }
+            $this->cliente_correo_token = $_SESSION['cliente_correo_token'];
+        }
+
         $this->include_inputs_alta = (new generales())->path_base . 'templates/inputs/com_cliente/alta.php';
 
 
         return $r_alta;
     }
-   public function alta_bd(bool $header, bool $ws = false): array|stdClass
+    public function alta_bd(bool $header, bool $ws = false): array|stdClass
+    {
+        $datos_correos = $_POST['cliente_correos_alta'] ?? [];
+        $token = $_POST['cliente_correo_token'] ?? null;
+        unset($_POST['cliente_correos_alta'], $_POST['cliente_correo_token']);
+        try {
+            $direcciones = \gamboamartin\facturacion\models\_correos_cliente::direcciones_alta($datos_correos);
+            if (!$direcciones) return $this->alta_cliente_base($header, $ws);
+            if (($_SERVER['REQUEST_METHOD'] ?? '') !== 'POST'
+                || !$this->correo_cliente_puede('correo') || !$this->correo_cliente_puede('guarda_correo_bd')
+                || !is_string($token) || !is_string($_SESSION['cliente_correo_token'] ?? null)
+                || $_SESSION['cliente_correo_token'] === ''
+                || !hash_equals($_SESSION['cliente_correo_token'], $token)) {
+                http_response_code(403);
+                return $this->errores->error(mensaje:'No tienes autorización para agregar correos. Recarga la página.', data:[]);
+            }
+        } catch (\InvalidArgumentException $e) {
+            return $this->errores->error(mensaje:$e->getMessage(), data:[]);
+        }
+        $externa = $this->link->inTransaction();
+        try {
+            if ($externa) $this->link->exec('SAVEPOINT cliente_alta_correos');
+            else $this->link->beginTransaction();
+            $this->cliente_correo_foto_nueva = '';
+            $this->cliente_correo_cumpleanos = [];
+            $resultado = $this->alta_cliente_base(false, false, $direcciones);
+            if (errores::$error || !is_object($resultado) || !isset($resultado->registro_id)) {
+                throw new \RuntimeException('No se pudo guardar el cliente.');
+            }
+            if ($externa) $this->link->exec('RELEASE SAVEPOINT cliente_alta_correos');
+            else $this->link->commit();
+        } catch (\Throwable $e) {
+            if ($this->link->inTransaction()) {
+                if ($externa) {
+                    $this->link->exec('ROLLBACK TO SAVEPOINT cliente_alta_correos');
+                    $this->link->exec('RELEASE SAVEPOINT cliente_alta_correos');
+                } else $this->link->rollBack();
+            }
+            if ($this->cliente_correo_foto_nueva !== '' && is_file($this->cliente_correo_foto_nueva)) {
+                unlink($this->cliente_correo_foto_nueva);
+            }
+            $this->cliente_correo_cumpleanos = [];
+            return $this->errores->error(mensaje:'No se pudo guardar el cliente con sus correos. Revisa los datos e inténtalo nuevamente.', data:[]);
+        }
+        if ($this->cliente_correo_cumpleanos && !$externa) {
+            $this->notifica_cumpleanos_calendar(...$this->cliente_correo_cumpleanos);
+        }
+        if ($header) $this->retorno_base(registro_id:$resultado->registro_id, result:$resultado, siguiente_view:'modifica', ws:$ws);
+        if ($ws) {
+            header('Content-Type: application/json');
+            echo json_encode($resultado, JSON_THROW_ON_ERROR);
+            exit;
+        }
+        return $resultado;
+    }
+
+    private function alta_cliente_base(bool $header, bool $ws = false, array $direcciones = []): array|stdClass
     {
         $datos_adicionales = [];
         $nombre_cliente = $_POST['razon_social'] ?? '';
@@ -788,6 +855,12 @@ class controlador_com_cliente extends \gamboamartin\comercial\controllers\contro
         }
 
         $com_cliente_id = $r_alta->registro_id;
+        if ($direcciones) {
+            $gestor = new \gamboamartin\facturacion\models\_correos_cliente($this->link);
+            foreach ($direcciones as $direccion) {
+                $gestor->guardar((int)$com_cliente_id, ['operacion'=>'alta','direccion'=>$direccion], participar:true);
+            }
+        }
 
         if (isset($com_agente_id)) {
             $rs = (new com_cliente($this->link))->asigna_agente_al_cliente(
@@ -832,6 +905,7 @@ class controlador_com_cliente extends \gamboamartin\comercial\controllers\contro
                     );
                 }
 
+                if ($direcciones) $this->cliente_correo_foto_nueva = $ruta_destino;
                 $datos_adicionales['foto'] = 'archivos/fotos_clientes/' . $nombre_archivo;
             }
 
@@ -847,12 +921,10 @@ class controlador_com_cliente extends \gamboamartin\comercial\controllers\contro
 
             $fecha_cumpleanos = $datos_adicionales['fecha_cumpleanos'] ?? '';
             if (!empty($fecha_cumpleanos)) {
-                $this->notifica_cumpleanos_calendar(
-                    com_cliente_id: $r_alta->registro_id,
-                    nombre: $nombre_cliente,
-                    fecha_cumpleanos: $fecha_cumpleanos,
-                    accion: 'alta'
-                );
+                $cumpleanos = ['com_cliente_id'=>$r_alta->registro_id, 'nombre'=>$nombre_cliente,
+                    'fecha_cumpleanos'=>$fecha_cumpleanos, 'accion'=>'alta'];
+                if ($direcciones) $this->cliente_correo_cumpleanos = $cumpleanos;
+                else $this->notifica_cumpleanos_calendar(...$cumpleanos);
             }
         }
 

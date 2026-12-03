@@ -2,6 +2,10 @@
 
 Desde las acciones de la lista de Clientes, abre **Correo**, o modifica el cliente y utiliza la tarjeta **Correos para facturación**. Agrega una dirección por registro y actívala o desactívala según corresponda. Guardar no envía mensajes.
 
+En **Nuevo cliente**, la sección opcional **Correos para facturación** permite capturar hasta diez destinatarios con **Agregar otro correo** y **Quitar**. El contador resume las direcciones capturadas; los duplicados se rechazan sin distinguir mayúsculas. Al pulsar **Guardar cliente**, el cliente y todos sus correos se guardan en una misma transacción. Si falla un destinatario, no queda un cliente creado a medias. También funciona la captura de una dirección sin JavaScript.
+
+El bloque requiere los mismos permisos de consulta y escritura de correos. Se conservan las altas sin destinatarios, la precarga por CIF y los campos particulares de cada interfaz. No se requieren permisos adicionales ni nuevas tablas.
+
 La fuente sigue siendo `com_email_cte`. No se mezcla con `com_contacto.correo`, cuya validación tiene otro propósito. Facturas, notas de crédito y complementos nuevos toman los correos activos del cliente. Para documentos existentes se conserva la selección de destinatarios y se administra desde **Agregar correos**; un correo maestro inactivo queda excluido de próximos envíos, incluso si el documento conserva su vínculo. Las notificaciones históricas permanecen intactas.
 
 La desactivación se aplica al preparar nuevos envíos. No cancela ni cambia destinatarios de mensajes previamente preparados o solicitados.

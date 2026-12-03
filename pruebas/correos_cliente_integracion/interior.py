@@ -35,7 +35,9 @@ try:
  call(client,input='CREATE DATABASE qa_csd_integral;')
  pathlib.Path('/tmp/qa-instance-id').write_text('QA-CORREOS-EFIMERO')
  result=call(php+['/tests/escenario.php']);assert result.stderr=='',result.stderr
- cases=json.loads(result.stdout);assert cases['estado']=='PASS_CORREOS_CLIENTE_SQL_CASOS',cases
+ try:cases=json.loads(result.stdout)
+ except ValueError:raise RuntimeError('Salida PHP sin JSON: '+result.stdout[:8000])
+ assert cases['estado']=='PASS_CORREOS_CLIENTE_SQL_CASOS',cases
  report['resultados']=cases
  report['aislamiento_sin_red']=True;report['casos_ejecutados']=cases['casos_ejecutados'];report['estado']='PASS_CORREOS_CLIENTE_INTEGRACION'
 except Exception as e:
