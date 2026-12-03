@@ -39,6 +39,7 @@ Los directorios orientan el reparto, pero no conceden propiedad automática de t
 
 ## Convenciones y límites del proyecto
 
+- En `facturacion3.konsulta.ivitec.mx`, conserva el diseño actualmente desplegado por indicación expresa del usuario (2026-12-03). Las correcciones funcionales no autorizan incorporar cambios visuales de otras interfaces; modifica ese diseño únicamente cuando el usuario lo indique. Consulta `docs/operacion/facturacion3-conservacion-interfaz.md` antes de desplegar allí.
 - Mantén namespaces, nombres y contratos existentes, argumentos nombrados y manejo de errores con `errores::$error` cuando corresponda. Revisa la implementación heredada antes de modificar una clase base.
 - Comprueba el impacto de `_base_system_fc`, `_transacciones_fc`, `_partida` y `_ctl_partida` sobre facturas, notas de crédito y complementos de pago.
 - Conserva `$controlador->inputs`, nombres/IDs de formularios, rutas y selectores usados por JavaScript. Reutiliza jQuery, Bootstrap/selectpicker y DataTables existentes cuando corresponda.
