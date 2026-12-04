@@ -20,7 +20,7 @@ final class _documento
     private array $datos = [];
 
     public function __construct(private readonly ?string $plantilla = null, private readonly ?string $tempDir = null,
-                                private readonly string $perfil = 'finarq') {}
+                                private readonly string $perfil = 'finarq', private readonly ?array $logoEmisor = null) {}
 
     public function render(array $datos): string
     {
@@ -214,6 +214,13 @@ final class _documento
             $logo=dirname(__DIR__,3).'/img/finarq/logo.png';
             if (!is_file($logo)) throw new RuntimeException('No está disponible la marca del formato FINARQ.');
             $this->pdf->Image($logo,166,5,30,26.7);
+        }
+        if ($this->perfil === 'gutell' && $this->logoEmisor !== null) {
+            $caja = \gamboamartin\facturacion\models\_logo_pdf::caja($this->logoEmisor, 30, 26.7);
+            if ($caja['ancho'] > 0 && $caja['alto'] > 0) {
+                $this->pdf->Image($this->logoEmisor['ruta'], 166 + (30 - $caja['ancho']) / 2,
+                    5 + (26.7 - $caja['alto']) / 2, $caja['ancho'], $caja['alto'], $this->logoEmisor['tipo']);
+            }
         }
         $this->celda(15,37,36,4,'Folio',7,true);
         $this->celda(57,37,102,4,'Fecha y hora de emisión',7,true);

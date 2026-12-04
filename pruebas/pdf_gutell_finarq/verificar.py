@@ -7,7 +7,7 @@ out=Path(sys.argv[1] if len(sys.argv)>1 else '/tmp/pdf-gutell-finarq-qa');out.mk
 subprocess.run(['php',str(HERE/'renderizar.php'),str(out)],check=True)
 def cmd(*a):return subprocess.check_output(a,text=True)
 cases=[];checks=0
-for name in ['gutell','gutell_extensa','gutell_pendiente','finarq_cp_multimoneda','finarq_cp_extenso']:
+for name in ['gutell','gutell_extensa','gutell_pendiente','gutell_logo','finarq_cp_multimoneda','finarq_cp_extenso']:
  p=out/(name+'.pdf');text=cmd('pdftotext','-layout',str(p),'-');(out/(name+'.txt')).write_text(text)
  info=cmd('pdfinfo',str(p));assert '612 x 792 pts (letter)' in info;checks+=1
  words=ET.fromstring(cmd('pdftotext','-bbox',str(p),'-'));pages=words.findall('.//{*}page')
@@ -35,5 +35,13 @@ for name in ['gutell','gutell_extensa','gutell_pendiente','finarq_cp_multimoneda
    assert plain.count('DOC-QA36')==2 and len(pages)>2;checks+=1
  subprocess.run(['pdftoppm','-f','1','-singlefile','-scale-to','1200','-png',str(p),str(out/name)],check=True,capture_output=True)
  cases.append({'caso':name,'paginas':len(pages),'sha256':hashlib.sha256(p.read_bytes()).hexdigest()})
+
+# La versión con logo mantiene el texto y agrega exactamente una imagen de marca.
+def imagenes(nombre):
+ return len([l for l in cmd('pdfimages','-list',str(out/(nombre+'.pdf'))).splitlines()[2:] if ' image ' in l])
+assert imagenes('gutell_logo')==imagenes('gutell')+int(cmd('pdfinfo',str(out/'gutell_logo.pdf')).split('Pages:')[1].split()[0])
+assert cmd('pdftotext',str(out/'gutell_logo.pdf'),'-')==cmd('pdftotext',str(out/'gutell.pdf'),'-')
+print('PASS_LOGO_GUTELL')
+
 r={'estado':'PASS_PDF_GUTELL_FINARQ','casos':cases,'comprobaciones':checks,'pac':0,'smtp':0,'bd':0,'limite':'Requiere inspección humana de PNG y páginas extensas; no valida firma fiscal ni XSD.'}
 (out/'resultado.json').write_text(json.dumps(r,ensure_ascii=False,indent=2));print(json.dumps(r,ensure_ascii=False))

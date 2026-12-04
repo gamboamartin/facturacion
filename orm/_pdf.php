@@ -805,7 +805,8 @@ class _pdf
             try {
                 $datos = _datos_pdf_finarq::desde_factura($factura, $modelo_entidad->tabla, $modelo_partida->tabla,
                     $data, $relacionadas, $rf_emisor, $rf_receptor, (string)$cod_postal_receptor, (string)$ruta_qr);
-                $contenido = (new \gamboamartin\facturacion\models\_PDF\finarq\_documento(perfil:$formato_comprobante))->render($datos);
+                $contenido = (new \gamboamartin\facturacion\models\_PDF\finarq\_documento(
+                    perfil:$formato_comprobante, logoEmisor:$formato_comprobante === 'gutell' ? $logo_pdf : null))->render($datos);
                 return $this->entregar_pdf_personalizado($datos, $contenido, $descarga, $guarda, $registro_id,
                     $modelo_entidad->tabla === 'fc_factura' ? 'factura' : 'nota-credito');
             } catch (Throwable $error) {

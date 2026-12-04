@@ -27,3 +27,11 @@ foreach($d['pagos'] as &$pago) {
 }unset($pago);
 file_put_contents($destino.'/finarq_cp_extenso.pdf',(new _documento())->render($d));
 echo "PASS_FIXTURES_GUTELL_FINARQ\n";
+
+// Logo sintético: se conserva la proporción y se repite en las continuaciones.
+$imagen=imagecreatetruecolor(240,80);$fondo=imagecolorallocate($imagen,255,255,255);imagefill($imagen,0,0,$fondo);
+$azul=imagecolorallocate($imagen,16,39,72);imagestring($imagen,5,20,25,'LOGO QA', $azul);
+$rutaLogo=$destino.'/logo-qa.png';imagepng($imagen,$rutaLogo);imagedestroy($imagen);
+$logo=['ruta'=>$rutaLogo,'ancho'=>240,'alto'=>80,'tipo'=>'PNG'];
+$d=$base;$d['tipo_documento']='factura';$d['conceptos'][0]['valor_unitario']='1000.123456';
+file_put_contents($destino.'/gutell_logo.pdf',(new _documento(perfil:'gutell',logoEmisor:$logo))->render($d));
