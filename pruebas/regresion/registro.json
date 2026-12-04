@@ -61,7 +61,7 @@
       "comprobaciones_esperadas": 22,
       "fuentes": {
         "orm/fc_complemento_pago.php": "829a12ab4e33100524d89075305159d04b56629b282295d23b1c55e26318bf7a",
-        "controllers/controlador_fc_complemento_pago.php": "ffbc40c8426883579dcc799b6cdce193f76dc5967f80ed8b72fb6f170f51a59f"
+        "controllers/controlador_fc_complemento_pago.php": "4b9f00df85af0712702a37d21546c04c91b040f8c68293a864a4cbdc58a6089e"
       },
       "limites": "Contratos unitarios aislados; no certifica persistencia, HTML, SQL, herencia real completa ni operaciones fiscales.",
       "clase_phpunit": "fc_complemento_pago/ComplementoPagoTest.php",
@@ -718,7 +718,7 @@
       "fuentes": {
         "orm/_pdf.php": "39c782c5f07a4e9b772f89357a845444eb4ee0f9424416355f4e34c411c8d9c9",
         "controllers/_doctos.php": "45f6ae41dac466c731c1df4311ce20d14858bcfb96771d38ebc137e6870753c2",
-        "controllers/controlador_fc_complemento_pago.php": "ffbc40c8426883579dcc799b6cdce193f76dc5967f80ed8b72fb6f170f51a59f",
+        "controllers/controlador_fc_complemento_pago.php": "4b9f00df85af0712702a37d21546c04c91b040f8c68293a864a4cbdc58a6089e",
         "orm/_formato_pdf_complemento.php": "e6f98163e4ac1098e003aea45fde5dd153772f41990b2f57889615da79b74ae4",
         "orm/_datos_pdf_complemento.php": "c7d5a983c3dcd327353ad31f57009092032a1e8361283f0abf306ee5271b2a23",
         "orm/_formato_pdf_comprobante.php": "8a39e91038eadb2e84e22acd08faa6182b9cda9a2ab30e66133039df965b0fbd"
@@ -1365,6 +1365,23 @@
       "clase_phpunit": "pdf_finarq/MontosArtistikTest.php",
       "casos": [
         "testTotalConFondoMonetarioConservaImporteConLetraSinVariableIndefinida"
+      ]
+    },
+    {
+      "id": "pdf_controlador_complemento_dispatch",
+      "ejecutor": "ejecutar_phpunit.py",
+      "comprobaciones_esperadas": 4,
+      "fuentes": {
+        "controllers/controlador_fc_complemento_pago.php": "4b9f00df85af0712702a37d21546c04c91b040f8c68293a864a4cbdc58a6089e",
+        "orm/_formato_pdf_complemento.php": "e6f98163e4ac1098e003aea45fde5dd153772f41990b2f57889615da79b74ae4"
+      },
+      "limites": "Método real del controlador con padre/renderizador simulados; acredita dispatch y banderas, no renderer PDF real, BD ni envío. Estándar se detiene explícitamente al llegar a datos_reporte para impedir exit/Dompdf.",
+      "clase_phpunit": "pdf_controlador_cp/GeneraPdfComplementoTest.php",
+      "casos": [
+        "testFinarqDelegaAlPadreConTodasLasBanderasSinReporteDompdf",
+        "testEstandarConservaLaRutaDatosReporteAnterior",
+        "testAguabanConservaElRenderizadorPersonalizado",
+        "testGuardarSinDescargaConservaLaDelegacionComunParaCadaFormato"
       ]
     }
   ],

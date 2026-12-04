@@ -509,6 +509,9 @@ class controlador_fc_complemento_pago extends _base_system_fc {
         if ($guarda && !$descarga) {
             return parent::genera_pdf(header: $header, ws: $ws, descarga: false, guarda: true);
         }
+        if ($formato === 'finarq') {
+            return parent::genera_pdf(header: $header, ws: $ws, descarga: $descarga, guarda: $guarda);
+        }
         if ($formato === 'aguaban') {
             $resultado = (new \gamboamartin\facturacion\models\_pdf())->pdf_complemento_pago_aguaban(
                 descarga: $descarga, guarda: $guarda, link: $this->link, registro_id: $this->registro_id);
