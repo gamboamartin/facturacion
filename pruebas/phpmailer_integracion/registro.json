@@ -1,0 +1,35 @@
+{
+  "id": "phpmailer_integracion",
+  "tipo": "smtp_local_real_tls_sin_bd_pac_ni_red_externa",
+  "version": "7.4.1",
+  "release_commit": "4ddb1d8485a4216f8a97beaf185361669c619dc2",
+  "casos": [
+    "wrapper_smtps_login_mime_adjuntos_cc_bcc",
+    "wrapper_starttls_login",
+    "api_smtps_plain_multiples_to",
+    "wrapper_auth_rechazada_error_manejado",
+    "wrapper_rcpt_rechazado_error_manejado",
+    "wrapper_certificado_no_confiado",
+    "wrapper_adjunto_ausente",
+    "wrapper_destinatario_invalido",
+    "api_starttls_no_disponible_sin_fallback",
+    "api_starttls_plaintext_inyectado_rechazado",
+    "api_mime_type_no_inyecta_encabezados",
+    "api_nombre_adjunto_comillas_barra_invertida"
+  ],
+  "casos_previstos": 12,
+  "fuentes": [
+    "vendor/phpmailer/phpmailer/src/PHPMailer.php",
+    "vendor/phpmailer/phpmailer/src/SMTP.php",
+    "vendor/phpmailer/phpmailer/src/Exception.php",
+    "vendor/gamboa.martin/notificaciones/src/_mail.php",
+    "vendor/gamboa.martin/errores/src/errores.php"
+  ],
+  "limites": "SMTP ficticio exclusivo 127.0.0.1 con TLS verificado y certificados efímeros; sin correo real, BD, PAC ni configuración privada. Cubre wrapper con un TO y API PHPMailer con varios TO; no certifica credenciales ni conectividad de proveedores SMTP productivos.",
+  "release_source_sha256": {
+    "PHPMailer.php": "866479abae77a7f37372adad4f9b2cce24b406bc983ce8d4f5af12ee7680ef8d",
+    "SMTP.php": "85e9734d716e68e74221a5915c3ff9af272db6967acd287f6b07f4b272a549dd",
+    "Exception.php": "22ab858ae438d98f58f41f38ad2191d1b0d59570aebea0463a7948cfae1021b7"
+  },
+  "version_constant_upstream": "7.4.1"
+}

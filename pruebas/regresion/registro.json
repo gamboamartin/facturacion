@@ -1621,6 +1621,14 @@
       "ejecutor": "pruebas/pdf_gutell_finarq/verificar.py",
       "obligatoria_antes_commit": true,
       "casos": 5
+    },
+    {
+      "id": "phpmailer_integracion",
+      "tipo": "smtp_local_tls_verificado_sin_correo_externo_ni_bd",
+      "registro": "pruebas/phpmailer_integracion/registro.json",
+      "ejecutor": "pruebas/phpmailer_integracion/ejecutar.py",
+      "obligatoria_antes_commit": true,
+      "casos": 12
     }
   ]
 }
