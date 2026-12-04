@@ -15,9 +15,10 @@ final class GeneraPdfComplementoTest extends TestCase {
   };
   $this->ctl->conf_generales=(object)['formato_pdf_complemento_pago'=>'finarq'];
   $this->ctl->link=new class extends PDO{public function __construct(){}};
-  \gamboamartin\errores\errores::$error=false;\gamboamartin\facturacion\models\_pdf::$llamadas=[];
+  \gamboamartin\facturacion\models\ModeloPdfCP::$creados=[];\gamboamartin\errores\errores::$error=false;\gamboamartin\facturacion\models\_pdf::$llamadas=[];
  }
  public function testFinarqDelegaAlPadreConTodasLasBanderasSinReporteDompdf():void {
+  self::assertFalse(isset($this->ctl->modelo_documento));self::assertSame([],\gamboamartin\facturacion\models\ModeloPdfCP::$creados);
   foreach([false,true]as$header)foreach([false,true]as$ws)foreach([false,true]as$descarga)foreach([false,true]as$guarda){
    $flags=compact('header','ws','descarga','guarda');$resultado=$this->ctl->genera_pdf(...$flags);
    self::assertSame(['ruta'=>'PADRE','flags'=>$flags],$resultado);

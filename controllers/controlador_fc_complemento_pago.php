@@ -506,10 +506,8 @@ class controlador_fc_complemento_pago extends _base_system_fc {
             $this->retorno_error(mensaje: $error->getMessage(), data: [], header: $header, ws: $ws);
             return;
         }
-        if ($guarda && !$descarga) {
-            return parent::genera_pdf(header: $header, ws: $ws, descarga: false, guarda: true);
-        }
-        if ($formato === 'finarq') {
+        if (($guarda && !$descarga) || $formato === 'finarq') {
+            $this->inicializa_modelos_pdf();
             return parent::genera_pdf(header: $header, ws: $ws, descarga: $descarga, guarda: $guarda);
         }
         if ($formato === 'aguaban') {
@@ -526,6 +524,21 @@ class controlador_fc_complemento_pago extends _base_system_fc {
         $this->genera_pdf_dompdf(datos: $datos);
 
         exit;
+    }
+
+    /** Prepara las dependencias de la descarga sin depender de otra acción del controlador. */
+    private function inicializa_modelos_pdf(): void
+    {
+        $this->modelo_entidad = new fc_complemento_pago(link: $this->link);
+        $this->modelo_documento = new fc_complemento_pago_documento(link: $this->link);
+        $this->modelo_partida = new fc_partida_cp(link: $this->link);
+        $this->modelo_predial = new fc_cuenta_predial_cp(link: $this->link);
+        $this->modelo_relacion = new fc_relacion_cp(link: $this->link);
+        $this->modelo_relacionada = new fc_complemento_pago_relacionada(link: $this->link);
+        $this->modelo_retencion = new fc_retenido_cp(link: $this->link);
+        $this->modelo_traslado = new fc_traslado_cp(link: $this->link);
+        $this->modelo_sello = new fc_cfdi_sellado_cp(link: $this->link);
+        $this->modelo_uuid_ext = new fc_uuid_cp(link: $this->link);
     }
 
     public function datos_reporte()
