@@ -237,4 +237,16 @@ final class EntregaPdfComplementoTest extends TestCase
         self::assertSame(\gamboamartin\facturacion\models\_PDF\finarq\_documento::$contenido,file_get_contents($ruta));unlink($ruta);
     }
 
+
+    public function testComplementoGutellDescargaYGuardaSinRendererAnterior():void
+    {
+        generales::$formato='gutell';$a=$this->argumentos();$a['descarga']=true;$a['guarda']=false;
+        \gamboamartin\facturacion\models\_PDF\finarq\_documento::$perfiles=[];
+        ob_start();try{$nombre=(new _pdf())->pdf(...$a);$bytes=ob_get_contents();}finally{ob_end_clean();}
+        self::assertSame(\gamboamartin\facturacion\models\_PDF\finarq\_documento::$contenido,$bytes);
+        self::assertSame(['gutell'],\gamboamartin\facturacion\models\_PDF\finarq\_documento::$perfiles);
+        self::assertSame(0,_complemento_pago::$llamadas);self::assertSame(0,$a['modelo_entidad']->consultas);
+        $this->guardarDocumento();$archivo=\gamboamartin\documento\models\doc_documento::$archivos[0]['file'];
+        self::assertFileDoesNotExist($archivo['tmp_name']);self::assertFalse(errores::$error);
+    }
 }

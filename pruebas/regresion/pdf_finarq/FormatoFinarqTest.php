@@ -16,4 +16,8 @@ final class FormatoFinarqTest extends TestCase
  public function testRutaArbitrariaNoEsUnFormatoPermitido():void{
   $this->expectException(InvalidArgumentException::class);_formato_pdf_complemento::seleccionar((object)['formato_pdf_complemento_pago'=>'../finarq']);
  }
+ public function testGutellComplementoEsExplicitoYSinCambiarPredeterminado():void{
+  self::assertSame('gutell',_formato_pdf_complemento::seleccionar((object)['formato_pdf_complemento_pago'=>'gutell','proyecto_custom_pdf'=>'aguaban']));
+  self::assertSame('estandar',_formato_pdf_complemento::seleccionar((object)['formato_pdf_factura'=>'gutell']));
+ }
 }

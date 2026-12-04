@@ -35,3 +35,14 @@ $rutaLogo=$destino.'/logo-qa.png';imagepng($imagen,$rutaLogo);imagedestroy($imag
 $logo=['ruta'=>$rutaLogo,'ancho'=>240,'alto'=>80,'tipo'=>'PNG'];
 $d=$base;$d['tipo_documento']='factura';$d['conceptos'][0]['valor_unitario']='1000.123456';
 file_put_contents($destino.'/gutell_logo.pdf',(new _documento(perfil:'gutell',logoEmisor:$logo))->render($d));
+
+foreach(['gutell_nc','gutell_nc_extensa'] as $caso){
+ $d=$base;$d['tipo_documento']='nota_credito';$d['conceptos'][0]['valor_unitario']='1000.123456';
+ if($caso==='gutell_nc_extensa')for($i=2;$i<=60;$i++){$c=$d['conceptos'][0];$c['descripcion']='CONCEPTO-QA-'.$i.' '.str_repeat('Servicio dinámico con información extensa. ',6);$d['conceptos'][]=$c;}
+ file_put_contents($destino.'/'.$caso.'.pdf',(new _documento(perfil:'gutell',logoEmisor:$logo))->render($d));
+}
+foreach(['gutell_cp_multimoneda','gutell_cp_extenso'] as $caso){
+ $d=_datos_pdf_complemento::desde_xml($xml);
+ if($caso==='gutell_cp_extenso')foreach($d['pagos']as&$pago){$original=$pago['doctos'][0];$pago['doctos']=[];for($i=1;$i<=36;$i++){$row=$original;$row['folio']='DOC-QA-'.$i;$pago['doctos'][]=$row;}}unset($pago);
+ file_put_contents($destino.'/'.$caso.'.pdf',(new _documento(perfil:'gutell',logoEmisor:$logo))->render($d));
+}

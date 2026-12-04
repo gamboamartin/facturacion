@@ -714,7 +714,7 @@
     {
       "id": "pdf_complemento_entrega",
       "ejecutor": "ejecutar_phpunit.py",
-      "comprobaciones_esperadas": 21,
+      "comprobaciones_esperadas": 22,
       "fuentes": {
         "orm/_pdf.php": "39c782c5f07a4e9b772f89357a845444eb4ee0f9424416355f4e34c411c8d9c9",
         "controllers/_doctos.php": "45f6ae41dac466c731c1df4311ce20d14858bcfb96771d38ebc137e6870753c2",
@@ -746,7 +746,8 @@
         "testComplementoFinarqRegistraCopiaYRetiraIntermedio",
         "testOptInFinarqFacturaTienePrioridadSobreProyectoAguaban",
         "testFacturaYNotaFinarqGuardanMismosBytesConPrefijoYRetiranIntermedio",
-        "testGutellExplicitoLlegaAlRendererDeFacturaSinCambiarNota"
+        "testGutellExplicitoLlegaAlRendererDeFacturaSinCambiarNota",
+        "testComplementoGutellDescargaYGuardaSinRendererAnterior"
       ]
     },
     {
@@ -956,7 +957,7 @@
     {
       "id": "pdf_finarq_selector",
       "ejecutor": "ejecutar_phpunit.py",
-      "comprobaciones_esperadas": 3,
+      "comprobaciones_esperadas": 4,
       "fuentes": {
         "orm/_formato_pdf_complemento.php": "e6f98163e4ac1098e003aea45fde5dd153772f41990b2f57889615da79b74ae4"
       },
@@ -965,7 +966,8 @@
       "casos": [
         "testComplementoFinarqEsExplicitoIndependienteDelProyectoAnterior",
         "testValoresPredeterminadosYAguabanNoCambianPorSelectorFactura",
-        "testRutaArbitrariaNoEsUnFormatoPermitido"
+        "testRutaArbitrariaNoEsUnFormatoPermitido",
+        "testGutellComplementoEsExplicitoYSinCambiarPredeterminado"
       ]
     },
     {
@@ -1332,7 +1334,7 @@
         "testOverridesPorModuloSonIndependientesYEstandarEsExplicito",
         "testDefaultYValoresLegacyDesconocidosConservanFallback",
         "testValorExplicitoInvalidoNoSeInterpretaComoRutaOClase",
-        "testGutellNoEsUnFormatoDeNotaCredito",
+        "testGutellNotaCreditoRequiereSeleccionExplicita",
         "testNullOVacioExplicitoUsanLaConfiguracionHeredada"
       ]
     },
