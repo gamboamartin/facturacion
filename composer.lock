@@ -4,7 +4,7 @@
         "Read more about it at https://getcomposer.org/doc/01-basic-usage.md#installing-dependencies",
         "This file is @generated automatically"
     ],
-    "content-hash": "a3d535958448a54f8d1d55b7ef4c0f5f",
+    "content-hash": "0a917f8f03ced47f6c1d6106558b3a67",
     "packages": [
         {
             "name": "bacon/bacon-qr-code",
@@ -1201,16 +1201,11 @@
         {
             "name": "gamboa.martin/compresor",
             "version": "v6.0.0",
-            "source": {
-                "type": "git",
-                "url": "https://github.com/gamboamartin/compresor.git",
-                "reference": "f2275617c6280c92873a5bc761b6cea7cd9066c0"
-            },
             "dist": {
                 "type": "zip",
-                "url": "https://api.github.com/repos/gamboamartin/compresor/zipball/f2275617c6280c92873a5bc761b6cea7cd9066c0",
+                "url": "https://paquetes.ivitec.mx/dist/gamboa-martin/compresor/gamboa-martin-compresor-f2275617c6280c92873a5bc761b6cea7cd9066c0-zip-a53878.zip",
                 "reference": "f2275617c6280c92873a5bc761b6cea7cd9066c0",
-                "shasum": ""
+                "shasum": "5bb754413bcc15d375f317744cc9b484bcae619b"
             },
             "require": {
                 "ext-imagick": "*",
@@ -1224,12 +1219,11 @@
             "type": "library",
             "autoload": {
                 "psr-4": {
-                    "config\\": "config/",
                     "gamboamartin\\compresor\\": "src/",
-                    "gamboamartin\\compresor\\tests\\": "tests/"
+                    "gamboamartin\\compresor\\tests\\": "tests/",
+                    "config\\": "config/"
                 }
             },
-            "notification-url": "https://packagist.org/downloads/",
             "license": [
                 "GPL-3.0-or-later"
             ],
@@ -1240,12 +1234,7 @@
                 }
             ],
             "description": "Compresor de pdf tanto en calidad como en zip",
-            "support": {
-                "issues": "https://github.com/gamboamartin/compresor/issues",
-                "source": "https://github.com/gamboamartin/compresor/tree/v6.0.0"
-            },
-            "time": "2024-03-22T18:59:56+00:00",
-            "published-time": "2024-03-22T19:00:24+00:00"
+            "published-time": "2026-12-04T22:04:49+00:00"
         },
         {
             "name": "gamboa.martin/configuraciones",
