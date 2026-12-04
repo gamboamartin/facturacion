@@ -38,9 +38,9 @@ final class FormatoComprobanteTest extends TestCase
             self::assertInstanceOf(InvalidArgumentException::class,$error);
         }
     }
-    public function testGutellNoEsUnFormatoDeNotaCredito():void {
-        $this->expectException(InvalidArgumentException::class);
-        _formato_pdf_comprobante::seleccionar((object)['formato_pdf_nota_credito'=>'gutell'],'fc_nota_credito');
+    public function testGutellNotaCreditoRequiereSeleccionExplicita():void {
+        self::assertSame('gutell',_formato_pdf_comprobante::seleccionar((object)['formato_pdf_nota_credito'=>'gutell'],'fc_nota_credito'));
+        self::assertSame('estandar',_formato_pdf_comprobante::seleccionar((object)['formato_pdf_factura'=>'gutell'],'fc_nota_credito'));
     }
     public function testNullOVacioExplicitoUsanLaConfiguracionHeredada():void {
         foreach([null,'','  ']as$valor)self::assertSame('finarq',_formato_pdf_comprobante::seleccionar(

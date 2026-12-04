@@ -176,7 +176,7 @@ class _doctos{
             'fc_factura' => 'factura', 'fc_nota_credito' => 'nota-credito', default => 'complemento',
         };
         $formato_propio = $modelo_entidad->tabla === 'fc_complemento_pago'
-            ? in_array(\gamboamartin\facturacion\models\_formato_pdf_complemento::seleccionar($general), ['aguaban', 'finarq'], true)
+            ? in_array(\gamboamartin\facturacion\models\_formato_pdf_complemento::seleccionar($general), ['aguaban', 'finarq', 'gutell'], true)
             : (in_array($modelo_entidad->tabla, ['fc_factura', 'fc_nota_credito'], true)
                 && in_array(\gamboamartin\facturacion\models\_formato_pdf_comprobante::seleccionar($general,$modelo_entidad->tabla), ['finarq','gutell'],true));
         $intermedio = is_string($pdf) && $guarda && !$descarga && $formato_propio

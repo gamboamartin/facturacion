@@ -506,7 +506,7 @@ class controlador_fc_complemento_pago extends _base_system_fc {
             $this->retorno_error(mensaje: $error->getMessage(), data: [], header: $header, ws: $ws);
             return;
         }
-        if (($guarda && !$descarga) || $formato === 'finarq') {
+        if (($guarda && !$descarga) || in_array($formato, ['finarq','gutell'], true)) {
             $this->inicializa_modelos_pdf();
             return parent::genera_pdf(header: $header, ws: $ws, descarga: $descarga, guarda: $guarda);
         }

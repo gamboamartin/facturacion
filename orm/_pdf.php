@@ -633,8 +633,10 @@ class _pdf
         try {
             $config = new generales();
             $datos = (new _datos_pdf_complemento())->cargar($link, $registro_id, $config->path_base);
-            $contenido = $formato === 'finarq'
-                ? (new \gamboamartin\facturacion\models\_PDF\finarq\_documento())->render($datos)
+            $logo = $formato === 'gutell'
+                ? (new _logo_pdf())->para_rfc($link, (string)($datos['emisor']['rfc'] ?? '')) : null;
+            $contenido = in_array($formato, ['finarq','gutell'], true)
+                ? (new \gamboamartin\facturacion\models\_PDF\finarq\_documento(perfil:$formato, logoEmisor:$logo))->render($datos)
                 : (new \gamboamartin\facturacion\models\_PDF\aguaban\_complemento_pago())->render($datos);
             return $this->entregar_pdf_personalizado($datos, $contenido, $descarga, $guarda, $registro_id, 'complemento');
         } catch (Throwable $error) {
@@ -720,7 +722,7 @@ class _pdf
                 if ($formato === 'aguaban') {
                     return $this->pdf_complemento_pago_aguaban($descarga, $guarda, $link, $registro_id);
                 }
-                if ($formato === 'finarq') {
+                if (in_array($formato, ['finarq','gutell'], true)) {
                     return $this->pdf_complemento_personalizado($descarga, $guarda, $link, $registro_id, $formato);
                 }
             } catch (\InvalidArgumentException $error) {

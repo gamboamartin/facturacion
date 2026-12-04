@@ -59,7 +59,7 @@ namespace gamboamartin\facturacion\models {
         public function registro(int $registro_id,bool $retorno_obj):\stdClass{return (object)[$this->tabla.'_folio'=>'000042'];}
     }
     class _partida {public string $tabla='fc_partida';} class _cuenta_predial {} class _relacion {} class _relacionada {} class _data_impuestos {} class _sellado {public string $tabla='fc_cfdi_sellado';public function filtro_and(...$args):\stdClass{return(object)['n_registros'=>0];}} class _uuid_ext {}
-    class _logo_pdf {public function para_empresa(...$args):array{return ['ruta'=>''];}}
+    class _logo_pdf {public function para_empresa(...$args):array{return ['ruta'=>''];}public function para_rfc(...$args):?array{return null;}}
     class _datos_pdf_complemento {
         public static function folio(mixed$s,mixed$f):string{$s=trim((string)$s);$f=trim((string)$f);return$s!==''&&!str_starts_with($f,$s.'-')?$s.'-'.$f:$f;}
         public static array $porId=[];

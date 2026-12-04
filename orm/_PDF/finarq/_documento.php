@@ -25,8 +25,7 @@ final class _documento
     public function render(array $datos): string
     {
         $tipo = $datos['tipo_documento'] ?? 'complemento_pago';
-        if (!in_array($this->perfil,['finarq','gutell'],true)
-            || ($this->perfil === 'gutell' && $tipo !== 'factura')) {
+        if (!in_array($this->perfil,['finarq','gutell'],true)) {
             throw new \InvalidArgumentException('El perfil PDF no corresponde al comprobante.');
         }
         $this->datos=$datos;
@@ -208,7 +207,7 @@ final class _documento
         $this->pdf->AddPage();
         $this->pdf->SetFillColor(255,255,255);
         $this->pdf->Rect(0,0,216,280,'F');
-        $this->celda(15,15,140,4,$this->datos['tipo_documento'] === 'factura' ? 'COMPROBANTE DE INGRESO' : 'COMPROBANTE DE PAGO',6.4,true,'L',[16,39,72]);
+        $this->celda(15,15,140,4,match ($this->datos['tipo_documento']) { 'factura'=>'COMPROBANTE DE INGRESO', 'nota_credito'=>'COMPROBANTE DE EGRESO', default=>'COMPROBANTE DE PAGO' },6.4,true,'L',[16,39,72]);
         $this->celda(15,23,148,11,$this->nombre(),$this->datos['tipo_documento'] === 'factura'?23:21);
         if ($this->perfil === 'finarq') {
             $logo=dirname(__DIR__,3).'/img/finarq/logo.png';

@@ -17,7 +17,7 @@ final class _formato_pdf_comprobante
         if (!is_string($valor)) throw new InvalidArgumentException('El formato PDF del comprobante no es válido.');
         $valor = trim($valor);
         if ($valor !== '') {
-            $opciones = $tabla === 'fc_factura' ? ['gutell','finarq','aguaban','estandar'] : ['finarq','aguaban','estandar'];
+            $opciones = $tabla === 'fc_factura' ? ['gutell','finarq','aguaban','estandar'] : ['gutell','finarq','aguaban','estandar'];
             if (!in_array($valor,$opciones,true)) throw new InvalidArgumentException('El formato PDF del comprobante no está disponible.');
             return $valor;
         }
