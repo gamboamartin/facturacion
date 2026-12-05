@@ -11,14 +11,15 @@ use Throwable;
 /** Exclusión compartida y evidencia durable: un envío incierto nunca se reintenta solo. */
 final class _timbrado_guardia
 {
-    private const RECHAZOS_CONFIRMADOS = ['CFDI40130', 'CFDI40145'];
     private bool $esquema_validado = false;
     private int $factura_activa = 0;
     private int $csd_activo = 0;
     private string $intento = '';
+    private readonly _timbrado_historial $historial;
 
     public function __construct(private readonly PDO $link)
     {
+        $this->historial = new _timbrado_historial($link);
     }
 
     public function ejecutar(int $facturaId, callable $operacion): mixed
@@ -32,7 +33,7 @@ final class _timbrado_guardia
         if (!is_string($base) || $base === '') {
             throw new RuntimeException('No se pudo identificar la base de facturación.');
         }
-        $cerrojo = 'fc_timbra_'.substr(hash('sha256', $base.':'.$facturaId), 0, 52);
+        $cerrojo = $this->nombre_bloqueo($base, $facturaId);
         if ((int)$this->consulta('SELECT GET_LOCK(?, 0)', [$cerrojo])->fetchColumn() !== 1) {
             throw new RuntimeException('Esta factura se está procesando; consulte su resultado antes de intentar nuevamente.');
         }
@@ -129,6 +130,8 @@ final class _timbrado_guardia
         if ($this->identidad_local($id, $factura)['existe']) {
             throw new RuntimeException('La factura ya tiene evidencia fiscal local; no se realizará otro envío.');
         }
+        $this->historial->registrar($id, array_replace($this->leer($id), ['estado' => 'enviado',
+            'codigo' => 'ENVIO_INICIADO', 'mensaje' => 'Se inició el envío al PAC.']), 'envio_preparado');
         if ($this->consulta("UPDATE fc_timbrado_intento SET estado = 'enviado', codigo = 'ENVIO_INICIADO', "
             ."mensaje = 'Se inició el envío al PAC.', fecha_update = CURRENT_TIMESTAMP "
             ."WHERE factura_id = ? AND intento = ? AND estado = 'preparando'", [$id, $this->intento])->rowCount() !== 1) {
@@ -144,6 +147,8 @@ final class _timbrado_guardia
             ? $respuesta->xml_sellado : null;
         if ($xml !== null && $xml !== '') {
             $uuid = $this->uuid_xml($xml);
+            $this->historial->registrar($id, $this->leer($id), 'respuesta_pac', 0,
+                _timbrado_evidencia::clasificar($respuesta, $error));
             $this->guardar(
                 $uuid === '' ? 'revision_requerida' : 'aceptado', $uuid,
                 $uuid === '' ? 'RESPUESTA_NO_VERIFICADA' : 'PAC_ACEPTADO',
@@ -155,17 +160,16 @@ final class _timbrado_guardia
             }
             return;
         }
-        // Contrato concreto de xml_cfdi_4::timbra: error del PAC con resultado
-        // posicional [0]=Error, [6]=código confirmado de rechazo. La forma CFDIxxxxx
-        // por sí sola no prueba rechazo; no buscar texto en JSON/XML/errores anidados.
-        $datos = is_array($respuesta) && !empty($respuesta['error']) ? ($respuesta['data'] ?? null) : null;
-        $codigo = is_array($datos) ? ($datos[6] ?? null) : null;
-        if ($error && is_array($datos) && ($datos[0] ?? null) === 'Error' && is_string($codigo)
-            && in_array($codigo, self::RECHAZOS_CONFIRMADOS, true)) {
+        $evidencia = _timbrado_evidencia::clasificar($respuesta, $error);
+        $this->historial->registrar($id, $this->leer($id), 'respuesta_pac', 0, $evidencia);
+        // Mantener los rechazos fiscales ya tipificados: no se amplía su reintento automático.
+        if ($evidencia['confirmado_no_emitido'] && in_array($evidencia['codigo_pac'], ['CFDI40130', 'CFDI40145'], true)) {
+            $codigo = $evidencia['codigo_pac'];
             $this->guardar('rechazado', '', $codigo, 'El PAC rechazó el comprobante ('.$codigo.').');
             return;
         }
-        $this->guardar('revision_requerida', '', 'RESPUESTA_INCIERTA', 'No se pudo confirmar el resultado del envío al PAC.');
+        $codigo = $evidencia['codigo_pac'] !== '' ? $evidencia['codigo_pac'] : 'RESPUESTA_INCIERTA';
+        $this->guardar('revision_requerida', '', $codigo, 'La respuesta del PAC debe revisarse antes de otro intento.');
         throw new RuntimeException('La respuesta del PAC requiere revisión; no se reenviará el comprobante.');
     }
 
@@ -183,11 +187,114 @@ final class _timbrado_guardia
         return array_intersect_key($estado, array_flip(['estado', 'uuid', 'codigo', 'mensaje']));
     }
 
+    /** Solo consulta identidad local y evidencia ya recibida; nunca llama al PAC ni altera un CFDI. */
+    public function revisar(int $facturaId): array
+    {
+        $this->autocommit();
+        $this->esquema();
+        return $this->con_bloqueo_revision($facturaId, fn (): array => $this->revision($facturaId));
+    }
+
+    /** El controlador debe verificar lista+timbra_xml, usuario activo y CSRF antes de invocar. */
+    public function reinicializar(int $facturaId, string $intentoEsperado, int $usuarioId): array
+    {
+        if ($usuarioId <= 0 || preg_match('/\A[0-9a-f]{32}\z/D', $intentoEsperado) !== 1) {
+            throw new RuntimeException('La recuperación requiere un usuario y un intento válidos.');
+        }
+        $this->autocommit();
+        $this->esquema();
+        return $this->con_bloqueo_revision($facturaId, function () use ($facturaId, $intentoEsperado, $usuarioId): array {
+            $factura = $this->factura($facturaId);
+            return (new bloqueo_uso_csd($this->link))->ejecutar((int)$factura['fc_csd_id'], function () use ($facturaId, $intentoEsperado, $usuarioId, $factura): array {
+                if ((int)$this->factura($facturaId)['fc_csd_id'] !== (int)$factura['fc_csd_id']) {
+                    throw new RuntimeException('Cambió el CSD; revise nuevamente el intento.');
+                }
+                $revision = $this->revision($facturaId);
+                if (!hash_equals($revision['intento'], $intentoEsperado)) {
+                    throw new RuntimeException('El intento cambió; vuelva a consultar antes de continuar.');
+                }
+                if (!$revision['puede_reinicializar']) {
+                    throw new RuntimeException('No existe evidencia inequívoca de rechazo sin emisión; el intento no se reinicializó.');
+                }
+                $anterior = $this->leer($facturaId);
+                $this->historial->registrar($facturaId, $anterior, 'reinicio_autorizado', $usuarioId, $revision['evidencia']);
+                $q = $this->consulta("UPDATE fc_timbrado_intento SET estado='preparando',codigo='REINICIO_MANUAL', "
+                    ."mensaje='Se autorizó preparar un nuevo intento manual; no se envió al PAC.',fecha_update=CURRENT_TIMESTAMP "
+                    ."WHERE factura_id=? AND intento=? AND estado='revision_requerida' AND uuid='' AND xml_respuesta IS NULL",
+                    [$facturaId, $intentoEsperado]);
+                if ($q->rowCount() !== 1) {
+                    throw new RuntimeException('El intento cambió; no se habilitó el reenvío.');
+                }
+                return array_replace($this->revision($facturaId), ['reinicializado' => true]);
+            });
+        });
+    }
+
+    private function revision(int $id): array
+    {
+        $factura = $this->factura($id);
+        $actual = $this->leer($id);
+        $local = $this->identidad_local($id, $factura);
+        $xml = $this->consulta('SELECT xml_respuesta FROM fc_timbrado_intento WHERE factura_id=?', [$id])->fetchColumn();
+        $evidencia = $actual === null ? null : $this->historial->respuesta($id, $actual['intento']);
+        $evidencia ??= ['confirmado_no_emitido' => false, 'codigo_pac' => '', 'huella_respuesta' => '', 'origen' => 'sin_evidencia'];
+        $puede = $actual !== null && $actual['estado'] === 'revision_requerida' && $actual['uuid'] === ''
+            && !$local['existe'] && ($xml === null || $xml === false) && $evidencia['confirmado_no_emitido'];
+        $motivo = $puede ? 'El PAC confirmó rechazo sin emisión. Puede habilitar un nuevo intento manual.'
+            : 'Revise estado y evidencia. Sin confirmación inequívoca no se permite otro envío.';
+        if ($actual !== null && $actual['estado'] === 'rechazado' && $evidencia['confirmado_no_emitido']
+            && !$local['existe'] && $actual['uuid'] === '' && ($xml === null || $xml === false)) {
+            $motivo = 'Rechazo confirmado por el PAC; corrija la causa y realice un nuevo intento manual. No necesita reinicializar.';
+        }
+        if ($local['existe'] || ($actual['uuid'] ?? '') !== '' || ($xml !== null && $xml !== false)) {
+            $motivo = 'Existe identidad o respuesta fiscal; requiere conciliación y no se permite reiniciar.';
+        }
+        return ['factura_id' => $id, 'intento' => $actual['intento'] ?? '', 'estado' => $actual['estado'] ?? 'sin_intento',
+            'uuid' => !empty($actual['uuid']) ? $actual['uuid'] : $local['uuid'], 'codigo' => $actual['codigo'] ?? '', 'mensaje' => $actual['mensaje'] ?? '',
+            'ocupada' => false, 'puede_reinicializar' => $puede, 'motivo' => $motivo,
+            'evidencia' => $evidencia, 'historial' => $this->historial->listar($id)];
+    }
+
+    private function con_bloqueo_revision(int $id, callable $operacion): array
+    {
+        if ($id <= 0 || $this->factura_activa !== 0) {
+            throw new RuntimeException('La revisión requiere una factura válida y una operación independiente.');
+        }
+        $base = $this->consulta('SELECT DATABASE()')->fetchColumn();
+        if (!is_string($base) || $base === '') {
+            throw new RuntimeException('No se pudo identificar la base de facturación.');
+        }
+        $cerrojo = $this->nombre_bloqueo($base, $id);
+        if ((int)$this->consulta('SELECT GET_LOCK(?, 0)', [$cerrojo])->fetchColumn() !== 1) {
+            throw new RuntimeException('Esta factura se está procesando; consulte su resultado antes de continuar.');
+        }
+        try {
+            return $operacion();
+        } finally {
+            if ((int)$this->consulta('SELECT RELEASE_LOCK(?)', [$cerrojo])->fetchColumn() !== 1) {
+                throw new RuntimeException('No se pudo liberar el bloqueo de revisión; consulte el estado antes de continuar.');
+            }
+        }
+    }
+
+    private function nombre_bloqueo(string $base, int $id): string
+    {
+        return 'fc_timbra_'.substr(hash('sha256', $base.':'.$id), 0, 52);
+    }
+
     private function iniciar(int $id): void
     {
         $this->autocommit();
+        $this->historial->validar();
+        $anterior = $this->leer($id);
+        if ($anterior !== null) {
+            $this->historial->registrar($id, $anterior, 'intento_sustituido');
+        }
+        $nuevo = bin2hex(random_bytes(16));
+        $this->historial->registrar($id, ['intento' => $nuevo, 'estado' => 'preparando',
+            'codigo' => 'PREPARANDO', 'mensaje' => 'Se está preparando el comprobante.'], 'inicio_preparado');
         $this->factura_activa = $id;
-        $this->intento = bin2hex(random_bytes(16));
+        $this->intento = $nuevo;
         $this->consulta("INSERT INTO fc_timbrado_intento (factura_id,intento,estado,uuid,codigo,mensaje,xml_respuesta) "
             ."VALUES (?,?,'preparando','','PREPARANDO','Se está preparando el comprobante.',NULL) "
             ."ON DUPLICATE KEY UPDATE intento=VALUES(intento),estado=VALUES(estado),uuid='',codigo=VALUES(codigo),"
@@ -205,6 +312,8 @@ final class _timbrado_guardia
         }
         $sql .= ' WHERE factura_id=? AND intento=?';
         array_push($valores, $this->factura_activa, $this->intento);
+        $this->historial->registrar($this->factura_activa, ['intento' => $this->intento, 'estado' => $estado,
+            'uuid' => $uuid, 'codigo' => $codigo, 'mensaje' => $mensaje], 'estado_preparado');
         $this->consulta($sql, $valores);
         $actual = $this->leer($this->factura_activa);
         if (($actual['intento'] ?? '') !== $this->intento || ($actual['estado'] ?? '') !== $estado) {
@@ -327,6 +436,7 @@ final class _timbrado_guardia
         } catch (Throwable) {
             throw new RuntimeException('Falta aplicar o actualizar la migración de control de intentos de timbrado.');
         }
+        $this->historial->validar();
         $this->esquema_validado = true;
     }
 

@@ -122,7 +122,15 @@ include $argv[1];'''
         self.assertEqual(alta.count("include __DIR__ . '/informacion_global.php'"), 1)
         self.assertEqual(modifica.count("include __DIR__ . '/../../templates/inputs/fc_factura/informacion_global.php'"), 1)
         self.assertLess(alta.index("'/informacion_global.php'"), alta.index('fc-alta-actions'))
-        self.assertLess(modifica.index("'/../../templates/inputs/fc_factura/informacion_global.php'"), modifica.index('botons/submit/modifica_bd.php'))
+        form_start = modifica.index('id="fc-header-form"')
+        form_end = modifica.index('</form>', form_start)
+        partial = modifica.index("'/../../templates/inputs/fc_factura/informacion_global.php'", form_start)
+        save_start = modifica.index('<div class="fc-editor-save">', form_start)
+        submit = modifica.index('<button type="submit"', save_start)
+        self.assertLess(form_start, partial)
+        self.assertLess(partial, save_start)
+        self.assertLess(save_start, submit)
+        self.assertLess(submit, form_end)
 
     def test_bloque_visible_solo_con_contexto_global_y_tipo_ingreso(self):
         row = {'com_sucursal_id': 10, 'cat_sat_tipo_de_comprobante_id': 1,

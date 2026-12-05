@@ -283,7 +283,22 @@
                 celda(tr, resultado.folio);
                 const estado = celda(tr, etiquetasEstado[resultado.estado] || resultado.estado, 'tm-estado');
                 estado.dataset.estado = texto(resultado.estado);
-                celda(tr, resultado.mensaje);
+                const resultadoCelda = celda(tr, resultado.mensaje);
+                if (['rechazada', 'revision_requerida'].includes(resultado.estado) && idValido(resultado.factura_id)) {
+                    try {
+                        const revision = new URL(config.link_lista, window.location.href);
+                        if (revision.origin === window.location.origin && /^https?:$/.test(revision.protocol)) {
+                            revision.searchParams.set('seccion', 'fc_factura');
+                            revision.searchParams.set('accion', 'modifica');
+                            revision.searchParams.set('registro_id', String(resultado.factura_id));
+                            revision.hash = 'fc-recuperacion';
+                            const enlace = document.createElement('a');
+                            enlace.href = revision.href; enlace.textContent = 'Revisar solicitud';
+                            enlace.className = 'iv-btn iv-btn-secondary';
+                            resultadoCelda.appendChild(document.createElement('br')); resultadoCelda.appendChild(enlace);
+                        }
+                    } catch (_) { /* Sin una ruta local válida no se presenta un enlace. */ }
+                }
                 celda(tr, resultado.uuid);
                 cuerpo.appendChild(tr);
             });

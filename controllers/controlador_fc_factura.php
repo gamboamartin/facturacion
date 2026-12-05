@@ -41,11 +41,13 @@ use stdClass;
 use Throwable;
 
 require_once __DIR__.'/_timbrado_masivo.php';
+require_once __DIR__.'/_recuperacion_timbrado.php';
 require_once __DIR__.'/_complemento_desde_factura.php';
 
 class controlador_fc_factura extends _base_system_fc
 {
     use _timbrado_masivo;
+    use _recuperacion_timbrado;
     use _complemento_desde_factura;
 
     /** Metadatos de presentación: solo identificadores, nunca nombres en atributos HTML. */
@@ -928,6 +930,10 @@ class controlador_fc_factura extends _base_system_fc
 
     public function timbra_xml(bool $header, bool $ws = false): array|stdClass
     {
+        // Un marcador inválido también debe terminar aquí, nunca caer en un timbrado real.
+        if (array_key_exists('recuperacion_operacion', $_POST) || array_key_exists('recuperacion_operacion', $_GET)) {
+            $this->respuesta_recuperacion_timbrado();
+        }
 
         $this->modelo_entidad = $this->modelo;
         $this->modelo_documento = new fc_factura_documento(link: $this->link);

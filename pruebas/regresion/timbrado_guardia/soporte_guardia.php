@@ -14,6 +14,8 @@ namespace gamboamartin\errores {
 }
 
 namespace Pruebas\TimbradoGuardia {
+    require_once RAIZ_REPOSITORIO_PRUEBAS.'/orm/_timbrado_historial.php';
+    require_once RAIZ_REPOSITORIO_PRUEBAS.'/orm/_timbrado_evidencia.php';
     use PDO;
     use PDOException;
     use PDOStatement;
@@ -30,6 +32,9 @@ namespace Pruebas\TimbradoGuardia {
         public bool $transaccion = false;
         public int $auto = 1;
         public bool $esquema = true;
+        public bool $esquema_historial = true;
+        public bool $fallar_historial = false;
+        public array $historial = [];
         public bool $factura_ocupada = false;
         public bool $csd_ocupado = false;
         public bool $fallar_envio = false;
@@ -50,6 +55,7 @@ namespace Pruebas\TimbradoGuardia {
             $this->consultas[] = $sql;
             if ($sql === 'SELECT DATABASE()') { return [[['base' => 'qa_ficticia']], 0]; }
             if ($sql === 'SELECT @@SESSION.autocommit') { return [[[$this->auto]], 0]; }
+            if (str_contains($sql, "TABLE_NAME='fc_timbrado_historial'")) { return [$this->esquema_historial ? [['ENGINE' => 'InnoDB']] : [], 0]; }
             if (str_starts_with($sql, 'SELECT ENGINE FROM')) { return [$this->esquema ? [['ENGINE' => 'InnoDB']] : [], 0]; }
             if (str_contains($sql, 'WHERE 1=0')) { return [[], 0]; }
             if (str_starts_with($sql, 'SELECT GET_LOCK')) {
@@ -66,6 +72,32 @@ namespace Pruebas\TimbradoGuardia {
             }
             if (str_starts_with($sql, 'SELECT intento,estado,uuid,codigo,mensaje FROM')) {
                 return [isset($this->intentos[$valores[0]]) ? [$this->intentos[$valores[0]]] : [], 0];
+            }
+            if (str_starts_with($sql, 'INSERT INTO fc_timbrado_historial ')) {
+                if ($this->fallar_historial) { throw new PDOException('No se puede insertar auditoría ficticia'); }
+                $fila = array_combine(['factura_id','intento','evento','estado','uuid','codigo','mensaje','confirmado_no_emitido','codigo_pac','huella_respuesta','usuario_id'], $valores);
+                $fila['id'] = count($this->historial) + 1; $fila['fecha_alta'] = '2026-12-04 12:00:00';
+                $this->historial[] = $fila; return [[], 1];
+            }
+            if (str_starts_with($sql, 'SELECT confirmado_no_emitido,codigo_pac,huella_respuesta FROM fc_timbrado_historial')) {
+                foreach (array_reverse($this->historial) as $f) {
+                    if ($f['factura_id'] === $valores[0] && $f['intento'] === $valores[1] && $f['evento'] === 'respuesta_pac') { return [[$f], 0]; }
+                }
+                return [[], 0];
+            }
+            if (str_starts_with($sql, 'SELECT id,intento,evento,estado,uuid,codigo,mensaje,codigo_pac,usuario_id,fecha_alta FROM fc_timbrado_historial')) {
+                $filas = array_values(array_filter(array_reverse($this->historial), static fn (array $f): bool => $f['factura_id'] === $valores[0]));
+                $campos = ['id','intento','evento','estado','uuid','codigo','mensaje','codigo_pac','usuario_id','fecha_alta'];
+                return [array_map(static fn (array $f): array => array_intersect_key($f,array_flip($campos)), array_slice($filas,0,100)), 0];
+            }
+            if (str_starts_with($sql, 'SELECT xml_respuesta FROM fc_timbrado_intento')) {
+                return [isset($this->intentos[$valores[0]]) ? [[$this->intentos[$valores[0]]['xml_respuesta'] ?? null]] : [], 0];
+            }
+            if (str_starts_with($sql, "UPDATE fc_timbrado_intento SET estado='preparando',codigo='REINICIO_MANUAL'")) {
+                [$id,$intento] = $valores; $f = $this->intentos[$id] ?? [];
+                if (($f['intento']??'') !== $intento || ($f['estado']??'') !== 'revision_requerida' || ($f['uuid']??'') !== '' || ($f['xml_respuesta']??null) !== null) { return [[],0]; }
+                $this->intentos[$id]['estado'] = 'preparando'; $this->intentos[$id]['codigo'] = 'REINICIO_MANUAL';
+                $this->intentos[$id]['mensaje'] = 'Se autorizó preparar un nuevo intento manual; no se envió al PAC.'; return [[],1];
             }
             if (str_starts_with($sql, 'INSERT INTO fc_timbrado_intento')) {
                 $this->intentos[$valores[0]] = ['intento' => $valores[1], 'estado' => 'preparando', 'uuid' => '',

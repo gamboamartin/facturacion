@@ -37,7 +37,11 @@
     "guardia_respuesta_aceptada_persistida_antes_legacy",
     "guardia_timeout_real_bloquea_reenvio",
     "guardia_rechazo_40130_permite_nuevo_intento_explicito",
-    "guardia_codigo_desconocido_requiere_revision"
+    "guardia_codigo_desconocido_requiere_revision",
+    "historial_ddl_real_innodb_validado",
+    "recuperacion_rechazo_confirmado_sin_mutacion_fiscal",
+    "recuperacion_cerrojo_compartido_y_token_obsoleto",
+    "recuperacion_incierta_uuid_xml_y_historial_ausente_bloqueados"
   ],
   "limites": "Motor MySQL efímero aislado sin red ni PAC; callback simulado y SQL sintético, sin ORM legacy ni datos reales."
 }

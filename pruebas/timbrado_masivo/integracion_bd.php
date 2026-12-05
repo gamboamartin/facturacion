@@ -1,12 +1,13 @@
 <?php
 declare(strict_types=1);
 
-use gamboamartin\facturacion\models\{_timbrado_lote, _timbrado_pendientes, _timbrado_guardia, bloqueo_uso_csd};
+use gamboamartin\facturacion\models\{_timbrado_lote, _timbrado_pendientes, _timbrado_guardia, _timbrado_historial, _timbrado_evidencia, bloqueo_uso_csd};
 use gamboamartin\errores\errores;
 
 require_once '/qa/bootstrap.php';
 $root='/var/www/html/facturacion';
 require_once $root.'/tools/migrations/_esquema_timbrado_masivo.php';
+require_once $root.'/tools/migrations/_esquema_timbrado_historial.php';
 if ((new config\database())->db_name!=='qa_csd_integral') { throw new RuntimeException('Base efímera requerida'); }
 function conexion(): PDO {
     return new PDO('mysql:unix_socket=/run/mysqld/mysqld.sock;dbname=qa_csd_integral;charset=utf8mb4','qa_csd_integral','QA-EFIMERA-SIN-VALIDEZ',
@@ -30,7 +31,7 @@ function factura(int $id,array $cambios=[]):void {
 }
 function reiniciar():void {
     global $llamadas,$permitido;$llamadas=0;$permitido=true;
-    foreach(['fc_timbrado_lote_item','fc_timbrado_lote','fc_timbrado_intento','fc_cfdi_sellado','fc_factura_etapa','fc_factura'] as $tabla)sql('DELETE FROM '.$tabla);
+    foreach(['fc_timbrado_historial','fc_timbrado_lote_item','fc_timbrado_lote','fc_timbrado_intento','fc_cfdi_sellado','fc_factura_etapa','fc_factura'] as $tabla)sql('DELETE FROM '.$tabla);
 }
 function emitir(int $id):array {
     global $llamadas;$llamadas++;
@@ -57,8 +58,8 @@ function estado_item(array $lote,int $id):string {
     throw new RuntimeException('Item faltante');
 }
 $fuentes=[];
-foreach([_timbrado_lote::class,_timbrado_pendientes::class,_timbrado_guardia::class,bloqueo_uso_csd::class,EsquemaTimbradoMasivo::class] as $clase){$archivo=(new ReflectionClass($clase))->getFileName();$fuentes[$clase]=['archivo'=>$archivo,'sha256'=>hash_file('sha256',$archivo)];}
-$tablas=['fc_timbrado_lote_item','fc_timbrado_lote','fc_timbrado_intento','fc_cfdi_sellado','fc_factura_etapa','fc_factura','pr_etapa_proceso','pr_etapa','com_sucursal','com_cliente','fc_csd','org_sucursal','org_empresa','cat_sat_moneda'];
+foreach([_timbrado_lote::class,_timbrado_pendientes::class,_timbrado_guardia::class,bloqueo_uso_csd::class,EsquemaTimbradoMasivo::class,_timbrado_historial::class,_timbrado_evidencia::class,EsquemaTimbradoHistorial::class] as $clase){$archivo=(new ReflectionClass($clase))->getFileName();$fuentes[$clase]=['archivo'=>$archivo,'sha256'=>hash_file('sha256',$archivo)];}
+$tablas=['fc_timbrado_historial','fc_timbrado_lote_item','fc_timbrado_lote','fc_timbrado_intento','fc_cfdi_sellado','fc_factura_etapa','fc_factura','pr_etapa_proceso','pr_etapa','com_sucursal','com_cliente','fc_csd','org_sucursal','org_empresa','cat_sat_moneda'];
 ob_start();
 try {
     $ddl=[
@@ -76,6 +77,7 @@ try {
     ];
     foreach($ddl as $tabla=>$campos)sql('CREATE TABLE '.$tabla.' ('.$campos.') ENGINE=InnoDB DEFAULT CHARSET=utf8mb4');
     $link->exec(file_get_contents($root.'/tools/migrations/sql/fc_timbrado_masivo.sql'));
+    $link->exec(file_get_contents($root.'/tools/migrations/sql/fc_timbrado_historial.sql'));
     sql("INSERT INTO org_empresa VALUES (1,'EMISOR UNO','activo'),(2,'EMISOR DOS','activo')");
     sql('INSERT INTO org_sucursal VALUES (1,1),(2,2)');sql('INSERT INTO fc_csd VALUES (1,1),(2,2)');
     sql("INSERT INTO com_cliente VALUES (1,'CLIENTE UNO','AAA010101AAA'),(2,'CLIENTE %_! LITERAL','BBB010101BBB')");
@@ -309,6 +311,51 @@ try {
         exigir($g->estado(1)['estado']==='revision_requerida','codigo_desconocido_revision');
         rechaza(fn()=>(new _timbrado_guardia(conexion()))->ejecutar(1,fn()=>emitir(1)),'codigo_desconocido_sin_reenvio');
         exigir($llamadas===1,'codigo_desconocido_una_vez');
+    });
+    caso('historial_ddl_real_innodb_validado',function(){
+        global $link;EsquemaTimbradoHistorial::validar($link);
+        exigir(sql("SELECT ENGINE FROM information_schema.TABLES WHERE TABLE_SCHEMA=DATABASE() AND TABLE_NAME='fc_timbrado_historial'")->fetchColumn()==='InnoDB','historial_motor');
+    });
+    caso('recuperacion_rechazo_confirmado_sin_mutacion_fiscal',function(){
+        global $link;reiniciar();factura(1);$g=new _timbrado_guardia($link);
+        $g->ejecutar(1,function()use($g){$g->antes_pac(1);errores::$error=true;
+            $r=['error'=>true,'data'=>[0=>'Error',6=>'CFDI40130',7=>'PRIVADO-SINTETICO']];$g->respuesta_pac(1,$r,true);return$r;});
+        errores::$error=false;sql("UPDATE fc_timbrado_intento SET estado='revision_requerida' WHERE factura_id=1");
+        $antes=sql('SELECT * FROM fc_factura WHERE id=1')->fetch(PDO::FETCH_ASSOC);$r=$g->revisar(1);
+        exigir($r['puede_reinicializar']===true&&$r['evidencia']['confirmado_no_emitido']===true,'rechazo_acreditado');
+        $token=$r['intento'];$nuevo=$g->reinicializar(1,$token,41);
+        exigir($nuevo['reinicializado']===true&&$nuevo['estado']==='preparando','reinicio_explicito');
+        exigir(sql('SELECT * FROM fc_factura WHERE id=1')->fetch(PDO::FETCH_ASSOC)===$antes,'factura_intacta');
+        exigir((int)sql('SELECT COUNT(*) FROM fc_cfdi_sellado')->fetchColumn()===0,'sin_timbre_simulado_en_reinicio');
+        $audit=conexion()->query("SELECT estado,usuario_id FROM fc_timbrado_historial WHERE evento='reinicio_autorizado'")->fetch(PDO::FETCH_ASSOC);
+        exigir($audit['estado']==='revision_requerida'&&(int)$audit['usuario_id']===41,'auditoria_durable_otra_conexion');
+        exigir(!str_contains(json_encode($g->revisar(1)),'PRIVADO-SINTETICO'),'sin_respuesta_cruda');
+        rechaza(fn()=>$g->reinicializar(1,$token,41),'repeticion_reinicio');
+        $g->ejecutar(1,static function(){errores::$error=true;return['error'=>true];});errores::$error=false;
+        exigir($g->revisar(1)['intento']!==$token,'token_nuevo');
+        exigir((int)sql("SELECT COUNT(*) FROM fc_timbrado_historial WHERE intento=? AND evento='intento_sustituido'",[$token])->fetchColumn()===1,'intento_anterior_conservado');
+    });
+    caso('recuperacion_cerrojo_compartido_y_token_obsoleto',function(){
+        global $link;reiniciar();factura(1);$g=new _timbrado_guardia($link);$otra=conexion();
+        $nombre='fc_timbra_'.substr(hash('sha256','qa_csd_integral:1'),0,52);
+        $lock=$otra->prepare('SELECT GET_LOCK(?,0)');$lock->execute([$nombre]);exigir((int)$lock->fetchColumn()===1,'lock_externo');
+        try {rechaza(fn()=>$g->revisar(1),'revision_concurrente');rechaza(fn()=>$g->reinicializar(1,str_repeat('a',32),41),'reset_concurrente');}
+        finally{$libera=$otra->prepare('SELECT RELEASE_LOCK(?)');$libera->execute([$nombre]);}
+        intento(1,'revision_requerida');rechaza(fn()=>$g->reinicializar(1,str_repeat('b',32),41),'token_obsoleto');
+        exigir($g->estado(1)['estado']==='revision_requerida','sin_mutacion_por_token');
+    });
+    caso('recuperacion_incierta_uuid_xml_y_historial_ausente_bloqueados',function(){
+        global $link;reiniciar();factura(1);intento(1,'revision_requerida');$g=new _timbrado_guardia($link);
+        exigir($g->revisar(1)['puede_reinicializar']===false,'historico_sin_evidencia');
+        rechaza(fn()=>$g->reinicializar(1,str_repeat('a',32),41),'historial_ausente');
+        foreach(['enviado','aceptado','completo','preparando']as$estado){sql('UPDATE fc_timbrado_intento SET estado=? WHERE factura_id=1',[$estado]);
+            exigir($g->revisar(1)['puede_reinicializar']===false,'estado_no_reiniciable_'.$estado);}
+        sql("UPDATE fc_timbrado_intento SET estado='revision_requerida',xml_respuesta='<no-verificada/>' WHERE factura_id=1");
+        exigir($g->revisar(1)['puede_reinicializar']===false,'xml_no_verificado');
+        sql('UPDATE fc_timbrado_intento SET xml_respuesta=NULL WHERE factura_id=1');
+        sql('INSERT INTO fc_cfdi_sellado(fc_factura_id,uuid) VALUES(1,?)',['00000000-0000-4000-8000-000000000001']);
+        $r=$g->revisar(1);exigir(!$r['puede_reinicializar']&&$r['uuid']==='00000000-0000-4000-8000-000000000001','uuid_local_reconocido_sin_alterar');
+        exigir(sql('SELECT folio_fiscal FROM fc_factura WHERE id=1')->fetchColumn()==='SIN UUID','no_reparacion_fiscal_implicita');
     });
     $registro=json_decode(file_get_contents(__DIR__.'/registro.json'),true,flags:JSON_THROW_ON_ERROR);
     exigir($casos===$registro['casos'],'identidades_registradas');

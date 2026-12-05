@@ -1385,6 +1385,66 @@
         "testAguabanConservaElRenderizadorPersonalizado",
         "testGuardarSinDescargaConservaLaDelegacionComunParaCadaFormato"
       ]
+    },
+    {
+      "id": "recuperacion_timbrado",
+      "ejecutor": "ejecutar_phpunit.py",
+      "comprobaciones_esperadas": 14,
+      "fuentes": {
+        "orm/_timbrado_guardia.php": "95019059c0cc6ef4ce4adf5600f2af0d7a15c58b29a0673cb529efc6ecdd24a4",
+        "orm/_timbrado_evidencia.php": "156c8ce0e1d431bb6fa9df6338be6c7dafbb9c7cc2ba035bfb69dc2629efffa7",
+        "orm/_timbrado_historial.php": "fd1c135e76eaadfbcda5b059ce3827e1c1d97234dedf1637b6eb02be96b2c278",
+        "tools/migrations/_esquema_timbrado_historial.php": "217f07f699365dcf2d077a3593a0baa361af685f43e9f7e064bee1f983b769e3"
+      },
+      "limites": "Contratos sintéticos y clasificación cerrada; no acredita consulta negativa PAC ni habilita históricos sin evidencia.",
+      "clase_phpunit": "timbrado_guardia/RecuperacionTimbradoTest.php",
+      "casos": [
+        "testRevisionExponeCodigoYHuellaSinRespuestaNiDatosPrivados",
+        "testRechazoConfirmadoIndicaCorreccionSinReinicio",
+        "testReinicioManualConservaHistorialYNoCambiaFactura",
+        "testSiguienteIntentoArchivaElAnteriorSinPerderRechazo",
+        "testDobleReinicioNoRepiteTransicion",
+        "testTokenObsoletoImpideReinicio",
+        "testUuidORespuestaXmlNuncaPermitenReinicio",
+        "testIntentoSinEvidenciaAntiguaSigueBloqueado",
+        "testTimeoutRespuestaDesconocidaYEstadoEnCursoSiguenBloqueados",
+        "testLocksDeFacturaYCsdImpidenRecuperacionConcurrente",
+        "testSinHistorialDurableNoEnvioNiReinicio",
+        "testUsuarioInvalidoYTransaccionExternaNoSeAceptan",
+        "testCodigoConDocumentoContradictorioNoPruebaRechazo",
+        "testCodigoYMensajesArbitrariosNoSeExponen"
+      ]
+    },
+    {
+      "id": "recuperacion_controlador",
+      "ejecutor": "ejecutar_phpunit.py",
+      "comprobaciones_esperadas": 16,
+      "fuentes": {
+        "controllers/_recuperacion_timbrado.php": "48c800c9c0df1f5560a5de7b56a6cbaf820c065265e9269a7e0f848bcc2ff539",
+        "controllers/controlador_fc_factura.php": "66de8aad126003c53ee0ab2aec949a27108e1e639d3958a4052fa7f89d16cc00",
+        "templates/fc_factura/recuperacion_timbrado.php": "79a9c13c54956b0dd7b7b91704ee220e495a48728729991fe8b0d16a8ca4071d",
+        "js/fc_factura/recuperacion-timbrado.js": "085023c79ee701cdace95e2b23c1cbf17217f3cfb62c294bf9d4d278208ebe6c"
+      },
+      "limites": "ACL/CSRF/dispatch y render sintético, sin BD/PAC/credenciales. No sustituye integración de concurrencia real.",
+      "clase_phpunit": "recuperacion_controlador/RecuperacionControladorTest.php",
+      "casos": [
+        "testMetodosNoPostNoConsultanPermisosNiIntentos",
+        "testSinUsuarioAutenticadoNoConsultaAcl",
+        "testAclExigeUsuarioGrupoRelacionAccionYSeccionActivos",
+        "testFaltaCualquieraDeLosDosPermisosDeniega",
+        "testFalloAlPrepararOEjecutarAclDeniega",
+        "testCsrfAusenteArrayVacioOIncorrectoNoInvocaServicio",
+        "testOperacionInvalidaIncluyendoArraysNuncaInvocaServicio",
+        "testFacturaInvalidaNoInvocaServicio",
+        "testConsultarUsaFacturaDelControladorYNuncaDatosPost",
+        "testReinicioRequiereTokenDeIntentoEstrictoYConfirmacionExplicita",
+        "testReinicioUsaUsuarioDeSesionYConservaTokenMostrado",
+        "testExcepcionesInternasNoFiltranSqlSecretosNiTrazas",
+        "testConfiguracionGeneraCsrfYNoSeExponeSinPermiso",
+        "testConfiguracionFallaCerradaSinUrlOSiAclFalla",
+        "testTemplateOcultaHerramientaSinPermisoYEscapaConfiguracion",
+        "testDispatchRealDeMarcadoresInvalidosNuncaCaeEnTimbrado"
+      ]
     }
   ],
   "suites_complementarias": [

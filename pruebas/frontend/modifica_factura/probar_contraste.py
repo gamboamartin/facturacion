@@ -6,7 +6,10 @@ HISTORICO=Path(__file__).parent/"historico"
 class ContrasteModificaFactura(unittest.TestCase):
  def test_ambito_y_propiedades(self):
   p=ROOT/'css/fc_factura/modifica.css';old=(HISTORICO/p.relative_to(ROOT)).read_text();new=p.read_text();self.assertTrue(new.startswith(old))
-  extra=re.sub(r'/\*.*?\*/','',new[len(old):],flags=re.S);blocks=re.findall(r'([^{}]+)\{([^{}]+)\}',extra);self.assertEqual(len(blocks),6)
+  extra=re.sub(r'/\*.*?\*/','',new[len(old):],flags=re.S);all_blocks=re.findall(r'([^{}]+)\{([^{}]+)\}',extra)
+  for selectors,body in all_blocks:
+   for selector in selectors.split(','):self.assertTrue(selector.strip().startswith('#vista_fc_factura_modifica'))
+  blocks=[(selectors,body) for selectors,body in all_blocks if '.dropdown-menu' in selectors];self.assertEqual(len(blocks),6)
   for selectors,body in blocks:
    for selector in selectors.split(','):self.assertTrue(selector.strip().startswith('#vista_fc_factura_modifica .bootstrap-select .dropdown-menu'))
    for bad in ['display','visibility','pointer-events','position']:self.assertNotIn(bad,body)

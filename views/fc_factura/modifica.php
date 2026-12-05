@@ -14,6 +14,8 @@ $fcEditorEscape = static fn ($valor): string => htmlspecialchars((string)$valor,
         <a class="fc-editor-link" href="#fc-document-details" data-fc-edit-header>Revisar datos de factura <span aria-hidden="true">↗</span></a>
     </header>
 
+    <?php include __DIR__ . '/../../templates/fc_factura/recuperacion_timbrado.php'; ?>
+
     <section class="fc-editor-overview" aria-label="Resumen de la factura">
         <div class="fc-editor-recipient"><span class="fc-editor-eyebrow">CLIENTE</span><strong id="fc-summary-client">Consulta los datos de la factura</strong>
             <span id="fc-summary-payment" class="fc-editor-muted"></span></div>

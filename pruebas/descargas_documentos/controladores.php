@@ -24,6 +24,7 @@ namespace gamboamartin\documento\models {
     }
 }
 namespace gamboamartin\facturacion\models {
+    require_once dirname(__DIR__,2).'/orm/_formato_pdf_comprobante.php';
     class _doc {
         public \PDO $link;
         public function __construct(\PDO $link) { $this->link=$link; }

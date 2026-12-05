@@ -33,7 +33,7 @@ if args.informacion_global:
     fuentes += sorted((deps/'vendor/gamboa.martin/administrador/base/orm').glob('*.php'))
 if args.timbrado_masivo:
     fuentes += [p for p in sorted((repo/'pruebas/timbrado_masivo').glob('*')) if p.is_file()]
-    fuentes += [repo/'tools/migrations/sql/fc_timbrado_masivo.sql', repo/'tools/migrations/_esquema_timbrado_masivo.php', qa/'ejecutar.py', qa/'inner.py']
+    fuentes += [repo/'tools/migrations/sql/fc_timbrado_masivo.sql', repo/'tools/migrations/_esquema_timbrado_masivo.php', repo/'tools/migrations/sql/fc_timbrado_historial.sql', repo/'tools/migrations/_esquema_timbrado_historial.php', qa/'ejecutar.py', qa/'inner.py']
 if args.complemento_desde_factura:
     fuentes += [p for p in sorted((repo/'pruebas/complemento_desde_factura').glob('*')) if p.is_file()]
     fuentes += [repo/'controllers/controlador_fc_factura.php', repo/'controllers/_complemento_desde_factura.php',

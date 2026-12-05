@@ -58,6 +58,7 @@
   "fuentes": [
     "controllers/_base_system_fc.php",
     "controllers/_doctos.php",
+    "orm/_formato_pdf_comprobante.php",
     "controllers/controlador_fc_factura.php",
     "controllers/controlador_fc_nota_credito.php",
     "controllers/controlador_fc_complemento_pago.php",

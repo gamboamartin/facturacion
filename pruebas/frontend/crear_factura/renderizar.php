@@ -21,7 +21,7 @@ namespace {
         foreach($options as$row)$html.='<option value="'.$row[0].'"'.($row[2]??'').($selected===(string)$row[0]?' selected':'').'>'.htmlspecialchars($row[1]).'</option>';
         return $html.'</select></div>';
     }
-    $controlador=new \stdClass();$controlador->seccion='fc_factura';$controlador->accion='alta';$controlador->link_alta_bd='/index.php?seccion=fc_factura&accion=alta_bd&adm_menu_id=44&session_id=QA';$controlador->include_inputs_alta=getenv('QA_CUSTOM_INCLUDE') ?: $root.'/templates/inputs/fc_factura/alta.php';$controlador->inputs=new \stdClass();
+    $controlador=new \stdClass();$controlador->aplica_relacion_layout_factura = getenv('QA_LAYOUT') === '1';$controlador->seccion='fc_factura';$controlador->accion='alta';$controlador->link_alta_bd='/index.php?seccion=fc_factura&accion=alta_bd&adm_menu_id=44&session_id=QA';$controlador->include_inputs_alta=getenv('QA_CUSTOM_INCLUDE') ?: $root.'/templates/inputs/fc_factura/alta.php';$controlador->inputs=new \stdClass();
     $controlador->inputs->fc_csd_id=select('fc_csd_id','Empresa emisora',[['31','Empresa QA · Serie A',' data-fc_csd_serie="A"'],['32','Otra empresa QA · Serie B',' data-fc_csd_serie="B"']],true,'31');
     $customer=static fn(string $forma,string $metodo,string $moneda,string $uso):string=>' data-com_cliente_cat_sat_forma_pago_id="'.$forma.'" data-com_cliente_cat_sat_metodo_pago_id="'.$metodo.'" data-com_cliente_cat_sat_moneda_id="'.$moneda.'" data-com_cliente_cat_sat_uso_cfdi_id="'.$uso.'"';
     $controlador->inputs->com_sucursal_id=select('com_sucursal_id','Cliente',[['21','Cliente empresarial QA',$customer('3','1','1','101')],['22','PUBLICO EN GENERAL',$customer('99','2','1','102')],['23','Cliente USD QA',$customer('3','1','2','101')]],true,'21');

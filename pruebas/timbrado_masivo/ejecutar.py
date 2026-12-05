@@ -58,7 +58,7 @@ def comprobar(stdout: str, codigo: int, rutas: dict[str,Path], registro: dict) -
     exigir(resultado.get('limpieza_confirmada') is True,'limpieza_incompleta')
     exigir(resultado.get('fallo') is None and resultado.get('salida_interna_presente') is False,'salida_o_fallo_interno')
     fuentes=resultado.get('fuentes',{})
-    exigir(len(fuentes) == 5,'clases_reales_incompletas')
+    exigir(len(fuentes) == 8,'clases_reales_incompletas')
     for fuente in fuentes.values():
         prefijo='/var/www/html/facturacion/'
         exigir(fuente['archivo'].startswith(prefijo),'fuente_fuera_runtime')
@@ -71,6 +71,7 @@ def comprobar(stdout: str, codigo: int, rutas: dict[str,Path], registro: dict) -
     for relativo in ['pruebas/timbrado_masivo/integracion_bd.php','pruebas/timbrado_masivo/ejecutar.py',
                      'pruebas/timbrado_masivo/registro.json','tools/migrations/sql/fc_timbrado_masivo.sql',
                      'tools/migrations/_esquema_timbrado_masivo.php',
+                     'tools/migrations/sql/fc_timbrado_historial.sql','tools/migrations/_esquema_timbrado_historial.php',
                      'pruebas/csd_integral/infra/ejecutar.py','pruebas/csd_integral/infra/inner.py']:
         path=ROOT/relativo
         exigir(hashes['fuentes_sha256_antes'].get(str(path)) == hashlib.sha256(path.read_bytes()).hexdigest(),'fuente_harness_no_acreditada')
