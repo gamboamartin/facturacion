@@ -1410,23 +1410,34 @@ class _base_system_fc extends _base_system{
 
     public function envia_cfdi(bool $header, bool $ws = false){
 
-        $genera_pdf = $this->genera_pdf(header: false,ws: $ws, descarga: false, guarda: true);
-        if(errores::$error){
-            return $this->retorno_error(mensaje: 'Error al generar pdf',data:  $genera_pdf, header: $header,ws:$ws);
-        }
+        try {
+            $envia_notificacion = (new \gamboamartin\facturacion\models\_correo_guardia($this->link))->ejecutar(
+                $this->modelo_entidad->tabla,$this->registro_id,function(){
+                    $genera_pdf = $this->genera_pdf(header: false,ws: false, descarga: false, guarda: true);
+                    if(errores::$error){
+                        return $this->retorno_error(mensaje: 'Error al generar pdf',data:  $genera_pdf, header: false,ws:false);
+                    }
 
-        $inserta_notificacion = $this->modelo_entidad->inserta_notificacion(modelo_doc: $this->modelo_documento,
-            modelo_email: $this->modelo_email, modelo_notificacion: $this->modelo_notificacion, registro_id: $this->registro_id);
-        if(errores::$error){
-            return $this->retorno_error(mensaje: 'Error al insertar notificacion',data:  $inserta_notificacion, header: $header,ws:$ws);
-        }
+                    $inserta_notificacion = $this->modelo_entidad->inserta_notificacion(modelo_doc: $this->modelo_documento,
+                        modelo_email: $this->modelo_email, modelo_notificacion: $this->modelo_notificacion, registro_id: $this->registro_id);
+                    if(errores::$error){
+                        return $this->retorno_error(mensaje: 'Error al insertar notificacion',data:  $inserta_notificacion, header: false,ws:false);
+                    }
 
 
-        $envia_notificacion = $this->modelo_entidad->envia_factura(
-            modelo_notificacion: $this->modelo_notificacion, registro_id: $this->registro_id);
-        if(errores::$error){
-            return $this->retorno_error(mensaje: 'Error al enviar notificacion',data:  $envia_notificacion, header: $header,ws:$ws);
+                    $envia_notificacion = $this->modelo_entidad->envia_factura(
+                        modelo_notificacion: $this->modelo_notificacion, registro_id: $this->registro_id);
+                    if(errores::$error){
+                        return $this->retorno_error(mensaje: 'Error al enviar notificacion',data:  $envia_notificacion, header: false,ws:false);
+                    }
+
+                    return $envia_notificacion;
+                });
+        } catch (\Throwable $e) {
+            $mensaje = $e instanceof \gamboamartin\facturacion\models\_correo_fallo ? $e->getMessage() : 'No se completó el correo. Consulte su estado antes de repetir.';
+            return $this->retorno_error(mensaje:$mensaje,data:['codigo'=>'CORREO_NO_COMPLETADO'],header:$header,ws:$ws);
         }
+        if(errores::$error)return $this->retorno_error(mensaje:'No se completó el correo',data:$envia_notificacion,header:$header,ws:$ws);
 
         if($header){
 
@@ -1453,14 +1464,11 @@ class _base_system_fc extends _base_system{
 
         $modelo_notificacion = new fc_notificacion(link: $this->link);
 
-        $this->link->beginTransaction();
         $notifica = (new fc_factura(link: $this->link))->envia_factura(modelo_notificacion: $modelo_notificacion,
             registro_id: $this->registro_id);
         if(errores::$error){
-            $this->link->rollBack();
             return $this->retorno_error(mensaje: 'Error al enviar notificacion',data:  $notifica, header: $header,ws:$ws);
         }
-        $this->link->commit();
 
         if($header){
 

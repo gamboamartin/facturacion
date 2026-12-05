@@ -1,0 +1,1624 @@
+{
+  "not_emisor": {
+    "ddl": "CREATE TABLE `not_emisor` (\n  `id` bigint NOT NULL AUTO_INCREMENT,\n  `descripcion` varchar(200) NOT NULL,\n  `codigo` varchar(200) NOT NULL,\n  `status` varchar(255) NOT NULL DEFAULT 'inactivo',\n  `usuario_alta_id` int NOT NULL,\n  `usuario_update_id` int NOT NULL,\n  `fecha_alta` timestamp NOT NULL DEFAULT CURRENT_TIMESTAMP,\n  `fecha_update` timestamp NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,\n  `codigo_bis` varchar(255) NOT NULL DEFAULT 'PA',\n  `descripcion_select` varchar(255) NOT NULL DEFAULT 'PA',\n  `alias` varchar(255) NOT NULL DEFAULT 'PA',\n  `email` varchar(255) NOT NULL,\n  `user_name` varchar(255) NOT NULL,\n  `password` varchar(255) DEFAULT NULL,\n  `port` varchar(255) DEFAULT NULL,\n  `host` varchar(255) NOT NULL,\n  `smtp_secure` varchar(255) NOT NULL,\n  PRIMARY KEY (`id`) USING BTREE,\n  UNIQUE KEY `codigo` (`codigo`) USING BTREE,\n  UNIQUE KEY `descripcion` (`descripcion`) USING BTREE\n) ENGINE=InnoDB DEFAULT CHARSET=utf8mb3",
+    "columns": [
+      {
+        "Field": "id",
+        "Type": "bigint",
+        "Null": "NO",
+        "Key": "PRI",
+        "Default": null,
+        "Extra": "auto_increment"
+      },
+      {
+        "Field": "descripcion",
+        "Type": "varchar(200)",
+        "Null": "NO",
+        "Key": "UNI",
+        "Default": null,
+        "Extra": ""
+      },
+      {
+        "Field": "codigo",
+        "Type": "varchar(200)",
+        "Null": "NO",
+        "Key": "UNI",
+        "Default": null,
+        "Extra": ""
+      },
+      {
+        "Field": "status",
+        "Type": "varchar(255)",
+        "Null": "NO",
+        "Key": "",
+        "Default": "inactivo",
+        "Extra": ""
+      },
+      {
+        "Field": "usuario_alta_id",
+        "Type": "int",
+        "Null": "NO",
+        "Key": "",
+        "Default": null,
+        "Extra": ""
+      },
+      {
+        "Field": "usuario_update_id",
+        "Type": "int",
+        "Null": "NO",
+        "Key": "",
+        "Default": null,
+        "Extra": ""
+      },
+      {
+        "Field": "fecha_alta",
+        "Type": "timestamp",
+        "Null": "NO",
+        "Key": "",
+        "Default": "CURRENT_TIMESTAMP",
+        "Extra": "DEFAULT_GENERATED"
+      },
+      {
+        "Field": "fecha_update",
+        "Type": "timestamp",
+        "Null": "NO",
+        "Key": "",
+        "Default": "CURRENT_TIMESTAMP",
+        "Extra": "DEFAULT_GENERATED on update CURRENT_TIMESTAMP"
+      },
+      {
+        "Field": "codigo_bis",
+        "Type": "varchar(255)",
+        "Null": "NO",
+        "Key": "",
+        "Default": "PA",
+        "Extra": ""
+      },
+      {
+        "Field": "descripcion_select",
+        "Type": "varchar(255)",
+        "Null": "NO",
+        "Key": "",
+        "Default": "PA",
+        "Extra": ""
+      },
+      {
+        "Field": "alias",
+        "Type": "varchar(255)",
+        "Null": "NO",
+        "Key": "",
+        "Default": "PA",
+        "Extra": ""
+      },
+      {
+        "Field": "email",
+        "Type": "varchar(255)",
+        "Null": "NO",
+        "Key": "",
+        "Default": null,
+        "Extra": ""
+      },
+      {
+        "Field": "user_name",
+        "Type": "varchar(255)",
+        "Null": "NO",
+        "Key": "",
+        "Default": null,
+        "Extra": ""
+      },
+      {
+        "Field": "password",
+        "Type": "varchar(255)",
+        "Null": "YES",
+        "Key": "",
+        "Default": null,
+        "Extra": ""
+      },
+      {
+        "Field": "port",
+        "Type": "varchar(255)",
+        "Null": "YES",
+        "Key": "",
+        "Default": null,
+        "Extra": ""
+      },
+      {
+        "Field": "host",
+        "Type": "varchar(255)",
+        "Null": "NO",
+        "Key": "",
+        "Default": null,
+        "Extra": ""
+      },
+      {
+        "Field": "smtp_secure",
+        "Type": "varchar(255)",
+        "Null": "NO",
+        "Key": "",
+        "Default": null,
+        "Extra": ""
+      }
+    ]
+  },
+  "not_mensaje": {
+    "ddl": "CREATE TABLE `not_mensaje` (\n  `id` bigint NOT NULL AUTO_INCREMENT,\n  `descripcion` varchar(200) NOT NULL,\n  `codigo` varchar(200) NOT NULL,\n  `status` varchar(255) NOT NULL DEFAULT 'inactivo',\n  `usuario_alta_id` int NOT NULL,\n  `usuario_update_id` int NOT NULL,\n  `fecha_alta` timestamp NOT NULL DEFAULT CURRENT_TIMESTAMP,\n  `fecha_update` timestamp NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,\n  `codigo_bis` varchar(255) NOT NULL DEFAULT 'PA',\n  `descripcion_select` varchar(255) NOT NULL DEFAULT 'PA',\n  `alias` varchar(255) NOT NULL DEFAULT 'PA',\n  `asunto` varchar(255) NOT NULL,\n  `mensaje` varchar(255) DEFAULT NULL,\n  `not_emisor_id` bigint NOT NULL,\n  PRIMARY KEY (`id`) USING BTREE,\n  UNIQUE KEY `codigo` (`codigo`) USING BTREE,\n  UNIQUE KEY `descripcion` (`descripcion`) USING BTREE,\n  KEY `not_emisor_id` (`not_emisor_id`) USING BTREE,\n  CONSTRAINT `not_mensaje_ibfk_1` FOREIGN KEY (`not_emisor_id`) REFERENCES `not_emisor` (`id`)\n) ENGINE=InnoDB DEFAULT CHARSET=utf8mb3",
+    "columns": [
+      {
+        "Field": "id",
+        "Type": "bigint",
+        "Null": "NO",
+        "Key": "PRI",
+        "Default": null,
+        "Extra": "auto_increment"
+      },
+      {
+        "Field": "descripcion",
+        "Type": "varchar(200)",
+        "Null": "NO",
+        "Key": "UNI",
+        "Default": null,
+        "Extra": ""
+      },
+      {
+        "Field": "codigo",
+        "Type": "varchar(200)",
+        "Null": "NO",
+        "Key": "UNI",
+        "Default": null,
+        "Extra": ""
+      },
+      {
+        "Field": "status",
+        "Type": "varchar(255)",
+        "Null": "NO",
+        "Key": "",
+        "Default": "inactivo",
+        "Extra": ""
+      },
+      {
+        "Field": "usuario_alta_id",
+        "Type": "int",
+        "Null": "NO",
+        "Key": "",
+        "Default": null,
+        "Extra": ""
+      },
+      {
+        "Field": "usuario_update_id",
+        "Type": "int",
+        "Null": "NO",
+        "Key": "",
+        "Default": null,
+        "Extra": ""
+      },
+      {
+        "Field": "fecha_alta",
+        "Type": "timestamp",
+        "Null": "NO",
+        "Key": "",
+        "Default": "CURRENT_TIMESTAMP",
+        "Extra": "DEFAULT_GENERATED"
+      },
+      {
+        "Field": "fecha_update",
+        "Type": "timestamp",
+        "Null": "NO",
+        "Key": "",
+        "Default": "CURRENT_TIMESTAMP",
+        "Extra": "DEFAULT_GENERATED on update CURRENT_TIMESTAMP"
+      },
+      {
+        "Field": "codigo_bis",
+        "Type": "varchar(255)",
+        "Null": "NO",
+        "Key": "",
+        "Default": "PA",
+        "Extra": ""
+      },
+      {
+        "Field": "descripcion_select",
+        "Type": "varchar(255)",
+        "Null": "NO",
+        "Key": "",
+        "Default": "PA",
+        "Extra": ""
+      },
+      {
+        "Field": "alias",
+        "Type": "varchar(255)",
+        "Null": "NO",
+        "Key": "",
+        "Default": "PA",
+        "Extra": ""
+      },
+      {
+        "Field": "asunto",
+        "Type": "varchar(255)",
+        "Null": "NO",
+        "Key": "",
+        "Default": null,
+        "Extra": ""
+      },
+      {
+        "Field": "mensaje",
+        "Type": "varchar(255)",
+        "Null": "YES",
+        "Key": "",
+        "Default": null,
+        "Extra": ""
+      },
+      {
+        "Field": "not_emisor_id",
+        "Type": "bigint",
+        "Null": "NO",
+        "Key": "MUL",
+        "Default": null,
+        "Extra": ""
+      }
+    ]
+  },
+  "not_mensaje_etapa": {
+    "ddl": "CREATE TABLE `not_mensaje_etapa` (\n  `id` bigint NOT NULL AUTO_INCREMENT,\n  `descripcion` varchar(200) NOT NULL,\n  `codigo` varchar(200) NOT NULL,\n  `status` varchar(255) NOT NULL DEFAULT 'inactivo',\n  `usuario_alta_id` int NOT NULL,\n  `usuario_update_id` int NOT NULL,\n  `fecha_alta` timestamp NOT NULL DEFAULT CURRENT_TIMESTAMP,\n  `fecha_update` timestamp NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,\n  `codigo_bis` varchar(255) NOT NULL DEFAULT 'PA',\n  `descripcion_select` varchar(255) NOT NULL DEFAULT 'PA',\n  `alias` varchar(255) NOT NULL DEFAULT 'PA',\n  `fecha` date NOT NULL,\n  `not_mensaje_id` bigint NOT NULL,\n  `pr_etapa_proceso_id` bigint NOT NULL,\n  PRIMARY KEY (`id`) USING BTREE,\n  UNIQUE KEY `codigo` (`codigo`) USING BTREE,\n  UNIQUE KEY `descripcion` (`descripcion`) USING BTREE,\n  KEY `not_mensaje_id` (`not_mensaje_id`) USING BTREE,\n  KEY `pr_etapa_proceso_id` (`pr_etapa_proceso_id`) USING BTREE,\n  CONSTRAINT `not_mensaje_etapa_ibfk_1` FOREIGN KEY (`not_mensaje_id`) REFERENCES `not_mensaje` (`id`),\n  CONSTRAINT `not_mensaje_etapa_ibfk_2` FOREIGN KEY (`pr_etapa_proceso_id`) REFERENCES `pr_etapa_proceso` (`id`)\n) ENGINE=InnoDB DEFAULT CHARSET=utf8mb3",
+    "columns": [
+      {
+        "Field": "id",
+        "Type": "bigint",
+        "Null": "NO",
+        "Key": "PRI",
+        "Default": null,
+        "Extra": "auto_increment"
+      },
+      {
+        "Field": "descripcion",
+        "Type": "varchar(200)",
+        "Null": "NO",
+        "Key": "UNI",
+        "Default": null,
+        "Extra": ""
+      },
+      {
+        "Field": "codigo",
+        "Type": "varchar(200)",
+        "Null": "NO",
+        "Key": "UNI",
+        "Default": null,
+        "Extra": ""
+      },
+      {
+        "Field": "status",
+        "Type": "varchar(255)",
+        "Null": "NO",
+        "Key": "",
+        "Default": "inactivo",
+        "Extra": ""
+      },
+      {
+        "Field": "usuario_alta_id",
+        "Type": "int",
+        "Null": "NO",
+        "Key": "",
+        "Default": null,
+        "Extra": ""
+      },
+      {
+        "Field": "usuario_update_id",
+        "Type": "int",
+        "Null": "NO",
+        "Key": "",
+        "Default": null,
+        "Extra": ""
+      },
+      {
+        "Field": "fecha_alta",
+        "Type": "timestamp",
+        "Null": "NO",
+        "Key": "",
+        "Default": "CURRENT_TIMESTAMP",
+        "Extra": "DEFAULT_GENERATED"
+      },
+      {
+        "Field": "fecha_update",
+        "Type": "timestamp",
+        "Null": "NO",
+        "Key": "",
+        "Default": "CURRENT_TIMESTAMP",
+        "Extra": "DEFAULT_GENERATED on update CURRENT_TIMESTAMP"
+      },
+      {
+        "Field": "codigo_bis",
+        "Type": "varchar(255)",
+        "Null": "NO",
+        "Key": "",
+        "Default": "PA",
+        "Extra": ""
+      },
+      {
+        "Field": "descripcion_select",
+        "Type": "varchar(255)",
+        "Null": "NO",
+        "Key": "",
+        "Default": "PA",
+        "Extra": ""
+      },
+      {
+        "Field": "alias",
+        "Type": "varchar(255)",
+        "Null": "NO",
+        "Key": "",
+        "Default": "PA",
+        "Extra": ""
+      },
+      {
+        "Field": "fecha",
+        "Type": "date",
+        "Null": "NO",
+        "Key": "",
+        "Default": null,
+        "Extra": ""
+      },
+      {
+        "Field": "not_mensaje_id",
+        "Type": "bigint",
+        "Null": "NO",
+        "Key": "MUL",
+        "Default": null,
+        "Extra": ""
+      },
+      {
+        "Field": "pr_etapa_proceso_id",
+        "Type": "bigint",
+        "Null": "NO",
+        "Key": "MUL",
+        "Default": null,
+        "Extra": ""
+      }
+    ]
+  },
+  "not_rel_mensaje": {
+    "ddl": "CREATE TABLE `not_rel_mensaje` (\n  `id` bigint NOT NULL AUTO_INCREMENT,\n  `descripcion` varchar(200) NOT NULL,\n  `codigo` varchar(200) NOT NULL,\n  `status` varchar(255) NOT NULL DEFAULT 'inactivo',\n  `usuario_alta_id` int NOT NULL,\n  `usuario_update_id` int NOT NULL,\n  `fecha_alta` timestamp NOT NULL DEFAULT CURRENT_TIMESTAMP,\n  `fecha_update` timestamp NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,\n  `codigo_bis` varchar(255) NOT NULL DEFAULT 'PA',\n  `descripcion_select` varchar(255) NOT NULL DEFAULT 'PA',\n  `alias` varchar(255) NOT NULL DEFAULT 'PA',\n  `not_mensaje_id` bigint NOT NULL,\n  `not_receptor_id` bigint NOT NULL,\n  PRIMARY KEY (`id`) USING BTREE,\n  UNIQUE KEY `codigo` (`codigo`) USING BTREE,\n  UNIQUE KEY `descripcion` (`descripcion`) USING BTREE,\n  UNIQUE KEY `not_mensaje_id_2` (`not_mensaje_id`,`not_receptor_id`) USING BTREE,\n  KEY `not_mensaje_id` (`not_mensaje_id`) USING BTREE,\n  KEY `not_receptor_id` (`not_receptor_id`) USING BTREE,\n  CONSTRAINT `not_rel_mensaje_ibfk_1` FOREIGN KEY (`not_mensaje_id`) REFERENCES `not_mensaje` (`id`),\n  CONSTRAINT `not_rel_mensaje_ibfk_2` FOREIGN KEY (`not_receptor_id`) REFERENCES `not_receptor` (`id`)\n) ENGINE=InnoDB DEFAULT CHARSET=utf8mb3",
+    "columns": [
+      {
+        "Field": "id",
+        "Type": "bigint",
+        "Null": "NO",
+        "Key": "PRI",
+        "Default": null,
+        "Extra": "auto_increment"
+      },
+      {
+        "Field": "descripcion",
+        "Type": "varchar(200)",
+        "Null": "NO",
+        "Key": "UNI",
+        "Default": null,
+        "Extra": ""
+      },
+      {
+        "Field": "codigo",
+        "Type": "varchar(200)",
+        "Null": "NO",
+        "Key": "UNI",
+        "Default": null,
+        "Extra": ""
+      },
+      {
+        "Field": "status",
+        "Type": "varchar(255)",
+        "Null": "NO",
+        "Key": "",
+        "Default": "inactivo",
+        "Extra": ""
+      },
+      {
+        "Field": "usuario_alta_id",
+        "Type": "int",
+        "Null": "NO",
+        "Key": "",
+        "Default": null,
+        "Extra": ""
+      },
+      {
+        "Field": "usuario_update_id",
+        "Type": "int",
+        "Null": "NO",
+        "Key": "",
+        "Default": null,
+        "Extra": ""
+      },
+      {
+        "Field": "fecha_alta",
+        "Type": "timestamp",
+        "Null": "NO",
+        "Key": "",
+        "Default": "CURRENT_TIMESTAMP",
+        "Extra": "DEFAULT_GENERATED"
+      },
+      {
+        "Field": "fecha_update",
+        "Type": "timestamp",
+        "Null": "NO",
+        "Key": "",
+        "Default": "CURRENT_TIMESTAMP",
+        "Extra": "DEFAULT_GENERATED on update CURRENT_TIMESTAMP"
+      },
+      {
+        "Field": "codigo_bis",
+        "Type": "varchar(255)",
+        "Null": "NO",
+        "Key": "",
+        "Default": "PA",
+        "Extra": ""
+      },
+      {
+        "Field": "descripcion_select",
+        "Type": "varchar(255)",
+        "Null": "NO",
+        "Key": "",
+        "Default": "PA",
+        "Extra": ""
+      },
+      {
+        "Field": "alias",
+        "Type": "varchar(255)",
+        "Null": "NO",
+        "Key": "",
+        "Default": "PA",
+        "Extra": ""
+      },
+      {
+        "Field": "not_mensaje_id",
+        "Type": "bigint",
+        "Null": "NO",
+        "Key": "MUL",
+        "Default": null,
+        "Extra": ""
+      },
+      {
+        "Field": "not_receptor_id",
+        "Type": "bigint",
+        "Null": "NO",
+        "Key": "MUL",
+        "Default": null,
+        "Extra": ""
+      }
+    ]
+  },
+  "not_rel_mensaje_etapa": {
+    "ddl": "CREATE TABLE `not_rel_mensaje_etapa` (\n  `id` bigint NOT NULL AUTO_INCREMENT,\n  `descripcion` varchar(200) NOT NULL,\n  `codigo` varchar(200) NOT NULL,\n  `status` varchar(255) NOT NULL DEFAULT 'inactivo',\n  `usuario_alta_id` int NOT NULL,\n  `usuario_update_id` int NOT NULL,\n  `fecha_alta` timestamp NOT NULL DEFAULT CURRENT_TIMESTAMP,\n  `fecha_update` timestamp NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,\n  `codigo_bis` varchar(255) NOT NULL DEFAULT 'PA',\n  `descripcion_select` varchar(255) NOT NULL DEFAULT 'PA',\n  `alias` varchar(255) NOT NULL DEFAULT 'PA',\n  `pr_etapa_proceso_id` bigint NOT NULL,\n  `not_rel_mensaje_id` bigint NOT NULL,\n  `fecha` date NOT NULL,\n  PRIMARY KEY (`id`) USING BTREE,\n  UNIQUE KEY `codigo` (`codigo`) USING BTREE,\n  UNIQUE KEY `descripcion` (`descripcion`) USING BTREE,\n  KEY `pr_etapa_proceso_id` (`pr_etapa_proceso_id`) USING BTREE,\n  KEY `not_rel_mensaje_id` (`not_rel_mensaje_id`) USING BTREE,\n  CONSTRAINT `not_rel_mensaje_etapa_ibfk_1` FOREIGN KEY (`pr_etapa_proceso_id`) REFERENCES `pr_etapa_proceso` (`id`),\n  CONSTRAINT `not_rel_mensaje_etapa_ibfk_2` FOREIGN KEY (`not_rel_mensaje_id`) REFERENCES `not_rel_mensaje` (`id`)\n) ENGINE=InnoDB DEFAULT CHARSET=utf8mb3",
+    "columns": [
+      {
+        "Field": "id",
+        "Type": "bigint",
+        "Null": "NO",
+        "Key": "PRI",
+        "Default": null,
+        "Extra": "auto_increment"
+      },
+      {
+        "Field": "descripcion",
+        "Type": "varchar(200)",
+        "Null": "NO",
+        "Key": "UNI",
+        "Default": null,
+        "Extra": ""
+      },
+      {
+        "Field": "codigo",
+        "Type": "varchar(200)",
+        "Null": "NO",
+        "Key": "UNI",
+        "Default": null,
+        "Extra": ""
+      },
+      {
+        "Field": "status",
+        "Type": "varchar(255)",
+        "Null": "NO",
+        "Key": "",
+        "Default": "inactivo",
+        "Extra": ""
+      },
+      {
+        "Field": "usuario_alta_id",
+        "Type": "int",
+        "Null": "NO",
+        "Key": "",
+        "Default": null,
+        "Extra": ""
+      },
+      {
+        "Field": "usuario_update_id",
+        "Type": "int",
+        "Null": "NO",
+        "Key": "",
+        "Default": null,
+        "Extra": ""
+      },
+      {
+        "Field": "fecha_alta",
+        "Type": "timestamp",
+        "Null": "NO",
+        "Key": "",
+        "Default": "CURRENT_TIMESTAMP",
+        "Extra": "DEFAULT_GENERATED"
+      },
+      {
+        "Field": "fecha_update",
+        "Type": "timestamp",
+        "Null": "NO",
+        "Key": "",
+        "Default": "CURRENT_TIMESTAMP",
+        "Extra": "DEFAULT_GENERATED on update CURRENT_TIMESTAMP"
+      },
+      {
+        "Field": "codigo_bis",
+        "Type": "varchar(255)",
+        "Null": "NO",
+        "Key": "",
+        "Default": "PA",
+        "Extra": ""
+      },
+      {
+        "Field": "descripcion_select",
+        "Type": "varchar(255)",
+        "Null": "NO",
+        "Key": "",
+        "Default": "PA",
+        "Extra": ""
+      },
+      {
+        "Field": "alias",
+        "Type": "varchar(255)",
+        "Null": "NO",
+        "Key": "",
+        "Default": "PA",
+        "Extra": ""
+      },
+      {
+        "Field": "pr_etapa_proceso_id",
+        "Type": "bigint",
+        "Null": "NO",
+        "Key": "MUL",
+        "Default": null,
+        "Extra": ""
+      },
+      {
+        "Field": "not_rel_mensaje_id",
+        "Type": "bigint",
+        "Null": "NO",
+        "Key": "MUL",
+        "Default": null,
+        "Extra": ""
+      },
+      {
+        "Field": "fecha",
+        "Type": "date",
+        "Null": "NO",
+        "Key": "",
+        "Default": null,
+        "Extra": ""
+      }
+    ]
+  },
+  "not_adjunto": {
+    "ddl": "CREATE TABLE `not_adjunto` (\n  `id` bigint NOT NULL AUTO_INCREMENT,\n  `descripcion` varchar(200) NOT NULL,\n  `codigo` varchar(200) NOT NULL,\n  `status` varchar(255) NOT NULL DEFAULT 'inactivo',\n  `usuario_alta_id` int NOT NULL,\n  `usuario_update_id` int NOT NULL,\n  `fecha_alta` timestamp NOT NULL DEFAULT CURRENT_TIMESTAMP,\n  `fecha_update` timestamp NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,\n  `codigo_bis` varchar(255) NOT NULL DEFAULT 'PA',\n  `descripcion_select` varchar(255) NOT NULL DEFAULT 'PA',\n  `alias` varchar(255) NOT NULL DEFAULT 'PA',\n  `not_mensaje_id` bigint NOT NULL,\n  `doc_documento_id` bigint NOT NULL,\n  `name_out` varchar(255) NOT NULL DEFAULT 'SN',\n  PRIMARY KEY (`id`) USING BTREE,\n  UNIQUE KEY `codigo` (`codigo`) USING BTREE,\n  UNIQUE KEY `descripcion` (`descripcion`) USING BTREE,\n  UNIQUE KEY `not_mensaje_id_2` (`not_mensaje_id`,`doc_documento_id`) USING BTREE,\n  KEY `not_mensaje_id` (`not_mensaje_id`) USING BTREE,\n  KEY `doc_documento_id` (`doc_documento_id`) USING BTREE,\n  CONSTRAINT `not_adjunto_ibfk_1` FOREIGN KEY (`not_mensaje_id`) REFERENCES `not_mensaje` (`id`),\n  CONSTRAINT `not_adjunto_ibfk_2` FOREIGN KEY (`doc_documento_id`) REFERENCES `doc_documento` (`id`)\n) ENGINE=InnoDB DEFAULT CHARSET=utf8mb3",
+    "columns": [
+      {
+        "Field": "id",
+        "Type": "bigint",
+        "Null": "NO",
+        "Key": "PRI",
+        "Default": null,
+        "Extra": "auto_increment"
+      },
+      {
+        "Field": "descripcion",
+        "Type": "varchar(200)",
+        "Null": "NO",
+        "Key": "UNI",
+        "Default": null,
+        "Extra": ""
+      },
+      {
+        "Field": "codigo",
+        "Type": "varchar(200)",
+        "Null": "NO",
+        "Key": "UNI",
+        "Default": null,
+        "Extra": ""
+      },
+      {
+        "Field": "status",
+        "Type": "varchar(255)",
+        "Null": "NO",
+        "Key": "",
+        "Default": "inactivo",
+        "Extra": ""
+      },
+      {
+        "Field": "usuario_alta_id",
+        "Type": "int",
+        "Null": "NO",
+        "Key": "",
+        "Default": null,
+        "Extra": ""
+      },
+      {
+        "Field": "usuario_update_id",
+        "Type": "int",
+        "Null": "NO",
+        "Key": "",
+        "Default": null,
+        "Extra": ""
+      },
+      {
+        "Field": "fecha_alta",
+        "Type": "timestamp",
+        "Null": "NO",
+        "Key": "",
+        "Default": "CURRENT_TIMESTAMP",
+        "Extra": "DEFAULT_GENERATED"
+      },
+      {
+        "Field": "fecha_update",
+        "Type": "timestamp",
+        "Null": "NO",
+        "Key": "",
+        "Default": "CURRENT_TIMESTAMP",
+        "Extra": "DEFAULT_GENERATED on update CURRENT_TIMESTAMP"
+      },
+      {
+        "Field": "codigo_bis",
+        "Type": "varchar(255)",
+        "Null": "NO",
+        "Key": "",
+        "Default": "PA",
+        "Extra": ""
+      },
+      {
+        "Field": "descripcion_select",
+        "Type": "varchar(255)",
+        "Null": "NO",
+        "Key": "",
+        "Default": "PA",
+        "Extra": ""
+      },
+      {
+        "Field": "alias",
+        "Type": "varchar(255)",
+        "Null": "NO",
+        "Key": "",
+        "Default": "PA",
+        "Extra": ""
+      },
+      {
+        "Field": "not_mensaje_id",
+        "Type": "bigint",
+        "Null": "NO",
+        "Key": "MUL",
+        "Default": null,
+        "Extra": ""
+      },
+      {
+        "Field": "doc_documento_id",
+        "Type": "bigint",
+        "Null": "NO",
+        "Key": "MUL",
+        "Default": null,
+        "Extra": ""
+      },
+      {
+        "Field": "name_out",
+        "Type": "varchar(255)",
+        "Null": "NO",
+        "Key": "",
+        "Default": "SN",
+        "Extra": ""
+      }
+    ]
+  },
+  "fc_notificacion": {
+    "ddl": "CREATE TABLE `fc_notificacion` (\n  `id` bigint NOT NULL AUTO_INCREMENT,\n  `codigo` varchar(200) NOT NULL,\n  `status` varchar(255) NOT NULL DEFAULT 'inactivo',\n  `usuario_alta_id` int NOT NULL,\n  `usuario_update_id` int NOT NULL,\n  `fecha_alta` timestamp NOT NULL DEFAULT CURRENT_TIMESTAMP,\n  `fecha_update` timestamp NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,\n  `descripcion_select` varchar(255) NOT NULL,\n  `alias` varchar(255) NOT NULL,\n  `codigo_bis` varchar(255) NOT NULL,\n  `descripcion` varchar(255) NOT NULL,\n  `fc_factura_id` bigint NOT NULL,\n  `not_mensaje_id` bigint NOT NULL,\n  PRIMARY KEY (`id`) USING BTREE,\n  UNIQUE KEY `fc_factura_id_2` (`fc_factura_id`,`not_mensaje_id`) USING BTREE,\n  KEY `fc_factura_id` (`fc_factura_id`) USING BTREE,\n  KEY `not_mensaje_id` (`not_mensaje_id`) USING BTREE,\n  CONSTRAINT `fc_notificacion_ibfk_1` FOREIGN KEY (`fc_factura_id`) REFERENCES `fc_factura` (`id`),\n  CONSTRAINT `fc_notificacion_ibfk_2` FOREIGN KEY (`not_mensaje_id`) REFERENCES `not_mensaje` (`id`)\n) ENGINE=InnoDB DEFAULT CHARSET=utf8mb3 COMMENT='Por generar, Integra los cfdis relacionados, es encabezado'",
+    "columns": [
+      {
+        "Field": "id",
+        "Type": "bigint",
+        "Null": "NO",
+        "Key": "PRI",
+        "Default": null,
+        "Extra": "auto_increment"
+      },
+      {
+        "Field": "codigo",
+        "Type": "varchar(200)",
+        "Null": "NO",
+        "Key": "",
+        "Default": null,
+        "Extra": ""
+      },
+      {
+        "Field": "status",
+        "Type": "varchar(255)",
+        "Null": "NO",
+        "Key": "",
+        "Default": "inactivo",
+        "Extra": ""
+      },
+      {
+        "Field": "usuario_alta_id",
+        "Type": "int",
+        "Null": "NO",
+        "Key": "",
+        "Default": null,
+        "Extra": ""
+      },
+      {
+        "Field": "usuario_update_id",
+        "Type": "int",
+        "Null": "NO",
+        "Key": "",
+        "Default": null,
+        "Extra": ""
+      },
+      {
+        "Field": "fecha_alta",
+        "Type": "timestamp",
+        "Null": "NO",
+        "Key": "",
+        "Default": "CURRENT_TIMESTAMP",
+        "Extra": "DEFAULT_GENERATED"
+      },
+      {
+        "Field": "fecha_update",
+        "Type": "timestamp",
+        "Null": "NO",
+        "Key": "",
+        "Default": "CURRENT_TIMESTAMP",
+        "Extra": "DEFAULT_GENERATED on update CURRENT_TIMESTAMP"
+      },
+      {
+        "Field": "descripcion_select",
+        "Type": "varchar(255)",
+        "Null": "NO",
+        "Key": "",
+        "Default": null,
+        "Extra": ""
+      },
+      {
+        "Field": "alias",
+        "Type": "varchar(255)",
+        "Null": "NO",
+        "Key": "",
+        "Default": null,
+        "Extra": ""
+      },
+      {
+        "Field": "codigo_bis",
+        "Type": "varchar(255)",
+        "Null": "NO",
+        "Key": "",
+        "Default": null,
+        "Extra": ""
+      },
+      {
+        "Field": "descripcion",
+        "Type": "varchar(255)",
+        "Null": "NO",
+        "Key": "",
+        "Default": null,
+        "Extra": ""
+      },
+      {
+        "Field": "fc_factura_id",
+        "Type": "bigint",
+        "Null": "NO",
+        "Key": "MUL",
+        "Default": null,
+        "Extra": ""
+      },
+      {
+        "Field": "not_mensaje_id",
+        "Type": "bigint",
+        "Null": "NO",
+        "Key": "MUL",
+        "Default": null,
+        "Extra": ""
+      }
+    ]
+  },
+  "fc_factura_documento": {
+    "ddl": "CREATE TABLE `fc_factura_documento` (\n  `id` bigint NOT NULL AUTO_INCREMENT,\n  `codigo` varchar(200) NOT NULL,\n  `status` varchar(255) NOT NULL DEFAULT 'inactivo',\n  `usuario_alta_id` int NOT NULL,\n  `usuario_update_id` int NOT NULL,\n  `fecha_alta` timestamp NOT NULL DEFAULT CURRENT_TIMESTAMP,\n  `fecha_update` timestamp NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,\n  `descripcion_select` varchar(255) NOT NULL,\n  `alias` varchar(255) NOT NULL,\n  `codigo_bis` varchar(255) NOT NULL,\n  `descripcion` varchar(255) NOT NULL,\n  `fc_factura_id` bigint NOT NULL,\n  `doc_documento_id` bigint DEFAULT NULL,\n  PRIMARY KEY (`id`) USING BTREE,\n  UNIQUE KEY `codigo_bis` (`codigo_bis`) USING BTREE,\n  KEY `fc_cfd_ibfk_1` (`fc_factura_id`) USING BTREE,\n  KEY `doc_documento_id` (`doc_documento_id`) USING BTREE,\n  CONSTRAINT `fc_factura_documento_ibfk_1` FOREIGN KEY (`fc_factura_id`) REFERENCES `fc_factura` (`id`),\n  CONSTRAINT `fc_factura_documento_ibfk_2` FOREIGN KEY (`doc_documento_id`) REFERENCES `doc_documento` (`id`)\n) ENGINE=InnoDB DEFAULT CHARSET=utf8mb3 COMMENT='18\\n\\nTR TG 25'",
+    "columns": [
+      {
+        "Field": "id",
+        "Type": "bigint",
+        "Null": "NO",
+        "Key": "PRI",
+        "Default": null,
+        "Extra": "auto_increment"
+      },
+      {
+        "Field": "codigo",
+        "Type": "varchar(200)",
+        "Null": "NO",
+        "Key": "",
+        "Default": null,
+        "Extra": ""
+      },
+      {
+        "Field": "status",
+        "Type": "varchar(255)",
+        "Null": "NO",
+        "Key": "",
+        "Default": "inactivo",
+        "Extra": ""
+      },
+      {
+        "Field": "usuario_alta_id",
+        "Type": "int",
+        "Null": "NO",
+        "Key": "",
+        "Default": null,
+        "Extra": ""
+      },
+      {
+        "Field": "usuario_update_id",
+        "Type": "int",
+        "Null": "NO",
+        "Key": "",
+        "Default": null,
+        "Extra": ""
+      },
+      {
+        "Field": "fecha_alta",
+        "Type": "timestamp",
+        "Null": "NO",
+        "Key": "",
+        "Default": "CURRENT_TIMESTAMP",
+        "Extra": "DEFAULT_GENERATED"
+      },
+      {
+        "Field": "fecha_update",
+        "Type": "timestamp",
+        "Null": "NO",
+        "Key": "",
+        "Default": "CURRENT_TIMESTAMP",
+        "Extra": "DEFAULT_GENERATED on update CURRENT_TIMESTAMP"
+      },
+      {
+        "Field": "descripcion_select",
+        "Type": "varchar(255)",
+        "Null": "NO",
+        "Key": "",
+        "Default": null,
+        "Extra": ""
+      },
+      {
+        "Field": "alias",
+        "Type": "varchar(255)",
+        "Null": "NO",
+        "Key": "",
+        "Default": null,
+        "Extra": ""
+      },
+      {
+        "Field": "codigo_bis",
+        "Type": "varchar(255)",
+        "Null": "NO",
+        "Key": "UNI",
+        "Default": null,
+        "Extra": ""
+      },
+      {
+        "Field": "descripcion",
+        "Type": "varchar(255)",
+        "Null": "NO",
+        "Key": "",
+        "Default": null,
+        "Extra": ""
+      },
+      {
+        "Field": "fc_factura_id",
+        "Type": "bigint",
+        "Null": "NO",
+        "Key": "MUL",
+        "Default": null,
+        "Extra": ""
+      },
+      {
+        "Field": "doc_documento_id",
+        "Type": "bigint",
+        "Null": "YES",
+        "Key": "MUL",
+        "Default": null,
+        "Extra": ""
+      }
+    ]
+  },
+  "fc_relacion": {
+    "ddl": "CREATE TABLE `fc_relacion` (\n  `id` bigint NOT NULL AUTO_INCREMENT,\n  `codigo` varchar(200) NOT NULL,\n  `status` varchar(255) NOT NULL DEFAULT 'inactivo',\n  `usuario_alta_id` int NOT NULL,\n  `usuario_update_id` int NOT NULL,\n  `fecha_alta` timestamp NOT NULL DEFAULT CURRENT_TIMESTAMP,\n  `fecha_update` timestamp NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,\n  `descripcion_select` varchar(255) NOT NULL,\n  `alias` varchar(255) NOT NULL,\n  `codigo_bis` varchar(255) NOT NULL,\n  `descripcion` varchar(255) NOT NULL,\n  `fc_factura_id` bigint NOT NULL,\n  `cat_sat_tipo_relacion_id` bigint NOT NULL,\n  PRIMARY KEY (`id`) USING BTREE,\n  KEY `cat_sat_tipo_relacion_id` (`cat_sat_tipo_relacion_id`) USING BTREE,\n  KEY `fc_factura_id` (`fc_factura_id`) USING BTREE,\n  CONSTRAINT `fc_relacion_ibfk_1` FOREIGN KEY (`fc_factura_id`) REFERENCES `fc_factura` (`id`),\n  CONSTRAINT `fc_relacion_ibfk_2` FOREIGN KEY (`cat_sat_tipo_relacion_id`) REFERENCES `cat_sat_tipo_relacion` (`id`)\n) ENGINE=InnoDB DEFAULT CHARSET=utf8mb3 COMMENT='Por generar, Integra los cfdis relacionados, es encabezado'",
+    "columns": [
+      {
+        "Field": "id",
+        "Type": "bigint",
+        "Null": "NO",
+        "Key": "PRI",
+        "Default": null,
+        "Extra": "auto_increment"
+      },
+      {
+        "Field": "codigo",
+        "Type": "varchar(200)",
+        "Null": "NO",
+        "Key": "",
+        "Default": null,
+        "Extra": ""
+      },
+      {
+        "Field": "status",
+        "Type": "varchar(255)",
+        "Null": "NO",
+        "Key": "",
+        "Default": "inactivo",
+        "Extra": ""
+      },
+      {
+        "Field": "usuario_alta_id",
+        "Type": "int",
+        "Null": "NO",
+        "Key": "",
+        "Default": null,
+        "Extra": ""
+      },
+      {
+        "Field": "usuario_update_id",
+        "Type": "int",
+        "Null": "NO",
+        "Key": "",
+        "Default": null,
+        "Extra": ""
+      },
+      {
+        "Field": "fecha_alta",
+        "Type": "timestamp",
+        "Null": "NO",
+        "Key": "",
+        "Default": "CURRENT_TIMESTAMP",
+        "Extra": "DEFAULT_GENERATED"
+      },
+      {
+        "Field": "fecha_update",
+        "Type": "timestamp",
+        "Null": "NO",
+        "Key": "",
+        "Default": "CURRENT_TIMESTAMP",
+        "Extra": "DEFAULT_GENERATED on update CURRENT_TIMESTAMP"
+      },
+      {
+        "Field": "descripcion_select",
+        "Type": "varchar(255)",
+        "Null": "NO",
+        "Key": "",
+        "Default": null,
+        "Extra": ""
+      },
+      {
+        "Field": "alias",
+        "Type": "varchar(255)",
+        "Null": "NO",
+        "Key": "",
+        "Default": null,
+        "Extra": ""
+      },
+      {
+        "Field": "codigo_bis",
+        "Type": "varchar(255)",
+        "Null": "NO",
+        "Key": "",
+        "Default": null,
+        "Extra": ""
+      },
+      {
+        "Field": "descripcion",
+        "Type": "varchar(255)",
+        "Null": "NO",
+        "Key": "",
+        "Default": null,
+        "Extra": ""
+      },
+      {
+        "Field": "fc_factura_id",
+        "Type": "bigint",
+        "Null": "NO",
+        "Key": "MUL",
+        "Default": null,
+        "Extra": ""
+      },
+      {
+        "Field": "cat_sat_tipo_relacion_id",
+        "Type": "bigint",
+        "Null": "NO",
+        "Key": "MUL",
+        "Default": null,
+        "Extra": ""
+      }
+    ]
+  },
+  "fc_factura_relacionada": {
+    "ddl": "CREATE TABLE `fc_factura_relacionada` (\n  `id` bigint NOT NULL AUTO_INCREMENT,\n  `codigo` varchar(200) NOT NULL,\n  `status` varchar(255) NOT NULL DEFAULT 'inactivo',\n  `usuario_alta_id` int NOT NULL,\n  `usuario_update_id` int NOT NULL,\n  `fecha_alta` timestamp NOT NULL DEFAULT CURRENT_TIMESTAMP,\n  `fecha_update` timestamp NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,\n  `descripcion_select` varchar(255) NOT NULL,\n  `alias` varchar(255) NOT NULL,\n  `codigo_bis` varchar(255) NOT NULL,\n  `descripcion` varchar(255) NOT NULL,\n  `fc_relacion_id` bigint NOT NULL,\n  `fc_factura_id` bigint NOT NULL,\n  PRIMARY KEY (`id`) USING BTREE,\n  UNIQUE KEY `fc_relacion_id_2` (`fc_relacion_id`,`fc_factura_id`) USING BTREE,\n  KEY `fc_relacion_id` (`fc_relacion_id`) USING BTREE,\n  KEY `fc_factura_id` (`fc_factura_id`) USING BTREE,\n  CONSTRAINT `fc_factura_relacionada_ibfk_1` FOREIGN KEY (`fc_relacion_id`) REFERENCES `fc_relacion` (`id`),\n  CONSTRAINT `fc_factura_relacionada_ibfk_2` FOREIGN KEY (`fc_factura_id`) REFERENCES `fc_factura` (`id`)\n) ENGINE=InnoDB DEFAULT CHARSET=utf8mb3 COMMENT='Por generar, Integra los cfdis relacionados, es encabezado'",
+    "columns": [
+      {
+        "Field": "id",
+        "Type": "bigint",
+        "Null": "NO",
+        "Key": "PRI",
+        "Default": null,
+        "Extra": "auto_increment"
+      },
+      {
+        "Field": "codigo",
+        "Type": "varchar(200)",
+        "Null": "NO",
+        "Key": "",
+        "Default": null,
+        "Extra": ""
+      },
+      {
+        "Field": "status",
+        "Type": "varchar(255)",
+        "Null": "NO",
+        "Key": "",
+        "Default": "inactivo",
+        "Extra": ""
+      },
+      {
+        "Field": "usuario_alta_id",
+        "Type": "int",
+        "Null": "NO",
+        "Key": "",
+        "Default": null,
+        "Extra": ""
+      },
+      {
+        "Field": "usuario_update_id",
+        "Type": "int",
+        "Null": "NO",
+        "Key": "",
+        "Default": null,
+        "Extra": ""
+      },
+      {
+        "Field": "fecha_alta",
+        "Type": "timestamp",
+        "Null": "NO",
+        "Key": "",
+        "Default": "CURRENT_TIMESTAMP",
+        "Extra": "DEFAULT_GENERATED"
+      },
+      {
+        "Field": "fecha_update",
+        "Type": "timestamp",
+        "Null": "NO",
+        "Key": "",
+        "Default": "CURRENT_TIMESTAMP",
+        "Extra": "DEFAULT_GENERATED on update CURRENT_TIMESTAMP"
+      },
+      {
+        "Field": "descripcion_select",
+        "Type": "varchar(255)",
+        "Null": "NO",
+        "Key": "",
+        "Default": null,
+        "Extra": ""
+      },
+      {
+        "Field": "alias",
+        "Type": "varchar(255)",
+        "Null": "NO",
+        "Key": "",
+        "Default": null,
+        "Extra": ""
+      },
+      {
+        "Field": "codigo_bis",
+        "Type": "varchar(255)",
+        "Null": "NO",
+        "Key": "",
+        "Default": null,
+        "Extra": ""
+      },
+      {
+        "Field": "descripcion",
+        "Type": "varchar(255)",
+        "Null": "NO",
+        "Key": "",
+        "Default": null,
+        "Extra": ""
+      },
+      {
+        "Field": "fc_relacion_id",
+        "Type": "bigint",
+        "Null": "NO",
+        "Key": "MUL",
+        "Default": null,
+        "Extra": ""
+      },
+      {
+        "Field": "fc_factura_id",
+        "Type": "bigint",
+        "Null": "NO",
+        "Key": "MUL",
+        "Default": null,
+        "Extra": ""
+      }
+    ]
+  },
+  "fc_uuid_fc": {
+    "ddl": "CREATE TABLE `fc_uuid_fc` (\n  `id` bigint NOT NULL AUTO_INCREMENT,\n  `descripcion` varchar(200) NOT NULL,\n  `codigo` varchar(200) NOT NULL,\n  `status` varchar(255) NOT NULL DEFAULT 'inactivo',\n  `usuario_alta_id` int NOT NULL,\n  `usuario_update_id` int NOT NULL,\n  `fecha_alta` timestamp NOT NULL DEFAULT CURRENT_TIMESTAMP,\n  `fecha_update` timestamp NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,\n  `descripcion_select` varchar(255) NOT NULL,\n  `alias` varchar(255) NOT NULL,\n  `codigo_bis` varchar(255) NOT NULL,\n  `predeterminado` varchar(255) NOT NULL DEFAULT 'inactivo',\n  `fc_uuid_id` bigint NOT NULL,\n  `fc_relacion_id` bigint NOT NULL,\n  PRIMARY KEY (`id`) USING BTREE,\n  UNIQUE KEY `codigo` (`codigo`) USING BTREE,\n  UNIQUE KEY `codigo_bis` (`codigo_bis`) USING BTREE,\n  KEY `fc_uuid_id` (`fc_uuid_id`),\n  KEY `fc_relacion_id` (`fc_relacion_id`),\n  CONSTRAINT `fc_uuid_fc_ibfk_1` FOREIGN KEY (`fc_uuid_id`) REFERENCES `fc_uuid` (`id`),\n  CONSTRAINT `fc_uuid_fc_ibfk_2` FOREIGN KEY (`fc_relacion_id`) REFERENCES `fc_relacion` (`id`)\n) ENGINE=InnoDB DEFAULT CHARSET=utf8mb3 COMMENT='Por generar, se integra mapara movtos de escuelas'",
+    "columns": [
+      {
+        "Field": "id",
+        "Type": "bigint",
+        "Null": "NO",
+        "Key": "PRI",
+        "Default": null,
+        "Extra": "auto_increment"
+      },
+      {
+        "Field": "descripcion",
+        "Type": "varchar(200)",
+        "Null": "NO",
+        "Key": "",
+        "Default": null,
+        "Extra": ""
+      },
+      {
+        "Field": "codigo",
+        "Type": "varchar(200)",
+        "Null": "NO",
+        "Key": "UNI",
+        "Default": null,
+        "Extra": ""
+      },
+      {
+        "Field": "status",
+        "Type": "varchar(255)",
+        "Null": "NO",
+        "Key": "",
+        "Default": "inactivo",
+        "Extra": ""
+      },
+      {
+        "Field": "usuario_alta_id",
+        "Type": "int",
+        "Null": "NO",
+        "Key": "",
+        "Default": null,
+        "Extra": ""
+      },
+      {
+        "Field": "usuario_update_id",
+        "Type": "int",
+        "Null": "NO",
+        "Key": "",
+        "Default": null,
+        "Extra": ""
+      },
+      {
+        "Field": "fecha_alta",
+        "Type": "timestamp",
+        "Null": "NO",
+        "Key": "",
+        "Default": "CURRENT_TIMESTAMP",
+        "Extra": "DEFAULT_GENERATED"
+      },
+      {
+        "Field": "fecha_update",
+        "Type": "timestamp",
+        "Null": "NO",
+        "Key": "",
+        "Default": "CURRENT_TIMESTAMP",
+        "Extra": "DEFAULT_GENERATED on update CURRENT_TIMESTAMP"
+      },
+      {
+        "Field": "descripcion_select",
+        "Type": "varchar(255)",
+        "Null": "NO",
+        "Key": "",
+        "Default": null,
+        "Extra": ""
+      },
+      {
+        "Field": "alias",
+        "Type": "varchar(255)",
+        "Null": "NO",
+        "Key": "",
+        "Default": null,
+        "Extra": ""
+      },
+      {
+        "Field": "codigo_bis",
+        "Type": "varchar(255)",
+        "Null": "NO",
+        "Key": "UNI",
+        "Default": null,
+        "Extra": ""
+      },
+      {
+        "Field": "predeterminado",
+        "Type": "varchar(255)",
+        "Null": "NO",
+        "Key": "",
+        "Default": "inactivo",
+        "Extra": ""
+      },
+      {
+        "Field": "fc_uuid_id",
+        "Type": "bigint",
+        "Null": "NO",
+        "Key": "MUL",
+        "Default": null,
+        "Extra": ""
+      },
+      {
+        "Field": "fc_relacion_id",
+        "Type": "bigint",
+        "Null": "NO",
+        "Key": "MUL",
+        "Default": null,
+        "Extra": ""
+      }
+    ]
+  },
+  "doc_acl_tipo_documento": {
+    "ddl": "CREATE TABLE `doc_acl_tipo_documento` (\n  `id` bigint NOT NULL AUTO_INCREMENT,\n  `status` varchar(255) NOT NULL DEFAULT 'inactivo',\n  `usuario_alta_id` int NOT NULL,\n  `usuario_update_id` int NOT NULL,\n  `fecha_alta` timestamp NOT NULL DEFAULT CURRENT_TIMESTAMP,\n  `fecha_update` timestamp NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,\n  `doc_tipo_documento_id` bigint NOT NULL,\n  `adm_grupo_id` bigint NOT NULL,\n  `codigo` varchar(255) NOT NULL,\n  `descripcion` varchar(255) NOT NULL,\n  `descripcion_select` varchar(255) NOT NULL,\n  `alias` varchar(255) NOT NULL,\n  `codigo_bis` varchar(255) NOT NULL,\n  `predeterminado` varchar(255) NOT NULL DEFAULT 'inactivo',\n  PRIMARY KEY (`id`) USING BTREE,\n  UNIQUE KEY `doc_tipo_documento_id_2` (`doc_tipo_documento_id`,`adm_grupo_id`) USING BTREE,\n  KEY `doc_tipo_documento_id` (`doc_tipo_documento_id`) USING BTREE,\n  KEY `adm_grupo_id` (`adm_grupo_id`) USING BTREE,\n  CONSTRAINT `doc_acl_tipo_documento_ibfk_1` FOREIGN KEY (`doc_tipo_documento_id`) REFERENCES `doc_tipo_documento` (`id`),\n  CONSTRAINT `doc_acl_tipo_documento_ibfk_2` FOREIGN KEY (`adm_grupo_id`) REFERENCES `adm_grupo` (`id`)\n) ENGINE=InnoDB DEFAULT CHARSET=utf8mb3",
+    "columns": [
+      {
+        "Field": "id",
+        "Type": "bigint",
+        "Null": "NO",
+        "Key": "PRI",
+        "Default": null,
+        "Extra": "auto_increment"
+      },
+      {
+        "Field": "status",
+        "Type": "varchar(255)",
+        "Null": "NO",
+        "Key": "",
+        "Default": "inactivo",
+        "Extra": ""
+      },
+      {
+        "Field": "usuario_alta_id",
+        "Type": "int",
+        "Null": "NO",
+        "Key": "",
+        "Default": null,
+        "Extra": ""
+      },
+      {
+        "Field": "usuario_update_id",
+        "Type": "int",
+        "Null": "NO",
+        "Key": "",
+        "Default": null,
+        "Extra": ""
+      },
+      {
+        "Field": "fecha_alta",
+        "Type": "timestamp",
+        "Null": "NO",
+        "Key": "",
+        "Default": "CURRENT_TIMESTAMP",
+        "Extra": "DEFAULT_GENERATED"
+      },
+      {
+        "Field": "fecha_update",
+        "Type": "timestamp",
+        "Null": "NO",
+        "Key": "",
+        "Default": "CURRENT_TIMESTAMP",
+        "Extra": "DEFAULT_GENERATED on update CURRENT_TIMESTAMP"
+      },
+      {
+        "Field": "doc_tipo_documento_id",
+        "Type": "bigint",
+        "Null": "NO",
+        "Key": "MUL",
+        "Default": null,
+        "Extra": ""
+      },
+      {
+        "Field": "adm_grupo_id",
+        "Type": "bigint",
+        "Null": "NO",
+        "Key": "MUL",
+        "Default": null,
+        "Extra": ""
+      },
+      {
+        "Field": "codigo",
+        "Type": "varchar(255)",
+        "Null": "NO",
+        "Key": "",
+        "Default": null,
+        "Extra": ""
+      },
+      {
+        "Field": "descripcion",
+        "Type": "varchar(255)",
+        "Null": "NO",
+        "Key": "",
+        "Default": null,
+        "Extra": ""
+      },
+      {
+        "Field": "descripcion_select",
+        "Type": "varchar(255)",
+        "Null": "NO",
+        "Key": "",
+        "Default": null,
+        "Extra": ""
+      },
+      {
+        "Field": "alias",
+        "Type": "varchar(255)",
+        "Null": "NO",
+        "Key": "",
+        "Default": null,
+        "Extra": ""
+      },
+      {
+        "Field": "codigo_bis",
+        "Type": "varchar(255)",
+        "Null": "NO",
+        "Key": "",
+        "Default": null,
+        "Extra": ""
+      },
+      {
+        "Field": "predeterminado",
+        "Type": "varchar(255)",
+        "Null": "NO",
+        "Key": "",
+        "Default": "inactivo",
+        "Extra": ""
+      }
+    ]
+  },
+  "doc_extension_permitido": {
+    "ddl": "CREATE TABLE `doc_extension_permitido` (\n  `id` bigint NOT NULL AUTO_INCREMENT,\n  `status` varchar(255) NOT NULL DEFAULT 'inactivo',\n  `usuario_alta_id` int NOT NULL,\n  `usuario_update_id` int NOT NULL,\n  `fecha_alta` timestamp NOT NULL DEFAULT CURRENT_TIMESTAMP,\n  `fecha_update` timestamp NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,\n  `doc_tipo_documento_id` bigint NOT NULL,\n  `doc_extension_id` bigint NOT NULL,\n  `codigo` varchar(255) NOT NULL,\n  `descripcion` varchar(255) NOT NULL,\n  `descripcion_select` varchar(255) NOT NULL,\n  `alias` varchar(255) NOT NULL,\n  `codigo_bis` varchar(255) NOT NULL,\n  `predeterminado` varchar(255) NOT NULL DEFAULT 'inactivo',\n  PRIMARY KEY (`id`) USING BTREE,\n  UNIQUE KEY `doc_tipo_documento_id_2` (`doc_tipo_documento_id`,`doc_extension_id`) USING BTREE,\n  KEY `doc_tipo_documento_id` (`doc_tipo_documento_id`) USING BTREE,\n  KEY `doc_extension_id` (`doc_extension_id`) USING BTREE,\n  CONSTRAINT `doc_extension_permitido_ibfk_1` FOREIGN KEY (`doc_tipo_documento_id`) REFERENCES `doc_tipo_documento` (`id`),\n  CONSTRAINT `doc_extension_permitido_ibfk_2` FOREIGN KEY (`doc_extension_id`) REFERENCES `doc_extension` (`id`)\n) ENGINE=InnoDB DEFAULT CHARSET=utf8mb3",
+    "columns": [
+      {
+        "Field": "id",
+        "Type": "bigint",
+        "Null": "NO",
+        "Key": "PRI",
+        "Default": null,
+        "Extra": "auto_increment"
+      },
+      {
+        "Field": "status",
+        "Type": "varchar(255)",
+        "Null": "NO",
+        "Key": "",
+        "Default": "inactivo",
+        "Extra": ""
+      },
+      {
+        "Field": "usuario_alta_id",
+        "Type": "int",
+        "Null": "NO",
+        "Key": "",
+        "Default": null,
+        "Extra": ""
+      },
+      {
+        "Field": "usuario_update_id",
+        "Type": "int",
+        "Null": "NO",
+        "Key": "",
+        "Default": null,
+        "Extra": ""
+      },
+      {
+        "Field": "fecha_alta",
+        "Type": "timestamp",
+        "Null": "NO",
+        "Key": "",
+        "Default": "CURRENT_TIMESTAMP",
+        "Extra": "DEFAULT_GENERATED"
+      },
+      {
+        "Field": "fecha_update",
+        "Type": "timestamp",
+        "Null": "NO",
+        "Key": "",
+        "Default": "CURRENT_TIMESTAMP",
+        "Extra": "DEFAULT_GENERATED on update CURRENT_TIMESTAMP"
+      },
+      {
+        "Field": "doc_tipo_documento_id",
+        "Type": "bigint",
+        "Null": "NO",
+        "Key": "MUL",
+        "Default": null,
+        "Extra": ""
+      },
+      {
+        "Field": "doc_extension_id",
+        "Type": "bigint",
+        "Null": "NO",
+        "Key": "MUL",
+        "Default": null,
+        "Extra": ""
+      },
+      {
+        "Field": "codigo",
+        "Type": "varchar(255)",
+        "Null": "NO",
+        "Key": "",
+        "Default": null,
+        "Extra": ""
+      },
+      {
+        "Field": "descripcion",
+        "Type": "varchar(255)",
+        "Null": "NO",
+        "Key": "",
+        "Default": null,
+        "Extra": ""
+      },
+      {
+        "Field": "descripcion_select",
+        "Type": "varchar(255)",
+        "Null": "NO",
+        "Key": "",
+        "Default": null,
+        "Extra": ""
+      },
+      {
+        "Field": "alias",
+        "Type": "varchar(255)",
+        "Null": "NO",
+        "Key": "",
+        "Default": null,
+        "Extra": ""
+      },
+      {
+        "Field": "codigo_bis",
+        "Type": "varchar(255)",
+        "Null": "NO",
+        "Key": "",
+        "Default": null,
+        "Extra": ""
+      },
+      {
+        "Field": "predeterminado",
+        "Type": "varchar(255)",
+        "Null": "NO",
+        "Key": "",
+        "Default": "inactivo",
+        "Extra": ""
+      }
+    ]
+  },
+  "doc_conf_tipo_documento_seccion": {
+    "ddl": "CREATE TABLE `doc_conf_tipo_documento_seccion` (\n  `id` bigint NOT NULL AUTO_INCREMENT,\n  `descripcion` varchar(200) NOT NULL,\n  `codigo` varchar(200) NOT NULL,\n  `status` varchar(255) NOT NULL DEFAULT 'inactivo',\n  `usuario_alta_id` int NOT NULL,\n  `usuario_update_id` int NOT NULL,\n  `fecha_alta` timestamp NOT NULL DEFAULT CURRENT_TIMESTAMP,\n  `fecha_update` timestamp NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,\n  `descripcion_select` varchar(255) NOT NULL,\n  `alias` varchar(255) NOT NULL,\n  `codigo_bis` varchar(255) NOT NULL,\n  `predeterminado` varchar(255) NOT NULL DEFAULT 'inactivo',\n  `doc_tipo_documento_id` bigint DEFAULT NULL,\n  `adm_seccion_id` bigint DEFAULT NULL,\n  PRIMARY KEY (`id`) USING BTREE,\n  KEY `doc_tipo_documento_id` (`doc_tipo_documento_id`) USING BTREE,\n  KEY `adm_seccion_id` (`adm_seccion_id`) USING BTREE,\n  CONSTRAINT `doc_conf_tipo_documento_seccion_ibfk_1` FOREIGN KEY (`doc_tipo_documento_id`) REFERENCES `doc_tipo_documento` (`id`),\n  CONSTRAINT `doc_conf_tipo_documento_seccion_ibfk_2` FOREIGN KEY (`adm_seccion_id`) REFERENCES `adm_seccion` (`id`)\n) ENGINE=InnoDB DEFAULT CHARSET=utf8mb3",
+    "columns": [
+      {
+        "Field": "id",
+        "Type": "bigint",
+        "Null": "NO",
+        "Key": "PRI",
+        "Default": null,
+        "Extra": "auto_increment"
+      },
+      {
+        "Field": "descripcion",
+        "Type": "varchar(200)",
+        "Null": "NO",
+        "Key": "",
+        "Default": null,
+        "Extra": ""
+      },
+      {
+        "Field": "codigo",
+        "Type": "varchar(200)",
+        "Null": "NO",
+        "Key": "",
+        "Default": null,
+        "Extra": ""
+      },
+      {
+        "Field": "status",
+        "Type": "varchar(255)",
+        "Null": "NO",
+        "Key": "",
+        "Default": "inactivo",
+        "Extra": ""
+      },
+      {
+        "Field": "usuario_alta_id",
+        "Type": "int",
+        "Null": "NO",
+        "Key": "",
+        "Default": null,
+        "Extra": ""
+      },
+      {
+        "Field": "usuario_update_id",
+        "Type": "int",
+        "Null": "NO",
+        "Key": "",
+        "Default": null,
+        "Extra": ""
+      },
+      {
+        "Field": "fecha_alta",
+        "Type": "timestamp",
+        "Null": "NO",
+        "Key": "",
+        "Default": "CURRENT_TIMESTAMP",
+        "Extra": "DEFAULT_GENERATED"
+      },
+      {
+        "Field": "fecha_update",
+        "Type": "timestamp",
+        "Null": "NO",
+        "Key": "",
+        "Default": "CURRENT_TIMESTAMP",
+        "Extra": "DEFAULT_GENERATED on update CURRENT_TIMESTAMP"
+      },
+      {
+        "Field": "descripcion_select",
+        "Type": "varchar(255)",
+        "Null": "NO",
+        "Key": "",
+        "Default": null,
+        "Extra": ""
+      },
+      {
+        "Field": "alias",
+        "Type": "varchar(255)",
+        "Null": "NO",
+        "Key": "",
+        "Default": null,
+        "Extra": ""
+      },
+      {
+        "Field": "codigo_bis",
+        "Type": "varchar(255)",
+        "Null": "NO",
+        "Key": "",
+        "Default": null,
+        "Extra": ""
+      },
+      {
+        "Field": "predeterminado",
+        "Type": "varchar(255)",
+        "Null": "NO",
+        "Key": "",
+        "Default": "inactivo",
+        "Extra": ""
+      },
+      {
+        "Field": "doc_tipo_documento_id",
+        "Type": "bigint",
+        "Null": "YES",
+        "Key": "MUL",
+        "Default": null,
+        "Extra": ""
+      },
+      {
+        "Field": "adm_seccion_id",
+        "Type": "bigint",
+        "Null": "YES",
+        "Key": "MUL",
+        "Default": null,
+        "Extra": ""
+      }
+    ]
+  }
+}

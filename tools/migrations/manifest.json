@@ -25,6 +25,11 @@
       "id": "fc_timbrado_historial",
       "path": "sql/fc_timbrado_historial.sql",
       "sha256": "e35672cf491ca442981fea2708134030221070632b5630a1f0c7929a10ea2dbd"
+    },
+    {
+      "id": "fc_correo_seguro",
+      "path": "sql/fc_correo_seguro.sql",
+      "sha256": "ab89308030d0d85205aa43e505de7117780bdf4179feab7639ebbfe3f7d7104f"
     }
   ],
   "requirements": [

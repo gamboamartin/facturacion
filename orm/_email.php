@@ -10,6 +10,11 @@ use gamboamartin\notificaciones\models\not_receptor;
 use gamboamartin\notificaciones\models\not_rel_mensaje;
 use gamboamartin\validacion\validacion;
 use PDO;
+use RuntimeException;
+use Throwable;
+use gamboamartin\proceso\models\pr_proceso;
+use gamboamartin\notificaciones\models\not_mensaje_etapa;
+use gamboamartin\notificaciones\models\not_rel_mensaje_etapa;
 use stdClass;
 
 class _email{
@@ -58,7 +63,30 @@ class _email{
         return $r_com_email_cte->registros;
     }
 
+    /** Reutiliza una única preparación pendiente; el reenvío terminado es intencional. */
     final public function crear_notificaciones(_doc $modelo_doc, _data_mail $modelo_email,
+        _transacciones_fc $modelo_entidad, _notificacion $modelo_notificacion, PDO $link, int $registro_entidad_id){
+        try {
+            return (new _correo_guardia($link))->preparar($modelo_entidad->tabla,$registro_entidad_id,
+                function() use($modelo_doc,$modelo_email,$modelo_entidad,$modelo_notificacion,$link,$registro_entidad_id){
+                    $pendiente=$this->pendiente($link,$modelo_notificacion,$modelo_entidad->tabla,$registro_entidad_id);
+                    if($pendiente!==null){
+                        $actuales=$this->fc_emails($modelo_email,$modelo_entidad->tabla,$registro_entidad_id);
+                        if(errores::$error)return $actuales;
+                        $esperados=array_map(static fn($r)=>strtolower(trim($r['com_email_cte_descripcion'])),$actuales);
+                        $rels=$this->destinatarios($link,(int)$pendiente['not_mensaje_id']);
+                        $guardados=array_map(static fn($r)=>strtolower(trim($r['not_receptor_email'])),$rels);
+                        sort($esperados);sort($guardados);
+                        if(count(array_unique($esperados))!==count($esperados)||$esperados!==$guardados)
+                            throw new _correo_fallo('Los destinatarios cambiaron. Revise la preparación pendiente antes de enviar.');
+                        return (object)['not_mensaje_id'=>(int)$pendiente['not_mensaje_id'],'reutilizada'=>true];
+                    }
+                    return $this->crear_notificaciones_nueva($modelo_doc,$modelo_email,$modelo_entidad,$modelo_notificacion,$link,$registro_entidad_id);
+                });
+        }catch(Throwable $e){return $this->fallo_correo($e);}
+    }
+
+    private function crear_notificaciones_nueva(_doc $modelo_doc, _data_mail $modelo_email,
                                                _transacciones_fc $modelo_entidad, _notificacion $modelo_notificacion,
                                                PDO $link, int $registro_entidad_id){
 
@@ -130,28 +158,16 @@ class _email{
        return $r_fc_factura_documento->registros;
     }
 
-    final public function envia_factura( string $key_filter_entidad_id, PDO $link, _notificacion $modelo_notificacion, int $registro_id){
-        $fc_notificaciones = $this->get_notificaciones(key_filter_entidad_id: $key_filter_entidad_id, link: $link,
-            registro_id: $registro_id, modelo_notificacion: $modelo_notificacion);
-        if(errores::$error){
-            return $this->error->error(mensaje: 'Error al obtener r_fc_notificacion',data:  $fc_notificaciones);
-        }
-        $n_notificaciones_enviadas = 0;
-        foreach ($fc_notificaciones as $fc_notificacion){
-            $notifica = $this->notifica(fc_notificacion:  $fc_notificacion,link: $link);
-            if(errores::$error){
-                return $this->error->error(mensaje: 'Error al enviar notificacion',data:  $notifica);
-            }
-            if(!is_bool($notifica) && $notifica!==false){
-                $n_notificaciones_enviadas++;
-            }
-
-
-        }
-        if($n_notificaciones_enviadas === 0){
-            return $this->error->error(mensaje: 'Error no existen notificaciones por enviar',data:  $n_notificaciones_enviadas);
-        }
-        return $fc_notificaciones;
+    final public function envia_factura(string $key_filter_entidad_id, PDO $link, _notificacion $modelo_notificacion, int $registro_id){
+        $entidad=strstr($key_filter_entidad_id,'.',true);
+        try {
+            if(!is_string($entidad))throw new _correo_fallo('Referencia de comprobante inválida.');
+            return (new _correo_guardia($link))->ejecutar($entidad,$registro_id,function()use($link,$modelo_notificacion,$entidad,$registro_id){
+                $pendiente=$this->pendiente($link,$modelo_notificacion,$entidad,$registro_id);
+                if($pendiente===null)throw new _correo_fallo('No hay una notificación preparada por enviar.');
+                return $this->notifica_segura($pendiente,$link,$entidad,$registro_id);
+            });
+        }catch(Throwable $e){return $this->fallo_correo($e);}
     }
 
     private function existe_receptor(array $com_email_cte, PDO $link){
@@ -360,7 +376,7 @@ class _email{
             return $this->error->error(mensaje: 'Error al obtener emisor', data: $not_mensaje_ins);
         }
 
-        $r_not_mensaje = (new not_mensaje(link: $link))->alta_registro(registro: $not_mensaje_ins);
+        $r_not_mensaje = _correo_notificacion::mensaje($link)->alta_registro(registro: $not_mensaje_ins);
         if (errores::$error) {
             return $this->error->error(mensaje: 'Error al insertar mensaje', data: $r_not_mensaje);
         }
@@ -411,9 +427,11 @@ class _email{
             return $this->error->error(mensaje: 'Error al obtener receptor', data: $not_receptor_id);
         }
 
+        $not_rel_mensaje_ins['codigo'] = 'FC-DEST-'.bin2hex(random_bytes(16));
+        $not_rel_mensaje_ins['descripcion'] = 'Destinatario '.$not_rel_mensaje_ins['codigo'];
         $not_rel_mensaje_ins['not_mensaje_id'] = $not_mensaje_id;
         $not_rel_mensaje_ins['not_receptor_id'] = $not_receptor_id;
-        $r_not_rel_mensaje = (new not_rel_mensaje(link: $link))->alta_registro(registro: $not_rel_mensaje_ins);
+        $r_not_rel_mensaje = _correo_notificacion::destinatario($link)->alta_registro(registro: $not_rel_mensaje_ins);
         if (errores::$error) {
             return $this->error->error(mensaje: 'Error al insertar relacion de mensaje', data: $r_not_rel_mensaje);
         }
@@ -433,6 +451,7 @@ class _email{
             if (errores::$error) {
                 return $this->error->error(mensaje: 'Error al insertar relacion de mensaje', data: $r_not_rel_mensaje);
             }
+            (new _correo_guardia($link))->preparado($name_entidad_modelo,$registro_entidad_id,$not_mensaje_id,(int)$r_not_rel_mensaje->registro_id);
             $rels[] = $r_not_rel_mensaje;
         }
         return $rels;
@@ -508,6 +527,8 @@ class _email{
 
     private function not_mensaje_ins(stdClass $data_mensaje, array $not_emisor): array
     {
+        $not_mensaje_ins['codigo'] = 'FC-CORREO-'.bin2hex(random_bytes(16));
+        $not_mensaje_ins['descripcion'] = 'Notificación '.$not_mensaje_ins['codigo'];
         $not_mensaje_ins['asunto'] =  $data_mensaje->asunto;
         $not_mensaje_ins['mensaje'] =  $data_mensaje->mensaje;
         $not_mensaje_ins['not_emisor_id'] =  $not_emisor['not_emisor_id'];
@@ -531,29 +552,112 @@ class _email{
         return $r_not_receptor->registros[0]['not_receptor_id'];
     }
 
-    private function notifica(array $fc_notificacion, PDO $link){
-        $not_mensaje = (new not_mensaje(link: $link))->registro(registro_id: $fc_notificacion['not_mensaje_id']);
-        if(errores::$error){
-            return $this->error->error(mensaje: 'Error al obtener mensaje',data:  $not_mensaje);
-        }
+    private function fallo_correo(Throwable $e):array
+    {
+        // Nunca se entrega la excepción al serializador del framework (puede contener PDO/secretos).
+        $mensaje=$e instanceof _correo_fallo ? $e->getMessage() : 'No se completó el correo. Revise el estado del intento antes de repetir.';
+        return $this->error->error(mensaje:$mensaje,data:['codigo'=>'CORREO_NO_COMPLETADO']);
+    }
 
-        /**
-         * crear data conf para validar ENVIADO
-         */
-        if(is_null($not_mensaje['not_mensaje_etapa'])){
-            return false;
-        }
-        if(trim($not_mensaje['not_mensaje_etapa']) === ''){
-            return false;
-        }
-        if($not_mensaje['not_mensaje_etapa'] === 'ENVIADO'){
-            return false;
-        }
+    private function etapa(PDO $link,string $tabla,int $id):string
+    {
+        $permitidas=['not_mensaje','not_rel_mensaje'];
+        if(!in_array($tabla,$permitidas,true))throw new _correo_fallo('Etapa de correo inválida.');
+        $q=$link->prepare('SELECT e.descripcion FROM '.$tabla.'_etapa h JOIN pr_etapa_proceso p ON p.id=h.pr_etapa_proceso_id JOIN pr_etapa e ON e.id=p.pr_etapa_id WHERE h.'.$tabla.'_id=? ORDER BY h.id DESC LIMIT 1');
+        $q->execute([$id]);$e=$q->fetchColumn();
+        if(!in_array($e,['ALTA','ENVIADO'],true))throw new _correo_fallo('La notificación tiene una etapa que requiere revisión.');
+        return $e;
+    }
 
-        $notifica = (new not_mensaje(link: $link))->envia_mensaje($fc_notificacion['not_mensaje_id']);
-        if(errores::$error){
-            return $this->error->error(mensaje: 'Error al notificar',data:  $notifica);
+    private function pendiente(PDO $link,_notificacion $modelo,string $entidad,int $id):?array
+    {
+        if(!in_array($entidad,['fc_factura','fc_nota_credito','fc_complemento_pago'],true)
+            ||!in_array($modelo->tabla,['fc_notificacion','fc_notificacion_nc','fc_notificacion_cp'],true))
+            throw new _correo_fallo('Notificación de comprobante inválida.');
+        $q=$link->prepare('SELECT not_mensaje_id FROM '.$modelo->tabla.' WHERE '.$entidad."_id=? AND status='activo' ORDER BY id".($link->inTransaction()?' FOR UPDATE':''));
+        $q->execute([$id]);$pendientes=[];
+        foreach($q->fetchAll(PDO::FETCH_ASSOC)as$r){
+            if($this->etapa($link,'not_mensaje',(int)$r['not_mensaje_id'])!=='ENVIADO')$pendientes[]=$r;
         }
-        return $notifica;
+        if(count($pendientes)>1)throw new _correo_fallo('Hay varias notificaciones pendientes. Requieren revisión antes de reenviar.');
+        return $pendientes[0]??null;
+    }
+
+    private function destinatarios(PDO $link,int $mensaje):array
+    {
+        $m=new not_rel_mensaje(link:$link);
+        $r=$m->filtro_and(filtro:['not_mensaje.id'=>$mensaje]);
+        if(errores::$error||$r->n_registros<1)throw new _correo_fallo('No se obtuvieron los destinatarios del mensaje.');
+        $vistos=[];
+        foreach($r->registros as$v){
+            $email=strtolower(trim($v['not_receptor_email']));
+            if(!filter_var($email,FILTER_VALIDATE_EMAIL)||isset($vistos[$email])||$v['not_rel_mensaje_status']!=='activo'||$v['not_receptor_status']!=='activo')
+                throw new _correo_fallo('Los destinatarios requieren revisión antes de enviar.');
+            $vistos[$email]=true;$etapa=$this->etapa($link,'not_rel_mensaje',(int)$v['not_rel_mensaje_id']);
+            if($etapa==='ALTA'&&(new _correo_guardia($link))->estado((int)$v['not_rel_mensaje_id'])===null)
+                throw new _correo_fallo('La notificación pendiente es anterior al control de envíos. Requiere revisión antes de reenviar.');
+        }
+        return$r->registros;
+    }
+
+    private function validar_destinatarios_actuales(PDO $link,string $entidad,int $id,array $rels):void
+    {
+        $clases=['fc_factura'=>fc_email::class,'fc_nota_credito'=>fc_email_nc::class,'fc_complemento_pago'=>fc_email_cp::class];
+        if(!isset($clases[$entidad]))throw new _correo_fallo('Comprobante de correo inválido.');
+        $actuales=$this->fc_emails(new ($clases[$entidad])($link),$entidad,$id);
+        if(errores::$error)throw new _correo_fallo('No se obtuvieron los destinatarios activos del comprobante.');
+        $esperados=array_map(static fn($r)=>strtolower(trim($r['com_email_cte_descripcion'])),$actuales);
+        $guardados=array_map(static fn($r)=>strtolower(trim($r['not_receptor_email'])),$rels);
+        sort($esperados);sort($guardados);
+        if(count(array_unique($esperados))!==count($esperados)||$esperados!==$guardados)
+            throw new _correo_fallo('Los destinatarios cambiaron. Revise la preparación pendiente antes de enviar.');
+    }
+
+    private function registrar_enviado(PDO $link,int $id,bool $receptor):void
+    {
+        $m=$receptor?new not_rel_mensaje(link:$link):new not_mensaje(link:$link);
+        $etapa=_correo_notificacion::etapa($link,$receptor);
+        $r=(new pr_proceso(link:$link))->inserta_etapa(adm_accion:'envia_mensaje',fecha:'',modelo:$m,modelo_etapa:$etapa,registro_id:$id,valida_existencia_etapa:true);
+        if(errores::$error)throw new _correo_fallo('El servidor aceptó el correo pero falta confirmar su registro. No lo reenvíe.');
+    }
+
+    private function notifica_segura(array $notificacion,PDO $link,string $entidad,int $id):array
+    {
+        $mensaje=(int)$notificacion['not_mensaje_id'];$guardia=new _correo_guardia($link);
+        $rels=$this->destinatarios($link,$mensaje);
+        $this->validar_destinatarios_actuales($link,$entidad,$id,$rels);
+        $adj=(new not_adjunto(link:$link))->filtro_and(filtro:['not_mensaje.id'=>$mensaje]);
+        if(errores::$error)throw new _correo_fallo('No se obtuvieron los archivos del correo.');
+        $transporte=new _correo_transporte();$preparados=[];
+        // Valida todos los archivos/destinatarios antes de iniciar ningún transporte.
+        foreach($rels as$r){
+            $rid=(int)$r['not_rel_mensaje_id'];$estado=$guardia->estado($rid);
+            if($this->etapa($link,'not_rel_mensaje',$rid)==='ENVIADO')continue;
+            if($estado!==null&&in_array($estado['estado'],['enviando','revision_requerida','completo'],true))
+                throw new _correo_fallo('Un destinatario tiene un envío pendiente de revisión.');
+            if($estado!==null&&$estado['estado']==='aceptado')continue;
+            $preparados[$rid]=$transporte->preparar((object)$r,$adj->registros);
+        }
+        foreach($rels as$r){
+            $rid=(int)$r['not_rel_mensaje_id'];$estado=$guardia->estado($rid);
+            if($this->etapa($link,'not_rel_mensaje',$rid)==='ENVIADO'){
+                if($estado!==null&&$estado['estado']==='aceptado')$guardia->marcar($rid,'completo','ETAPA_CONFIRMADA');
+                continue;
+            }
+            if($estado!==null&&in_array($estado['estado'],['preparado','no_enviado'],true)){
+                $guardia->iniciar($entidad,$id,$mensaje,$rid);
+                $resultado=$transporte->enviar($preparados[$rid]);
+                if(!$resultado['aceptado']){
+                    $guardia->marcar($rid,$resultado['antes_data']?'no_enviado':'revision_requerida',
+                        $resultado['antes_data']?'SMTP_ANTES_DATA':'SMTP_RESULTADO_INCIERTO',$resultado['codigo_smtp']);
+                    throw new _correo_fallo($resultado['antes_data']?'No se inició la entrega del correo. Puede reintentar la misma notificación.':'No se confirmó la entrega del correo. Se requiere revisión antes de reenviar.');
+                }
+                $guardia->marcar($rid,'aceptado','SMTP_ACEPTADO');
+            }
+            $this->registrar_enviado($link,$rid,true);
+            $guardia->marcar($rid,'completo','ETAPA_CONFIRMADA');
+        }
+        $this->registrar_enviado($link,$mensaje,false);
+        return ['not_mensaje_id'=>$mensaje,'enviado'=>true];
     }
 }

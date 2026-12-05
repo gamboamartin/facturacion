@@ -1691,6 +1691,14 @@
       "ejecutor": "pruebas/phpmailer_integracion/ejecutar.py",
       "obligatoria_antes_commit": true,
       "casos": 12
+    },
+    {
+      "id": "correo_envio_seguro",
+      "tipo": "persistencia_orm_smtp_tls_local_con_guardia_durable_y_dos_versiones_phpmailer",
+      "registro": "pruebas/correo_envio_seguro/registro.json",
+      "ejecutor": "pruebas/correo_envio_seguro/ejecutar.py",
+      "obligatoria_antes_commit": true,
+      "casos": 32
     }
   ]
 }

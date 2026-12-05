@@ -1,0 +1,20 @@
+{
+  "casos": [
+    "validaciones_orm_y_referencias_conservadas",
+    "misma_preparacion_segundo_fijo",
+    "transaccion_caller_no_smtp_rollback",
+    "concurrencia_bloqueada",
+    "reenvio_intencional_codigo_unico",
+    "preparacion_savepoint_rollback",
+    "auth_rechazada_error_escalar_sin_serializar_pdo",
+    "auth_retry_misma_alta_sin_duplicar",
+    "caida_postdata_revision_durable",
+    "retry_incierto_bloqueado_sin_smtp",
+    "aceptacion_durable_antes_etapa",
+    "reconciliar_etapa_sin_reenviar",
+    "reintento_parcial_conserva_enviado_por_destinatario",
+    "legacy_alta_sin_evidencia_bloqueado",
+    "multiples_pendientes_bloqueados",
+    "destinatario_modificado_requiere_revision"
+  ]
+}
