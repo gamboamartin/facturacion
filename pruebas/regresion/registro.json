@@ -1418,7 +1418,7 @@
     {
       "id": "recuperacion_controlador",
       "ejecutor": "ejecutar_phpunit.py",
-      "comprobaciones_esperadas": 16,
+      "comprobaciones_esperadas": 24,
       "fuentes": {
         "controllers/_recuperacion_timbrado.php": "48c800c9c0df1f5560a5de7b56a6cbaf820c065265e9269a7e0f848bcc2ff539",
         "controllers/controlador_fc_factura.php": "66de8aad126003c53ee0ab2aec949a27108e1e639d3958a4052fa7f89d16cc00",
@@ -1443,7 +1443,45 @@
         "testConfiguracionGeneraCsrfYNoSeExponeSinPermiso",
         "testConfiguracionFallaCerradaSinUrlOSiAclFalla",
         "testTemplateOcultaHerramientaSinPermisoYEscapaConfiguracion",
-        "testDispatchRealDeMarcadoresInvalidosNuncaCaeEnTimbrado"
+        "testDispatchRealDeMarcadoresInvalidosNuncaCaeEnTimbrado",
+        "testExcepcionRequierePermisoEspecificoAdemasDeListaYTimbrar",
+        "testConfiguracionExponeFlagExcepcionalSoloConTercerPermisoActivo",
+        "testExcepcionRechazaMotivoIncompletoExtensoNoTextoOControl",
+        "testExcepcionRechazaConfirmacionesYTokenIntentoNoEstrictos",
+        "testCsrfExcepcionalVacioOFormatoNoValidoSiempreDeniega",
+        "testExcepcionUsaUsuarioFacturaYTokenAutoritativosSinConfirmarNoEmision",
+        "testExcepcionConTokenObsoletoRetornaErrorYNoSimulaExito",
+        "testAccionPublicaExcepcionalNuncaInvocaTimbradoInclusoSinMarcador"
+      ]
+    },
+    {
+      "id": "autorizacion_excepcional_modelo",
+      "ejecutor": "ejecutar_phpunit.py",
+      "comprobaciones_esperadas": 17,
+      "fuentes": {
+        "orm/_timbrado_guardia.php": "945e23dd3d9fd3a453786c2287ac0c72c1cb2ad12c06ca4944f91ed9238dbc3d",
+        "orm/_timbrado_historial.php": "d10284c7f33e4e1554d76fed7b26da327ca0c45891fdc6520c9c9de6caefded9"
+      },
+      "limites": "Contratos sintéticos de aceptación administrativa de riesgo; nunca acredita ausencia PAC ni ejecuta timbrado real.",
+      "clase_phpunit": "timbrado_guardia/AutorizacionExcepcionalTest.php",
+      "casos": [
+        "test_elegibilidad_y_folio_serie_conservan_ceros",
+        "test_autorizacion_atomica_audita_snapshot_y_riesgo_sin_tocar_fiscales",
+        "test_motivo_utf8_400_caracteres_cabe_y_html_permanece_texto",
+        "test_motivo_invalido_no_inicia_transaccion_ni_audita",
+        "test_permiso_adicional_se_verifica_en_modelo_con_todos_los_estados_activos",
+        "test_tablas_fiscales_o_acl_no_innodb_impiden_excepcion_sin_tocar_legacy",
+        "test_usuario_factura_y_token_invalidos_se_rechazan",
+        "test_factura_o_csd_ocupados_bloquean_sin_mutacion",
+        "test_token_obsoleto_y_doble_solicitud_no_se_reaplican",
+        "test_solo_revision_requerida_respuesta_incierta_es_elegible",
+        "test_uuid_xml_folio_fiscal_o_cualquier_sello_bloquean",
+        "test_positivo_historico_aun_de_otro_intento_o_fuera_de_los_100_bloquea",
+        "test_fallo_auditoria_primera_o_segunda_insercion_hace_rollback",
+        "test_cas_fallido_restaura_snapshot_y_evento",
+        "test_commit_fallido_no_habilita_reintento",
+        "test_transaccion_del_llamador_no_se_toca",
+        "test_historial_preexistente_se_conserva_y_no_hay_escrituras_fiscales"
       ]
     }
   ],
@@ -1699,6 +1737,13 @@
       "ejecutor": "pruebas/correo_envio_seguro/ejecutar.py",
       "obligatoria_antes_commit": true,
       "casos": 32
+    },
+    {
+      "id": "autorizacion_excepcional",
+      "registro": "pruebas/autorizacion_excepcional/registro.json",
+      "ejecutor": "pruebas/autorizacion_excepcional/ejecutar.py",
+      "obligatoria_antes_commit": true,
+      "casos": 35
     }
   ]
 }

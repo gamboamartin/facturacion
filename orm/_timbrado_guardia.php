@@ -230,14 +230,103 @@ final class _timbrado_guardia
         });
     }
 
+    /** Excepción de riesgo administrativo: NO acredita una confirmación del PAC y nunca timbra. */
+    public function autorizar_excepcion(int $facturaId, string $intentoEsperado, int $usuarioId, string $motivo): array
+    {
+        if ($facturaId <= 0 || $usuarioId <= 0 || preg_match('/\A[0-9a-f]{32}\z/D', $intentoEsperado) !== 1) {
+            throw new RuntimeException('La autorización requiere una factura, usuario e intento válidos.');
+        }
+        if (preg_match('//u', $motivo) !== 1 || preg_match('/[\p{Cc}\p{Cf}\p{Zl}\p{Zp}]/u', $motivo)) {
+            throw new RuntimeException('El motivo debe ser texto UTF-8 sin caracteres de control.');
+        }
+        $motivo = trim($motivo);
+        $longitud = preg_match_all('/./us', $motivo);
+        if ($longitud < 20 || $longitud > 400) throw new RuntimeException('El motivo requiere entre 20 y 400 caracteres.');
+        $this->autocommit();
+        $this->esquema();
+        $this->validar_motores_excepcion();
+        if (!$this->permiso_excepcion($usuarioId)) throw new RuntimeException('No tiene permiso para autorizar esta excepción.');
+        return $this->con_bloqueo_revision($facturaId, function () use ($facturaId, $intentoEsperado, $usuarioId, $motivo): array {
+            $csd = (int)$this->factura($facturaId)['fc_csd_id'];
+            return (new bloqueo_uso_csd($this->link))->ejecutar($csd, function () use ($facturaId, $intentoEsperado, $usuarioId, $motivo, $csd): array {
+                // Sólo la siguiente transacción: no cambia aislamiento ni autocommit de la sesión del llamador.
+                if ($this->link->exec('SET TRANSACTION ISOLATION LEVEL SERIALIZABLE') === false
+                    || !$this->link->beginTransaction()) throw new RuntimeException('No se pudo iniciar la autorización atómica.');
+                try {
+                    if ($this->consulta('SELECT id FROM fc_csd WHERE id=? FOR UPDATE', [$csd])->fetchColumn() === false) throw new RuntimeException('El CSD ya no existe.');
+                    $factura = $this->consulta('SELECT id,fc_csd_id,folio_fiscal FROM fc_factura WHERE id=? FOR UPDATE', [$facturaId])->fetch(PDO::FETCH_ASSOC);
+                    if ($factura === false || (int)$factura['fc_csd_id'] !== $csd) throw new RuntimeException('Cambió la factura; vuelva a revisarla.');
+                    $anterior = $this->consulta('SELECT intento,estado,uuid,codigo,mensaje,xml_respuesta FROM fc_timbrado_intento '
+                        .'WHERE factura_id=? FOR UPDATE', [$facturaId])->fetch(PDO::FETCH_ASSOC);
+                    $sellos = $this->consulta('SELECT uuid FROM fc_cfdi_sellado WHERE fc_factura_id=? ORDER BY id FOR UPDATE', [$facturaId])->fetchAll(PDO::FETCH_COLUMN);
+                    $positivo = $this->historial->tiene_evidencia_positiva($facturaId, true);
+                    if (!$this->permiso_excepcion($usuarioId, true)) throw new RuntimeException('No tiene permiso vigente para autorizar esta excepción.');
+                    $this->validar_motores_excepcion();
+                    if ($anterior === false || !hash_equals((string)$anterior['intento'], $intentoEsperado)
+                        || !$this->elegible_excepcion($anterior, $factura, $sellos !== [], $positivo)) {
+                        throw new RuntimeException('El intento cambió o tiene evidencia fiscal; no se autorizó la excepción.');
+                    }
+                    $mensaje = 'Aceptación administrativa de riesgo; no confirma no emisión del PAC. Motivo: '.$motivo;
+                    $this->historial->registrar($facturaId, $anterior, 'snapshot_excepcion_previo', $usuarioId);
+                    $nuevo = array_replace($anterior, ['estado' => 'preparando', 'codigo' => 'EXCEPCION_ADMIN', 'mensaje' => $mensaje]);
+                    $this->historial->registrar($facturaId, $nuevo, 'excepcion_administrativa', $usuarioId,
+                        ['confirmado_no_emitido' => false]);
+                    $q = $this->consulta("UPDATE fc_timbrado_intento SET estado='preparando',codigo='EXCEPCION_ADMIN',mensaje=?,fecha_update=CURRENT_TIMESTAMP "
+                        ."WHERE factura_id=? AND intento=? AND estado='revision_requerida' AND codigo='RESPUESTA_INCIERTA' AND uuid='' AND xml_respuesta IS NULL",
+                        [$mensaje, $facturaId, $intentoEsperado]);
+                    if ($q->rowCount() !== 1) throw new RuntimeException('El intento cambió; la excepción no se aplicó.');
+                    $resultado = array_replace($this->revision($facturaId), ['excepcion_autorizada' => true]);
+                    if (!$this->link->commit()) throw new RuntimeException('No se pudo confirmar la autorización.');
+                    return $resultado;
+                } catch (Throwable) {
+                    if ($this->link->inTransaction()) $this->link->rollBack();
+                    throw new RuntimeException('No se pudo autorizar la excepción; revise el estado antes de continuar.');
+                }
+            });
+        });
+    }
+
+    /** Los FOR UPDATE y el rollback requieren tablas transaccionales, también en identidad y ACL. */
+    private function validar_motores_excepcion(): void
+    {
+        $cantidad = $this->consulta("SELECT COUNT(*) FROM information_schema.TABLES WHERE TABLE_SCHEMA=DATABASE() "
+            ."AND TABLE_TYPE='BASE TABLE' AND UPPER(ENGINE)='INNODB' AND TABLE_NAME IN "
+            ."('fc_factura','fc_cfdi_sellado','fc_csd','adm_usuario','adm_grupo','adm_accion_grupo','adm_accion','adm_seccion')")->fetchColumn();
+        $durables = $this->consulta("SELECT COUNT(*) FROM information_schema.TABLES WHERE TABLE_SCHEMA=DATABASE() "
+            ."AND TABLE_TYPE='BASE TABLE' AND UPPER(ENGINE)='INNODB' AND TABLE_NAME IN ('fc_timbrado_intento','fc_timbrado_historial')")->fetchColumn();
+        if ((int)$cantidad !== 8 || (int)$durables !== 2) throw new RuntimeException('La excepción requiere tablas fiscales y de permisos transaccionales.');
+    }
+
+    private function permiso_excepcion(int $usuarioId, bool $bloquear = false): bool
+    {
+        $q = $this->consulta("SELECT a.descripcion FROM adm_usuario u INNER JOIN adm_grupo g ON g.id=u.adm_grupo_id "
+            ."INNER JOIN adm_accion_grupo ag ON ag.adm_grupo_id=g.id INNER JOIN adm_accion a ON a.id=ag.adm_accion_id "
+            ."INNER JOIN adm_seccion s ON s.id=a.adm_seccion_id WHERE u.id=? AND u.status='activo' AND g.status='activo' "
+            ."AND ag.status='activo' AND a.status='activo' AND a.seguridad='activo' AND s.status='activo' "
+            ."AND s.descripcion='fc_factura' AND a.descripcion IN ('lista','timbra_xml','autoriza_reintento')"
+            .($bloquear ? ' FOR UPDATE' : ''), [$usuarioId]);
+        return count(array_unique($q->fetchAll(PDO::FETCH_COLUMN))) === 3;
+    }
+
+    private function elegible_excepcion(array $intento, array $factura, bool $sellos, bool $positivo): bool
+    {
+        $folioFiscal = trim((string)$factura['folio_fiscal']);
+        return ($intento['estado'] ?? '') === 'revision_requerida' && ($intento['codigo'] ?? '') === 'RESPUESTA_INCIERTA'
+            && ($intento['uuid'] ?? null) === '' && array_key_exists('xml_respuesta', $intento) && $intento['xml_respuesta'] === null
+            && !$sellos && !$positivo && ($folioFiscal === '' || strcasecmp($folioFiscal, 'SIN UUID') === 0);
+    }
+
     private function revision(int $id): array
     {
         $factura = $this->factura($id);
+        $identificacion = $this->consulta('SELECT folio,serie FROM fc_factura WHERE id=?', [$id])->fetch(PDO::FETCH_ASSOC);
         $actual = $this->leer($id);
         $local = $this->identidad_local($id, $factura);
         $xml = $this->consulta('SELECT xml_respuesta FROM fc_timbrado_intento WHERE factura_id=?', [$id])->fetchColumn();
         $evidencia = $actual === null ? null : $this->historial->respuesta($id, $actual['intento']);
         $evidencia ??= ['confirmado_no_emitido' => false, 'codigo_pac' => '', 'huella_respuesta' => '', 'origen' => 'sin_evidencia'];
+        $positivo = $this->historial->tiene_evidencia_positiva($id);
+        $puedeExcepcion = $actual !== null && $this->elegible_excepcion(array_replace($actual, ['xml_respuesta' => $xml === false ? null : $xml]), $factura, $local['existe'], $positivo);
         $puede = $actual !== null && $actual['estado'] === 'revision_requerida' && $actual['uuid'] === ''
             && !$local['existe'] && ($xml === null || $xml === false) && $evidencia['confirmado_no_emitido'];
         $motivo = $puede ? 'El PAC confirmó rechazo sin emisión. Puede habilitar un nuevo intento manual.'
@@ -246,12 +335,21 @@ final class _timbrado_guardia
             && !$local['existe'] && $actual['uuid'] === '' && ($xml === null || $xml === false)) {
             $motivo = 'Rechazo confirmado por el PAC; corrija la causa y realice un nuevo intento manual. No necesita reinicializar.';
         }
+        if ($puedeExcepcion && !$puede) {
+            $motivo = 'El resultado sigue incierto. Puede solicitar una autorización administrativa asumiendo el riesgo; no es una confirmación de no emisión del PAC.';
+        }
+        if (($actual['estado'] ?? '') === 'preparando' && ($actual['codigo'] ?? '') === 'EXCEPCION_ADMIN'
+            && !$positivo && !$local['existe'] && ($actual['uuid'] ?? '') === '' && ($xml === null || $xml === false)) {
+            $motivo = 'Autorización administrativa registrada; no se envió la factura. El próximo envío será manual, bajo el riesgo aceptado y sin confirmación de no emisión del PAC.';
+        }
         if ($local['existe'] || ($actual['uuid'] ?? '') !== '' || ($xml !== null && $xml !== false)) {
             $motivo = 'Existe identidad o respuesta fiscal; requiere conciliación y no se permite reiniciar.';
         }
         return ['factura_id' => $id, 'intento' => $actual['intento'] ?? '', 'estado' => $actual['estado'] ?? 'sin_intento',
             'uuid' => !empty($actual['uuid']) ? $actual['uuid'] : $local['uuid'], 'codigo' => $actual['codigo'] ?? '', 'mensaje' => $actual['mensaje'] ?? '',
             'ocupada' => false, 'puede_reinicializar' => $puede, 'motivo' => $motivo,
+            'puede_autorizar_excepcion' => $puedeExcepcion,
+            'folio' => (string)($identificacion['folio'] ?? ''), 'serie' => (string)($identificacion['serie'] ?? ''),
             'evidencia' => $evidencia, 'historial' => $this->historial->listar($id)];
     }
 

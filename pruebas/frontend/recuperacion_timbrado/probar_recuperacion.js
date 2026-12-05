@@ -7,6 +7,7 @@ const TOKEN = 'a'.repeat(32), cases = [];
 class Element {
     constructor(attrs = {}, text = '') {
         this.dataset = {}; this.attrs = attrs; this._text = text; this.children = []; this.events = {};
+        this.value = '';this.validationMessage='';
         this.hidden = Object.hasOwn(attrs, 'hidden'); this.disabled = Object.hasOwn(attrs, 'disabled'); this.checked = false;
     }
     set textContent(value) { this._text = String(value); this.children = []; }
@@ -15,7 +16,9 @@ class Element {
     append(...elements) { this.children.push(...elements); }
     replaceChildren(...elements) { this._text = ''; this.children = elements; }
     addEventListener(event, fn) { (this.events[event] ||= []).push(fn); }
-    fire(event) { for (const fn of this.events[event] || []) fn.call(this, {target: this}); }
+    setCustomValidity(message) {this.validationMessage=message;}
+    reportValidity(){return !this.validationMessage;}
+    fire(event) { for (const fn of this.events[event] || []) fn.call(this, {target: this,preventDefault(){}}); }
 }
 function data(extra = {}) {
     return Object.assign({estado: 'revision_requerida', codigo: '304', mensaje: 'Rechazo ficticio', uuid: '', motivo: 'Revisar',
@@ -26,8 +29,8 @@ function fixture({config = {}, response, loading = false} = {}) {
     for (const [name, attrs] of Object.entries(input.controls)) map[name] = new Element(attrs);
     map.config.textContent = JSON.stringify(Object.assign({url: 'index.php?seccion=fc_factura&accion=timbra_xml&session_id=qa',factura_id:42,csrf:'csrf-sintetico'},config));
     const root = new Element(); root.querySelector = selector => {
-        const name = /^\[data-recuperacion-([a-z]+)\]$/.exec(selector);
-        assert(name && map[name[1]], 'Control real faltante: ' + selector); return map[name[1]];
+        const name = /^\[data-recuperacion-([a-z-]+)\]$/.exec(selector);
+        assert(name, 'Selector inválido: ' + selector); return map[name[1]] || null;
     };
     const calls = [], documentEvents = {};
     const document = {

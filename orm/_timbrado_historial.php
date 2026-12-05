@@ -47,6 +47,24 @@ final class _timbrado_historial
             .'FROM fc_timbrado_historial WHERE factura_id=? ORDER BY id DESC LIMIT 100', [$facturaId])->fetchAll(PDO::FETCH_ASSOC);
     }
 
+    /** Revisa TODO el historial, no solo los últimos cien eventos de presentación. */
+    public function tiene_evidencia_positiva(int $facturaId, bool $bloquear = false): bool
+    {
+        $this->validar();
+        $filas = $this->consulta('SELECT uuid,estado,codigo,evento FROM fc_timbrado_historial '
+            .'WHERE factura_id=? ORDER BY id'.($bloquear ? ' FOR UPDATE' : ''), [$facturaId])->fetchAll(PDO::FETCH_ASSOC);
+        foreach ($filas as $fila) {
+            if ((string)($fila['uuid'] ?? '') !== '') return true;
+            foreach (['estado', 'codigo', 'evento'] as $campo) {
+                if (in_array(strtoupper(trim((string)($fila[$campo] ?? ''))), [
+                    'ACEPTADO', 'COMPLETO', 'TIMBRADA', 'TIMBRADO', 'PAC_ACEPTADO', 'YA_TIMBRADA',
+                    'EMITIDO', 'EMITIDA', 'CERTIFICADO', 'CERTIFICADA', 'RESPUESTA_ACEPTADA',
+                ], true)) return true;
+            }
+        }
+        return false;
+    }
+
     public function validar(): void
     {
         if ($this->validado) {

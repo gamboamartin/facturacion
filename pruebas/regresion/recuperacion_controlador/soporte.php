@@ -2,7 +2,7 @@
 declare(strict_types=1);
 final class RecuperacionAclPDO extends PDO
 {
-    public int $permisos = 2;
+    public int $permisos = 2, $permisosExcepcion = 0;
     public array $consultas = [];
     public bool $prepara = true, $ejecuta = true, $falla = false;
     public function __construct() {}
@@ -20,5 +20,5 @@ final class RecuperacionAclStatement extends PDOStatement
         $this->db->consultas[] = [$this->sql, $params];
         return $this->db->ejecuta;
     }
-    public function fetchColumn(int $column = 0): mixed { return $this->db->permisos; }
+    public function fetchColumn(int $column = 0): mixed { return str_contains($this->sql, 'autoriza_reintento') ? $this->db->permisosExcepcion : $this->db->permisos; }
 }

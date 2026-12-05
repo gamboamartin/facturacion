@@ -32,6 +32,12 @@ final class RecuperacionControladorTest extends TestCase
                 $this->llamadas[] = ['reinicializar', $id, $intento, $usuario];
                 return ['estado'=>'preparando','reinicializado'=>true];
             }
+            protected function autorizar_excepcion_recuperacion(int $id, string $intento, int $usuario, string $motivo): array
+            {
+                if ($this->fallo) throw $this->fallo;
+                $this->llamadas[] = ['autorizar_excepcion', $id, $intento, $usuario, $motivo];
+                return ['estado'=>'preparando','excepcion_autorizada'=>true,'evidencia'=>['confirmado_no_emitido'=>false]];
+            }
             public function procesar(array $post, array $server): array { return $this->procesar_recuperacion_timbrado($post,$server); }
         };
         $this->db = new RecuperacionAclPDO(); $this->ctl->link = $this->db;
@@ -153,4 +159,61 @@ final class RecuperacionControladorTest extends TestCase
             self::assertSame(0,$code,$caso.': '.$err);$data=json_decode($out,true,512,JSON_THROW_ON_ERROR);self::assertFalse($data['ok']);self::assertStringNotContainsString('TIMBRADO_PROHIBIDO',$out.$err);
         }
     }
+    private function excepcional(array $cambios = []): array
+    {
+        return $this->post(array_replace(['recuperacion_operacion'=>'autorizar_excepcion','intento'=>str_repeat('a',32),
+            'confirmar'=>'1','aceptar_riesgo'=>'1','motivo'=>'Revisión externa documentada por el administrador.'],$cambios));
+    }
+    public function testExcepcionRequierePermisoEspecificoAdemasDeListaYTimbrar(): void
+    {
+        self::assertSame(403,$this->excepcional()['codigo']);self::assertSame([],$this->ctl->llamadas);
+        $this->db->permisosExcepcion=3;$this->db->permisos=1;
+        self::assertSame(403,$this->excepcional()['codigo']);self::assertSame([],$this->ctl->llamadas);
+    }
+    public function testConfiguracionExponeFlagExcepcionalSoloConTercerPermisoActivo(): void
+    {
+        self::assertFalse($this->ctl->configuracion_recuperacion_timbrado()['permite_excepcion']);
+        $this->db->permisosExcepcion=3;self::assertTrue($this->ctl->configuracion_recuperacion_timbrado()['permite_excepcion']);
+        $query=$this->db->consultas[array_key_last($this->db->consultas)][0];
+        foreach(["'lista','timbra_xml','autoriza_reintento'","u.status='activo'","g.status='activo'","ag.status='activo'","a.status='activo'","s.status='activo'","a.seguridad='activo'"]as$clause)self::assertStringContainsString($clause,$query);
+    }
+    public function testExcepcionRechazaMotivoIncompletoExtensoNoTextoOControl(): void
+    {
+        $this->db->permisosExcepcion=3;
+        foreach([null,[], '',str_repeat('a',19),str_repeat('a',401),str_repeat('a',20)."\0",str_repeat('a',20)."\xFF",str_repeat('a',20)."\n",str_repeat('a',20)."\t",str_repeat('a',20)."\u{200B}",str_repeat('a',20)."\u{2028}"]as$motivo)self::assertSame(422,$this->excepcional(['motivo'=>$motivo])['codigo']);
+        self::assertSame([],$this->ctl->llamadas);
+    }
+    public function testExcepcionRechazaConfirmacionesYTokenIntentoNoEstrictos(): void
+    {
+        $this->db->permisosExcepcion=3;
+        foreach([null,[],1,true,'01','']as$v){self::assertSame(422,$this->excepcional(['aceptar_riesgo'=>$v])['codigo']);self::assertSame(422,$this->excepcional(['confirmar'=>$v])['codigo']);}
+        foreach([null,[],str_repeat('a',31),str_repeat('A',32),str_repeat('a',32)."\n"]as$v)self::assertSame(422,$this->excepcional(['intento'=>$v])['codigo']);
+        self::assertSame([],$this->ctl->llamadas);
+    }
+    public function testCsrfExcepcionalVacioOFormatoNoValidoSiempreDeniega(): void
+    {
+        $this->db->permisosExcepcion=3;
+        foreach(['',str_repeat('z',64),str_repeat('a',63)]as$v){$_SESSION['fc_recuperacion_csrf']=$v;self::assertSame(403,$this->excepcional(['csrf'=>$v])['codigo']);}
+        self::assertSame([],$this->ctl->llamadas);
+    }
+    public function testExcepcionUsaUsuarioFacturaYTokenAutoritativosSinConfirmarNoEmision(): void
+    {
+        $this->db->permisosExcepcion=3;$motivo='Revisión externa realizada; se acepta el riesgo de duplicidad.';
+        $r=$this->excepcional(['motivo'=>'  '.$motivo.'  ','usuario_id'=>999,'factura_id'=>999]);
+        self::assertSame(200,$r['codigo']);self::assertTrue($r['respuesta']['datos']['excepcion_autorizada']);
+        self::assertFalse($r['respuesta']['datos']['evidencia']['confirmado_no_emitido']);
+        self::assertSame([['autorizar_excepcion',42,str_repeat('a',32),8,$motivo]],$this->ctl->llamadas);
+    }
+    public function testExcepcionConTokenObsoletoRetornaErrorYNoSimulaExito(): void
+    {
+        $this->db->permisosExcepcion=3;$this->ctl->fallo=new InvalidArgumentException('El intento cambió. Actualiza la revisión.');
+        $r=$this->excepcional();self::assertSame(422,$r['codigo']);self::assertFalse($r['respuesta']['ok']);self::assertArrayNotHasKey('datos',$r['respuesta']);
+    }
+    public function testAccionPublicaExcepcionalNuncaInvocaTimbradoInclusoSinMarcador(): void
+    {
+        $source=RAIZ_REPOSITORIO_PRUEBAS.'/controllers/_recuperacion_timbrado.php';
+        $code='require '.var_export($source,true).';$_SESSION=[];$_SERVER["REQUEST_METHOD"]="POST";$_POST=[];$c=new class{use \gamboamartin\facturacion\controllers\_recuperacion_timbrado;public int $registro_id=42;public function timbra_xml(){echo "TIMBRADO_PROHIBIDO";}};$c->autoriza_reintento(false,false);';
+        $pipes=[];$p=proc_open([PHP_BINARY,'-r',$code],[1=>['pipe','w'],2=>['pipe','w']],$pipes);self::assertIsResource($p);$out=stream_get_contents($pipes[1]);$err=stream_get_contents($pipes[2]);fclose($pipes[1]);fclose($pipes[2]);self::assertSame(0,proc_close($p),$err);self::assertFalse(json_decode($out,true,512,JSON_THROW_ON_ERROR)['ok']);self::assertStringNotContainsString('TIMBRADO_PROHIBIDO',$out.$err);
+    }
+
 }

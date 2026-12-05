@@ -38,10 +38,37 @@ namespace Pruebas\TimbradoGuardia {
         public bool $factura_ocupada = false;
         public bool $csd_ocupado = false;
         public bool $fallar_envio = false;
+        public bool $permiso_excepcion = true;
+        public int $motores_excepcion = 8;
+        public bool $fallar_commit = false;
+        public bool $fallar_cas_excepcion = false;
+        public int $fallar_historial_numero = 0;
+        private ?array $snapshot = null;
+        private int $altas_historial_tx = 0;
+
+        public function exec(string $statement): int|false
+        {
+            if ($statement !== 'SET TRANSACTION ISOLATION LEVEL SERIALIZABLE') throw new RuntimeException('SQL inesperado');
+            $this->consultas[] = $statement; return 0;
+        }
+        public function beginTransaction(): bool
+        {
+            if ($this->transaccion) throw new RuntimeException('TX ya abierta');
+            $this->snapshot = [$this->facturas, $this->sellos, $this->intentos, $this->historial];
+            $this->altas_historial_tx = 0; $this->transaccion = true; return true;
+        }
+        public function commit(): bool
+        {
+            if ($this->fallar_commit) throw new PDOException('Fallo privado de commit');
+            $this->transaccion = false; $this->snapshot = null; return true;
+        }
 
         public function __construct() {}
         public function inTransaction(): bool { return $this->transaccion; }
-        public function rollBack(): bool { $this->transaccion = false; return true; }
+        public function rollBack(): bool {
+            if ($this->snapshot !== null) [$this->facturas, $this->sellos, $this->intentos, $this->historial] = $this->snapshot;
+            $this->snapshot = null; $this->transaccion = false; return true;
+        }
         public function prepare(string $query, array $options = []): PDOStatement|false
         {
             return new Sentencia($this, $query);
@@ -55,6 +82,7 @@ namespace Pruebas\TimbradoGuardia {
             $this->consultas[] = $sql;
             if ($sql === 'SELECT DATABASE()') { return [[['base' => 'qa_ficticia']], 0]; }
             if ($sql === 'SELECT @@SESSION.autocommit') { return [[[$this->auto]], 0]; }
+            if (str_starts_with($sql, 'SELECT COUNT(*) FROM information_schema.TABLES')) return [[[str_contains($sql, "('fc_timbrado_intento','fc_timbrado_historial')") ? (int)$this->esquema+(int)$this->esquema_historial : $this->motores_excepcion]],0];
             if (str_contains($sql, "TABLE_NAME='fc_timbrado_historial'")) { return [$this->esquema_historial ? [['ENGINE' => 'InnoDB']] : [], 0]; }
             if (str_starts_with($sql, 'SELECT ENGINE FROM')) { return [$this->esquema ? [['ENGINE' => 'InnoDB']] : [], 0]; }
             if (str_contains($sql, 'WHERE 1=0')) { return [[], 0]; }
@@ -64,6 +92,23 @@ namespace Pruebas\TimbradoGuardia {
             }
             if (str_starts_with($sql, 'SELECT RELEASE_LOCK')) { $this->liberados[] = $valores[0]; return [[[1]], 0]; }
             if (str_starts_with($sql, 'SELECT id FROM fc_csd')) { return [$valores[0] === 7 ? [['id' => 7]] : [], 0]; }
+            if (str_starts_with($sql, 'SELECT a.descripcion FROM adm_usuario')) {
+                return [$this->permiso_excepcion ? [['descripcion'=>'lista'],['descripcion'=>'timbra_xml'],['descripcion'=>'autoriza_reintento']] : [],0];
+            }
+            if (str_starts_with($sql, 'SELECT folio,serie FROM fc_factura')) {
+                return [isset($this->facturas[$valores[0]]) ? [['folio'=>$this->facturas[$valores[0]]['folio']??'A-000001','serie'=>$this->facturas[$valores[0]]['serie']??'A']] : [],0];
+            }
+            if (str_starts_with($sql, 'SELECT uuid,estado,codigo,evento FROM fc_timbrado_historial')) {
+                return [array_values(array_filter($this->historial,static fn(array $f):bool=>$f['factura_id']===$valores[0])),0];
+            }
+            if (str_starts_with($sql, 'SELECT intento,estado,uuid,codigo,mensaje,xml_respuesta FROM')) {
+                return [isset($this->intentos[$valores[0]]) ? [$this->intentos[$valores[0]]] : [],0];
+            }
+            if (str_starts_with($sql, "UPDATE fc_timbrado_intento SET estado='preparando',codigo='EXCEPCION_ADMIN'")) {
+                [$mensaje,$id,$intento]=$valores;$f=$this->intentos[$id]??[];
+                if($this->fallar_cas_excepcion||($f['intento']??'')!==$intento||($f['estado']??'')!=='revision_requerida'||($f['codigo']??'')!=='RESPUESTA_INCIERTA'||($f['uuid']??'')!==''||($f['xml_respuesta']??null)!==null)return[[],0];
+                $this->intentos[$id]['estado']='preparando';$this->intentos[$id]['codigo']='EXCEPCION_ADMIN';$this->intentos[$id]['mensaje']=$mensaje;return[[],1];
+            }
             if (str_starts_with($sql, 'SELECT id,fc_csd_id,folio_fiscal FROM')) {
                 return [isset($this->facturas[$valores[0]]) ? [$this->facturas[$valores[0]]] : [], 0];
             }
@@ -74,7 +119,7 @@ namespace Pruebas\TimbradoGuardia {
                 return [isset($this->intentos[$valores[0]]) ? [$this->intentos[$valores[0]]] : [], 0];
             }
             if (str_starts_with($sql, 'INSERT INTO fc_timbrado_historial ')) {
-                if ($this->fallar_historial) { throw new PDOException('No se puede insertar auditoría ficticia'); }
+                if ($this->fallar_historial || ($this->transaccion && ++$this->altas_historial_tx === $this->fallar_historial_numero)) { throw new PDOException('No se puede insertar auditoría ficticia'); }
                 $fila = array_combine(['factura_id','intento','evento','estado','uuid','codigo','mensaje','confirmado_no_emitido','codigo_pac','huella_respuesta','usuario_id'], $valores);
                 $fila['id'] = count($this->historial) + 1; $fila['fecha_alta'] = '2026-12-04 12:00:00';
                 $this->historial[] = $fila; return [[], 1];

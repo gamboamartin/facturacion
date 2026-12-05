@@ -17,6 +17,8 @@ La auditoría añade snapshots y huellas SHA-256; no guarda respuestas crudas, X
 
 ## Límites deliberados
 
+La autorización administrativa excepcional aprobada el 05-12-2026 es un flujo separado: acepta expresamente el riesgo y **no acredita rechazo del PAC**. Requiere el permiso específico `autoriza_reintento`, motivo, confirmación y comprobaciones de identidad/concurrencia. Véase [procedimiento y controles](autorizacion-excepcional-timbrado.md). Las restricciones siguientes corresponden a la recuperación basada en evidencia del proveedor; no deben confundirse con esa autorización administrativa.
+
 - Se conservan los rechazos fiscales tipificados previamente (`CFDI40130`, `CFDI40145`) y su tratamiento existente.
 - No se infiere un rechazo de un texto que diga «sin timbres», de una respuesta HTTP, ni de la ausencia local de UUID.
 - El código específico del rechazo por falta de timbres comunicado no se conservó en los intentos históricos de IVITEC. Hasta acreditar el contrato del proveedor, esos intentos siguen bloqueados.
