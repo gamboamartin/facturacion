@@ -1483,6 +1483,25 @@
         "test_transaccion_del_llamador_no_se_toca",
         "test_historial_preexistente_se_conserva_y_no_hay_escrituras_fiscales"
       ]
+    },
+    {
+      "id": "nomina_encabezados",
+      "ejecutor": "ejecutar_phpunit.py",
+      "comprobaciones_esperadas": 7,
+      "fuentes": {
+        "controllers/_xls_empleados.php": "580b4bb3057360e981b47eaacd64161a523597ba86ecb4b3fcbe56d825fb6767"
+      },
+      "limites": "Normalización de encabezados de importación sin PDO, dispersión ni timbrado.",
+      "clase_phpunit": "nomina_encabezados/NominaEncabezadosTest.php",
+      "casos": [
+        "testImportaNetoAPagarSinCambiarImporteNiOtrosDatos",
+        "testConservaPrioridadDelEncabezadoCanonico",
+        "testConservaVarianteHistoricaSinEspacios",
+        "testAceptaNuevaVarianteSinEspacios",
+        "testUsaVarianteSiCanonicoEstaVacio",
+        "testCeroCanonicoNoSeReemplaza",
+        "testNoInventaImporteSiFaltaElEncabezado"
+      ]
     }
   ],
   "suites_complementarias": [

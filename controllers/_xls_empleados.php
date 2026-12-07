@@ -11,6 +11,29 @@ use stdClass;
 
 class _xls_empleados{
 
+    /** Encabezado interno => variantes admitidas, en orden de prioridad. */
+    private const array MATRIZ_ENCABEZADOS = [
+        'NETO A DEPOSITAR' => ['NETOADEPOSITAR', 'NETO A PAGAR', 'NETOAPAGAR'],
+    ];
+
+    private function normaliza_encabezados(array $registro): array
+    {
+        foreach (self::MATRIZ_ENCABEZADOS as $encabezado => $variantes) {
+            if (isset($registro[$encabezado]) && $registro[$encabezado] !== '') {
+                continue;
+            }
+            $registro[$encabezado] = '';
+            foreach ($variantes as $variante) {
+                if (isset($registro[$variante]) && $registro[$variante] !== '') {
+                    $registro[$encabezado] = $registro[$variante];
+                    break;
+                }
+            }
+        }
+        return $registro;
+    }
+
+
     private function alta_empleado(array $row_empleado, PDO $link): array|stdClass
     {
         $fc_empleado_modelo = new fc_empleado($link);
@@ -94,19 +117,7 @@ class _xls_empleados{
                     $row_empleado['EMAIL'] = '';
                 }
 
-                if(!isset($row_empleado['NETO A DEPOSITAR'])){
-                    $row_empleado['NETO A DEPOSITAR'] = '';
-                }
-
-                if(!isset($row_empleado['NETOADEPOSITAR'])){
-                    $row_empleado['NETOADEPOSITAR'] = '';
-                }
-
-                if($row_empleado['NETO A DEPOSITAR'] === ''){
-                    if($row_empleado['NETOADEPOSITAR'] !== ''){
-                        $row_empleado['NETO A DEPOSITAR'] = $row_empleado['NETOADEPOSITAR'];
-                    }
-                }
+                $row_empleado = $this->normaliza_encabezados($row_empleado);
 
                 if(!isset($row_empleado['CLAVE EMPLEADO'])){
                     $row_empleado['CLAVE EMPLEADO'] = '';
