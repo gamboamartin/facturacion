@@ -1,0 +1,76 @@
+<?php
+declare(strict_types=1);
+namespace gamboamartin\facturacion\models;
+use InvalidArgumentException;
+
+/** Configuración pura, versionable y sin acceso a permisos o datos fiscales. */
+final class _prefactura_validacion_reglas
+{
+    public static function texto(mixed $v, int $max, bool $obligatorio = true): string
+    {
+        if (!is_string($v) || !mb_check_encoding($v,'UTF-8') || mb_strlen($v,'UTF-8')>$max
+            || preg_match('/[\p{Cc}\p{Cf}]/u',$v) || ($obligatorio && trim($v)==='')) throw new InvalidArgumentException('Revisa el texto de la configuración.',422);
+        return trim($v);
+    }
+    public static function codigo(mixed $v): string
+    {
+        $v=strtoupper(self::texto($v,32));
+        if (!preg_match('/^[A-Z0-9][A-Z0-9_-]{0,31}$/D',$v)) throw new InvalidArgumentException('Usa una clave de letras, números, guiones o guión bajo.',422);
+        return $v;
+    }
+    public static function booleano(mixed $v): bool
+    {
+        if (!in_array($v,[true,false,0,1,'0','1'],true)) throw new InvalidArgumentException('Selecciona una opción válida.',422);
+        return (bool)$v;
+    }
+    public static function entero(mixed $v, int $min=1, int $max=PHP_INT_MAX): int
+    {
+        if ((!is_int($v)&&!is_string($v)) || filter_var($v,FILTER_VALIDATE_INT)===false || (int)$v<$min || (int)$v>$max) throw new InvalidArgumentException('El identificador o revisión no es válido.',422);
+        return (int)$v;
+    }
+    public static function configurar(array $d): array
+    {
+        $modo=$d['modo']??'';
+        if (!in_array($modo,['informativa','bloquear_timbrado','bloquear_creacion'],true)) throw new InvalidArgumentException('Selecciona el alcance de la validación.',422);
+        $min=($d['importe_min']??'')===''?null:($d['importe_min']??null);$max=($d['importe_max']??'')===''?null:($d['importe_max']??null);
+        if ($min!==null) $min=_prefactura::decimal(_prefactura::micro($min));
+        if ($max!==null) $max=_prefactura::decimal(_prefactura::micro($max));
+        if ($min!==null&&$max!==null&&_prefactura::micro($min)>_prefactura::micro($max)) throw new InvalidArgumentException('El importe mínimo no puede superar al máximo.',422);
+        $filas=$d['etapas']??[];
+        if (!is_array($filas)||!array_is_list($filas)||count($filas)<1||count($filas)>30) throw new InvalidArgumentException('Define entre una y treinta etapas.',422);
+        $etapas=[];
+        foreach ($filas as $f) {
+            if (!is_array($f)) throw new InvalidArgumentException('Revisa las etapas.',422);
+            $codigo=self::codigo($f['codigo']??'');if(isset($etapas[$codigo]))throw new InvalidArgumentException('Las claves de etapa no deben repetirse.',422);
+            $deps=$f['dependencias']??[];$users=$f['responsables']??[];
+            if(!is_array($deps)||!array_is_list($deps)||!is_array($users)||!array_is_list($users)||count($users)>100)throw new InvalidArgumentException('Revisa las dependencias y responsables.',422);
+            $regla=$f['regla']??'uno';if(!in_array($regla,['uno','todos'],true))throw new InvalidArgumentException('La regla debe ser uno o todos.',422);
+            $etapas[$codigo]=['codigo'=>$codigo,'nombre'=>self::texto($f['nombre']??'',120),'dependencias'=>array_values(array_unique(array_map(self::codigo(...),$deps))),
+                'responsables'=>array_values(array_unique(array_map(static fn($id):int=>self::entero($id),$users))),'regla'=>$regla,'obligatoria'=>self::booleano($f['obligatoria']??true)];
+        }
+        $color=[];$visitar=function(string $c)use(&$visitar,&$color,$etapas):void{
+            if(($color[$c]??0)===1)throw new InvalidArgumentException('Las dependencias contienen un ciclo.',422);
+            if(($color[$c]??0)===2)return;$color[$c]=1;
+            foreach($etapas[$c]['dependencias']as$dep){if(!isset($etapas[$dep]))throw new InvalidArgumentException('Una dependencia no existe.',422);$visitar($dep);}$color[$c]=2;
+        };
+        foreach(array_keys($etapas)as$c)$visitar($c);
+        if(!array_filter($etapas,static fn($e)=>$e['obligatoria']))throw new InvalidArgumentException('Debe existir al menos una etapa obligatoria.',422);
+        return ['nombre'=>self::texto($d['nombre']??'',150),'empresa_id'=>($d['empresa_id']??'')===''?null:(isset($d['empresa_id'])?self::entero($d['empresa_id']):null),
+            'importe_min'=>$min,'importe_max'=>$max,'modo'=>$modo,'permitir_autovalidacion'=>self::booleano($d['permitir_autovalidacion']??false),'etapas'=>array_values($etapas)];
+    }
+    public static function aplica(array $config, int $empresaId, string $total): bool
+    {
+        $n=_prefactura::micro($total);
+        return ($config['empresa_id']===null||(int)$config['empresa_id']===$empresaId)
+            &&($config['importe_min']===null||$n>=_prefactura::micro($config['importe_min']))
+            &&($config['importe_max']===null||$n<=_prefactura::micro($config['importe_max']));
+    }
+    public static function etapas(array $config,array $decisiones): array
+    {
+        $out=[];
+        foreach($config['etapas']as$e){$d=array_values(array_filter($decisiones,static fn($d)=>$d['etapa']===$e['codigo']));$si=array_unique(array_column(array_filter($d,static fn($d)=>$d['decision']==='aprobar'),'usuario_id'));
+            $e['estado']=array_filter($d,static fn($d)=>$d['decision']==='devolver')?'devuelta':((count($si)>0&&($e['regla']==='uno'||count(array_intersect($e['responsables'],$si))===count($e['responsables'])))?'aprobada':'pendiente');$e['decisiones']=$d;$out[$e['codigo']]=$e;}
+        foreach($out as&$e)if($e['estado']==='pendiente')foreach($e['dependencias']as$dep)if($out[$dep]['estado']!=='aprobada')$e['estado']='bloqueada';unset($e);
+        return array_values($out);
+    }
+}

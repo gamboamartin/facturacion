@@ -21,6 +21,10 @@ final class TimbradoModeloTest extends TestCase
         require_once __DIR__.'/soporte_modelo.php';
         require_once RAIZ_REPOSITORIO_PRUEBAS.'/orm/bloqueo_uso_csd.php';
         require_once RAIZ_REPOSITORIO_PRUEBAS.'/orm/_timbrado_guardia.php';
+        require_once __DIR__.'/../prefactura_validacion/soporte_guardia.php';
+        \gamboamartin\facturacion\models\_prefactura_validacion::$instalado = false;
+        require_once RAIZ_REPOSITORIO_PRUEBAS.'/orm/_prefactura_validacion_guardia.php';
+        require_once RAIZ_REPOSITORIO_PRUEBAS.'/orm/_prefactura_acceso.php';
         require_once RAIZ_REPOSITORIO_PRUEBAS.'/orm/fc_factura.php';
         errores::$error = false;
         _transacciones_fc::$llamadas = [];
@@ -89,5 +93,26 @@ final class TimbradoModeloTest extends TestCase
         self::assertTrue($resultado['error']);
         self::assertStringNotContainsString('SECRETO', json_encode($resultado));
         self::assertSame('revision_requerida', (new _timbrado_guardia($this->pdo))->estado(1)['estado']);
+    }
+    public function testValidacionPendienteImpideEntrarAlPadreFiscal(): void
+    {
+        \gamboamartin\facturacion\models\_prefactura_validacion::$instalado = true;
+        \gamboamartin\facturacion\models\_prefactura_validacion::$rechazar = true;
+        $resultado = $this->modelo->timbra_xml(...$this->argumentos);
+        self::assertTrue($resultado['error']);
+        self::assertStringContainsString('aprobación', $resultado['mensaje']);
+        self::assertSame([], _transacciones_fc::$llamadas);
+        self::assertFalse($this->pdo->inTransaction());
+    }
+
+    public function testValidacionAprobadaLiberaSqlAntesDeEnviarAlPac(): void
+    {
+        \gamboamartin\facturacion\models\_prefactura_validacion::$instalado = true;
+        \gamboamartin\facturacion\models\_prefactura_validacion::$restrictiva = true;
+        $resultado = $this->modelo->timbra_xml(...$this->argumentos);
+        self::assertSame('00000000-0000-0000-0000-000000000001', $resultado['uuid']);
+        self::assertSame(2, \gamboamartin\facturacion\models\_prefactura_validacion::$comprobaciones);
+        self::assertFalse($this->pdo->inTransaction());
+        self::assertSame(['preparando', 'enviado', 'aceptado'], _transacciones_fc::$fases);
     }
 }

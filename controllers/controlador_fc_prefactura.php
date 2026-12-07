@@ -89,6 +89,157 @@ final class controlador_fc_prefactura extends controler
         }
     }
 
+    private function validaciones(): \gamboamartin\facturacion\models\_prefactura_validacion
+    {
+        return new \gamboamartin\facturacion\models\_prefactura_validacion($this->link, _prefactura_acceso::usuario_sesion());
+    }
+
+    public function procesos_validacion(bool $header = true, bool $ws = false): array
+    {
+        $captura = false;
+        try {
+            $this->exigir('procesos_validacion');
+            $servicio = $this->validaciones();
+            if (($_SERVER['REQUEST_METHOD'] ?? 'GET') === 'POST') {
+                $this->validacion_post('procesos_validacion');
+                $captura = true;
+                $op = $_POST['op'] ?? '';
+                $mensaje = 'Configuración guardada. Los cambios no alteran solicitudes anteriores.';
+                if ($op === 'guardar_proceso') {
+                    $datos = $_POST['proceso'] ?? null;
+                    if (!is_array($datos) || strlen(json_encode($datos, JSON_THROW_ON_ERROR)) > 1048576 || ($_POST['pv_completo'] ?? '') !== '1') {
+                        throw new InvalidArgumentException('La configuración no llegó completa. Recarga y vuelve a intentarlo.');
+                    }
+                    $etapas = $datos['config']['etapas'] ?? [];
+                    if (!is_array($etapas) || count($etapas) !== (int)($_POST['pv_etapas'] ?? -1)) {
+                        throw new InvalidArgumentException('Faltan etapas en la configuración enviada.');
+                    }
+                    $datos['activo'] = ($datos['activo'] ?? '') === '1';
+                    $datos['version_base'] = $this->validacion_no_negativo($datos['version_base'] ?? '0');
+                    $prioridad = $datos['prioridad'] ?? '0';
+                    if ((!is_string($prioridad) && !is_int($prioridad)) || !preg_match('/^-?(?:0|[1-9][0-9]{0,5})$/D', (string)$prioridad) || (int)$prioridad < -100000 || (int)$prioridad > 100000) { throw new InvalidArgumentException('La prioridad debe estar entre -100000 y 100000.'); }
+                    $datos['prioridad'] = (int)$prioridad;
+                    $datos['config']['permitir_autovalidacion'] = ($datos['config']['permitir_autovalidacion'] ?? '') === '1';
+                    foreach (['empresa_id','importe_min','importe_max'] as $campo) {
+                        if (($datos['config'][$campo] ?? '') === '') { $datos['config'][$campo] = null; }
+                    }
+                    foreach ($etapas as &$etapa) {
+                        if (!is_array($etapa) || !is_array($etapa['dependencias'] ?? []) || !is_array($etapa['responsables'] ?? [])) { throw new InvalidArgumentException('Revisa los responsables y dependencias de cada etapa.'); }
+                        foreach ($etapa['dependencias'] ?? [] as $dependencia) { if (!is_string($dependencia)) { throw new InvalidArgumentException('Una dependencia no es válida.'); } }
+                        $etapa['responsables'] = array_map(fn($id): int => $this->entero($id, 'El responsable'), $etapa['responsables'] ?? []);
+                        $etapa['obligatoria'] = ($etapa['obligatoria'] ?? '') === '1';
+                        $etapa['dependencias'] = array_values($etapa['dependencias'] ?? []);
+                        $etapa['responsables'] = array_values($etapa['responsables'] ?? []);
+                    }
+                    unset($etapa);
+                    $datos['config']['etapas'] = array_values($etapas);
+                    $servicio->guardar_proceso($datos);
+                } elseif ($op === 'cambiar_estado') {
+                    $servicio->cambiar_estado_proceso($this->entero($_POST['proceso_id'] ?? null, 'El proceso'),
+                        ($_POST['activo'] ?? '') === '1', $this->entero($_POST['revision'] ?? null, 'La revisión'));
+                } elseif ($op === 'guardar_politica') {
+                    $servicio->guardar_politica(['exigir_prefactura'=>($_POST['exigir_prefactura'] ?? '') === '1',
+                        'permitir_excepciones'=>($_POST['permitir_excepciones'] ?? '') === '1',
+                        'revision'=>$this->entero($_POST['revision'] ?? null, 'La revisión')]);
+                } elseif ($op === 'habilitar_revisor') {
+                    $habilitacion = $servicio->habilitar_revisor($this->entero($_POST['usuario_id'] ?? null, 'El usuario'));
+                    $mensaje = 'Perfil revisado. Los accesos se aplican al perfil; cada usuario ve únicamente sus asignaciones.';
+                    if (!empty($habilitacion['revocados_preservados'])) { $mensaje .= ' Se conservaron permisos revocados: '.implode(', ', $habilitacion['revocados_preservados']).'. Revisa la seguridad del perfil antes de asignarlo.'; }
+                } else { throw new InvalidArgumentException('La operación no es válida.'); }
+                $_SESSION['fc_prefactura_exito'] = $mensaje;
+                header('Location: '.$this->url_prefactura('procesos_validacion'), true, 303); exit;
+            }
+            if (($_SERVER['REQUEST_METHOD'] ?? 'GET') !== 'GET') { throw new RuntimeException('Usa el formulario para esta operación.',405); }
+            $this->prefactura_config['validacion_admin'] = $servicio->administracion();
+        } catch (Throwable $e) {
+            $this->error($e);
+            // Nunca recuperar datos enviados sin POST y CSRF válidos.
+            try { $this->prefactura_config['validacion_admin'] = $this->validaciones()->administracion(); } catch (Throwable) {}
+            if ($captura && is_array($_POST['proceso'] ?? null) && strlen(json_encode($_POST['proceso'])) <= 1048576) {
+                $this->prefactura_config['proceso_captura'] = $_POST['proceso'];
+            }
+        }
+        return $this->prefactura_config;
+    }
+
+    public function mis_validaciones(bool $header = true, bool $ws = false): array
+    {
+        return $this->leer('mis_validaciones', function (): void {
+            $estado = $_GET['estado'] ?? 'en_revision';
+            if (!is_string($estado)) { throw new InvalidArgumentException('Selecciona un estado válido.'); }
+            $this->prefactura_config['validacion_bandeja'] = $this->validaciones()->pendientes(['estado'=>$estado]);
+        });
+    }
+
+    public function consulta_validacion(bool $header = true, bool $ws = false): array
+    {
+        return $this->leer('consulta_validacion', function (): void {
+            // El identificador corresponde a una solicitud; no se consulta la prefactura original.
+            $id = $this->entero($_GET['registro_id'] ?? null, 'La solicitud');
+            $this->prefactura_config['validacion_detalle'] = $this->validaciones()->detalle($id);
+        });
+    }
+
+    public function enviar_validacion(bool $header = true, bool $ws = false): array
+    { return $this->escribir_validacion('enviar_validacion'); }
+    public function validar_prefactura(bool $header = true, bool $ws = false): array
+    { return $this->escribir_validacion('validar_prefactura'); }
+    public function validacion_excepcion(bool $header = true, bool $ws = false): array
+    { return $this->escribir_validacion('validacion_excepcion'); }
+
+    private function validacion_no_negativo(mixed $valor): int
+    {
+        if ((!is_string($valor) && !is_int($valor)) || !preg_match('/^(?:0|[1-9][0-9]{0,8})$/D', (string)$valor)) {
+            throw new InvalidArgumentException('La versión o prioridad no es válida.');
+        }
+        return (int)$valor;
+    }
+
+    private function validacion_post(string $accion): void
+    {
+        $this->exigir($accion);
+        if (($_SERVER['REQUEST_METHOD'] ?? '') !== 'POST') { throw new RuntimeException('Esta operación requiere confirmar el formulario.',405); }
+        $token = $_POST['csrf'] ?? null;
+        if (!is_string($token) || !hash_equals((string)($_SESSION['fc_prefactura_csrf'] ?? ''), $token) || $token === '') {
+            throw new RuntimeException('Tu sesión cambió. Recarga la página antes de continuar.',403);
+        }
+    }
+
+    private function escribir_validacion(string $accion): array
+    {
+        $id = null;
+        try {
+            $this->validacion_post($accion);
+            if ($accion === 'enviar_validacion') {
+                $resultado = $this->validaciones()->enviar($this->entero($_GET['registro_id'] ?? $_POST['registro_id'] ?? null, 'La prefactura'), $this->revision());
+                $id = (int)($resultado['solicitud']['id'] ?? 0);
+            } else {
+                $id = $this->entero($_POST['solicitud_id'] ?? null, 'La solicitud');
+                $revision = $this->entero($_POST['revision_solicitud'] ?? null, 'La revisión');
+                if ($accion === 'validar_prefactura') {
+                    $etapa = $_POST['etapa'] ?? null; $decision = $_POST['decision'] ?? null; $observaciones = $_POST['observaciones'] ?? '';
+                    if (!is_string($etapa) || !is_string($observaciones) || !in_array($decision,['aprobar','devolver'],true)) { throw new InvalidArgumentException('Revisa la decisión y las observaciones.'); }
+                    $this->validaciones()->resolver($id,$etapa,$decision,$observaciones,$revision);
+                } else {
+                    $motivo = $_POST['motivo'] ?? null;
+                    if (!is_string($motivo)) { throw new InvalidArgumentException('Indica el motivo de la excepción.'); }
+                    $this->validaciones()->exceptuar($id,$motivo,$revision);
+                }
+            }
+            $_SESSION['fc_prefactura_exito'] = 'Operación registrada. Revisa el estado actualizado y su historial.';
+        } catch (Throwable $e) {
+            $this->error($e);
+            $_SESSION['fc_prefactura_error'] = $this->prefactura_config['error'];
+        }
+        if ($id && ($this->prefactura_config['permisos']['consulta_validacion'] ?? false)) {
+            header('Location: '.$this->url_prefactura('consulta_validacion',$id),true,303); exit;
+        }
+        if ($this->prefactura_config['permisos']['mis_validaciones'] ?? false) {
+            header('Location: '.$this->url_prefactura('mis_validaciones'),true,303); exit;
+        }
+        return $this->prefactura_config;
+    }
+
     public function lista(bool $header = true, bool $ws = false): array|stdClass
     {
         return $this->leer('lista', function (): void {
@@ -291,6 +442,7 @@ final class controlador_fc_prefactura extends controler
             }
             $this->prefactura_config['factura_q'] = $busqueda;
             $this->prefactura_config['registro'] = $this->prefacturas->obtener($this->id(), $accion);
+            $this->prefactura_config['validacion_resumen'] = $this->validaciones()->resumen($this->id());
             if ($catalogos) {
                 $this->prefactura_config['catalogos'] = $this->prefacturas->catalogos($busqueda);
             }

@@ -13,6 +13,7 @@ class fc_factura extends _transacciones_fc
 {
     private bool $aplica_relacion_agentes = false;
     private ?_timbrado_guardia $guardia_timbrado = null;
+    private ?_prefactura_validacion_guardia $guardia_validacion = null;
 
     public function __construct(PDO $link, bool $valida_atributos_criticos = true)
     {
@@ -55,7 +56,17 @@ class fc_factura extends _transacciones_fc
                 $modelo_partida, $modelo_predial, $modelo_relacion, $modelo_relacionada, $modelo_retencion,
                 $modelo_sello, $modelo_traslado, $modelo_uuid_ext, $registro_id): array|stdClass {
                 $this->guardia_timbrado = $guardia;
+                $this->guardia_validacion = new _prefactura_validacion_guardia($this->link, _prefactura_acceso::usuario_sesion());
                 try {
+                    try {
+                        $this->guardia_validacion->iniciar($registro_id);
+                    } catch (\RuntimeException $error) {
+                        // Una restricción comercial esperada debe orientar al usuario sin simular un fallo del PAC.
+                        if ($error instanceof PDOException) {
+                            throw $error;
+                        }
+                        return $this->error->error(mensaje: $error->getMessage(), data: $registro_id);
+                    }
                     return parent::timbra_xml(
                         modelo_documento: $modelo_documento, modelo_etapa: $modelo_etapa,
                         modelo_partida: $modelo_partida, modelo_predial: $modelo_predial,
@@ -64,6 +75,8 @@ class fc_factura extends _transacciones_fc
                         modelo_traslado: $modelo_traslado, modelo_uuid_ext: $modelo_uuid_ext, registro_id: $registro_id
                     );
                 } finally {
+                    $this->guardia_validacion->cancelar();
+                    $this->guardia_validacion = null;
                     $this->guardia_timbrado = null;
                 }
             });
@@ -85,6 +98,7 @@ class fc_factura extends _transacciones_fc
         if ($this->guardia_timbrado === null) {
             throw new \RuntimeException('No se inicializó la protección del intento de timbrado.');
         }
+        $this->guardia_validacion?->confirmar($registro_id);
         $this->guardia_timbrado->antes_pac($registro_id);
     }
 

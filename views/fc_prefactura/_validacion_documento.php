@@ -1,0 +1,19 @@
+<?php
+$pv_doc=$pv_detalle['documento'] ?? []; $pv_identidad=$pv_doc['identidad_validada'] ?? []; $pv_snap=$pv_doc['snapshot'] ?? [];
+?>
+<section class="pf-card pv-panel"><span class="pf-eyebrow">COPIA CAPTURADA PARA ESTA REVISIÓN</span><h2><?= $pf_escape($pv_doc['codigo'] ?? 'Documento') ?></h2>
+<p>Esta copia es de solo lectura. No modifica la prefactura ni la factura vinculada.</p>
+<div class="pv-grid"><div><h3>Emisor</h3><p><?= $pf_escape($pv_snap['emisor']['nombre'] ?? '') ?><br><?= $pf_escape($pv_snap['emisor']['rfc'] ?? '') ?><br><?= $pf_escape($pv_snap['emisor']['domicilio'] ?? '') ?><br><?= $pf_escape($pv_snap['emisor']['regimen_fiscal'] ?? '') ?></p></div><div><h3>Cliente</h3><p><?= $pf_escape($pv_snap['receptor']['nombre'] ?? '') ?><br><?= $pf_escape($pv_snap['receptor']['rfc'] ?? '') ?><br><?= $pf_escape($pv_snap['com_sucursal']['domicilio_fiscal'] ?? $pv_snap['receptor']['domicilio'] ?? '') ?><br>CP <?= $pf_escape($pv_snap['com_sucursal']['codigo_postal'] ?? $pv_snap['receptor']['cp'] ?? '') ?> · <?= $pf_escape($pv_snap['com_sucursal']['regimen_fiscal'] ?? $pv_snap['receptor']['regimen_fiscal'] ?? '') ?></p></div></div>
+<?php if ($pv_identidad): ?><details><summary>Identidad verificada al solicitar</summary><dl><?php foreach ($pv_identidad as $pv_k=>$pv_v): if (is_scalar($pv_v)): ?><dt><?= $pf_escape($pv_k) ?></dt><dd><?= $pf_escape($pv_v) ?></dd><?php endif; endforeach; ?></dl></details><?php endif; ?>
+<div class="pv-table"><table><caption>Conceptos incluidos en la revisión</caption><thead><tr><th>Descripción</th><th>Cantidad</th><th>Valor unitario</th><th>Descuento</th><th>Total</th></tr></thead><tbody><?php foreach ($pv_doc['partidas'] ?? [] as $pv_linea): $pv_prod=$pv_doc['catalogos_productos'][(string)($pv_linea['com_producto_id'] ?? '')] ?? []; ?><tr><td><?= $pf_escape($pv_linea['descripcion'] ?? '') ?><small><?= $pf_escape($pv_linea['unidad'] ?? $pv_prod['unidad_descripcion'] ?? '') ?> · SAT <?= $pf_escape($pv_linea['clave_sat'] ?? $pv_prod['codigo_sat'] ?? '') ?></small></td><td><?= $pf_escape($pf_decimal($pv_linea['cantidad'] ?? '')) ?></td><td><?= $pf_escape($pf_unitario($pv_linea['valor_unitario'] ?? '')) ?></td><td><?= $pf_escape($pf_importe($pv_linea['descuento'] ?? 0)) ?></td><td><?= $pf_escape($pf_importe($pv_linea['total'] ?? 0)) ?></td></tr><?php endforeach; ?></tbody></table></div>
+<dl class="pv-totales"><?php foreach (['subtotal'=>'Subtotal','descuento'=>'Descuento','traslados'=>'Impuestos trasladados','retenciones'=>'Impuestos retenidos','total'=>'Total'] as $pv_k=>$pv_label): ?><div><dt><?= $pv_label ?></dt><dd><?= $pf_escape($pf_importe($pv_doc['totales'][$pv_k] ?? 0)) ?></dd></div><?php endforeach; ?></dl>
+<details><summary>Datos del comprobante y relaciones</summary><dl><?php
+$pv_labels=['fecha'=>'Fecha','folio'=>'Folio','serie'=>'Serie','exportacion'=>'Exportación','observaciones'=>'Observaciones','global_periodicidad'=>'Periodicidad global','global_meses'=>'Meses de operación','global_anio'=>'Año de operación'];
+foreach ($pv_doc['cabecera'] ?? [] as $pv_k=>$pv_v):
+if (!is_scalar($pv_v)) { continue; }
+$pv_tabla=str_ends_with($pv_k,'_id')?substr($pv_k,0,-3):'';
+$pv_catalogo=$pv_snap[$pv_tabla] ?? $pv_doc['catalogos_fiscales'][$pv_tabla.':'.$pv_v] ?? null;
+$pv_valor=is_array($pv_catalogo)?trim(($pv_catalogo['codigo'] ?? '').' '.($pv_catalogo['descripcion'] ?? '')):$pv_v;
+?><dt><?= $pf_escape($pv_labels[$pv_k] ?? ucfirst(str_replace(['cat_sat_','com_','_id','_'],['','','',' '],$pv_k))) ?></dt><dd><?= $pf_escape($pv_valor) ?></dd><?php endforeach; ?></dl>
+<?php if ($pv_doc['correos'] ?? []): ?><h3>Destinatarios</h3><?php foreach ($pv_doc['correos'] as $pv_correo): ?><p><?= $pf_escape($pv_correo) ?></p><?php endforeach; endif; ?>
+<?php foreach ($pv_doc['relaciones'] ?? [] as $pv_rel): ?><p><?= $pf_escape($pv_rel['folio'] ?? $pv_rel['fc_factura_id'] ?? '') ?> · <?= $pf_escape($pv_rel['uuid'] ?? '') ?></p><?php endforeach; ?></details></section>

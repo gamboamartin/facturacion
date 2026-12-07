@@ -1,0 +1,218 @@
+<?php
+declare(strict_types=1);
+namespace gamboamartin\facturacion\models;
+use PDO;
+use RuntimeException;
+use Throwable;
+
+/** Coordinación de aprobaciones: snapshots inmutables, decisiones y auditoría en la misma transacción. */
+final class _prefactura_validacion
+{
+    private const TABLAS=['config','proceso','solicitud','decision','evento'];
+    private readonly int $usuarioId;
+    public function __construct(private readonly PDO $link,int $usuarioId=0)
+    { $this->usuarioId=$usuarioId>0?$usuarioId:_prefactura_acceso::usuario_sesion(); }
+    public static function disponible(PDO $link):bool
+    {
+        $q=$link->query("SELECT TABLE_NAME,ENGINE FROM information_schema.TABLES WHERE TABLE_SCHEMA=DATABASE() AND TABLE_NAME IN ('fc_prefactura_validacion_config','fc_prefactura_validacion_proceso','fc_prefactura_validacion_solicitud','fc_prefactura_validacion_decision','fc_prefactura_validacion_evento')");
+        if(!$q)throw new RuntimeException('No se pudo comprobar el módulo de validaciones.');
+        $r=$q->fetchAll(PDO::FETCH_ASSOC);if(!$r)return false;
+        if(count($r)!==5)throw new RuntimeException('La instalación de validaciones está incompleta.');
+        foreach($r as$t)if(strcasecmp($t['ENGINE'],'InnoDB')!==0)throw new RuntimeException('Las validaciones requieren tablas transaccionales.');
+        $q=$link->query('SELECT id,exigir_prefactura,permitir_excepciones,revision FROM fc_prefactura_validacion_config');
+        $c=$q?$q->fetchAll(PDO::FETCH_ASSOC):[];
+        if(count($c)!==1||(int)$c[0]['id']!==1)throw new RuntimeException('La política de validaciones está incompleta.');
+        return true;
+    }
+    private function sql(string $sql,array $v=[]):\PDOStatement
+    { $q=$this->link->prepare($sql);if(!$q||!$q->execute($v))throw new RuntimeException('No se pudo completar la operación de validación.');return $q; }
+    private function json(array $v):string{return json_encode($v,JSON_UNESCAPED_UNICODE|JSON_UNESCAPED_SLASHES|JSON_THROW_ON_ERROR);}
+    private function decode(string $v):array{return json_decode($v,true,64,JSON_THROW_ON_ERROR);}
+    private function exigir(bool $ok,string $mensaje,int $codigo=409):void{if(!$ok)throw new RuntimeException($mensaje,$codigo);}
+    private function acceso():_prefactura_acceso{return new _prefactura_acceso($this->link,$this->usuarioId);}
+    private function instalado():void{$this->exigir(self::disponible($this->link),'El módulo de validaciones no está habilitado.');}
+    private function tx(callable $f):mixed
+    {
+        $this->instalado();$this->exigir(!$this->link->inTransaction(),'La operación necesita una transacción propia.');
+        $this->motores_acl();$this->link->beginTransaction();try{$r=$f();$this->link->commit();return $r;}catch(Throwable $e){if($this->link->inTransaction())$this->link->rollBack();throw $e;}
+    }
+    private function politica(bool $lock=false):array
+    {
+        $r=$this->sql('SELECT * FROM fc_prefactura_validacion_config WHERE id=1'.($lock?' FOR UPDATE':''))->fetch(PDO::FETCH_ASSOC);
+        $this->exigir(is_array($r),'No existe la política de validaciones.');
+        return ['exigir_prefactura'=>(bool)$r['exigir_prefactura'],'permitir_excepciones'=>(bool)$r['permitir_excepciones'],'revision'=>(int)$r['revision']];
+    }
+    private function evento(?int $id,string $tipo,array $datos,?int $actor=null):void
+    {$this->sql('INSERT INTO fc_prefactura_validacion_evento(solicitud_id,usuario_id,tipo,datos) VALUES(?,?,?,?)',[$id,$actor??$this->usuarioId,$tipo,$this->json($datos)]);}
+    private function proceso(array $r):array
+    {return ['id'=>(int)$r['id'],'codigo'=>$r['codigo'],'version'=>(int)$r['version'],'revision'=>(int)$r['revision'],'activo'=>(bool)$r['activo'],'prioridad'=>(int)$r['prioridad'],'config'=>$this->decode($r['configuracion'])];}
+    private function seleccion(array $documento,array $identidad):?array
+    {
+        foreach($this->sql('SELECT * FROM fc_prefactura_validacion_proceso WHERE activo=1 ORDER BY prioridad DESC,id DESC FOR UPDATE')->fetchAll(PDO::FETCH_ASSOC)as$r){
+            $p=$this->proceso($r);if(_prefactura_validacion_reglas::aplica($p['config'],(int)$identidad['emisor']['id'],(string)$documento['totales']['total']))return $p;
+        }return null;
+    }
+    private function responsables(array $config,?int $solicitante=null):void
+    {
+        foreach($config['etapas']as$e){$this->exigir(count($e['responsables'])>0,'Cada etapa necesita responsables activos.');$efectivos=0;
+            foreach($e['responsables']as$id){$p=(new _prefactura_acceso($this->link,$id))->permisos();$this->exigir($p['consulta_validacion']&&$p['mis_validaciones']&&$p['validar_prefactura'],'Un responsable está inactivo o no tiene los permisos de revisión.');
+                if($config['permitir_autovalidacion']||$id!==$solicitante)$efectivos++;
+            }
+            if($solicitante!==null&&$e['obligatoria'])$this->exigir($efectivos>0&&($e['regla']!=='todos'||$efectivos===count($e['responsables'])),'La prohibición de autovalidación impide completar una etapa obligatoria.');
+        }
+    }
+    public function administracion():array
+    {
+        $this->instalado();$this->acceso()->exigir('procesos_validacion');$usuarios=[];
+        foreach($this->sql("SELECT u.id,u.descripcion,u.adm_grupo_id,g.descripcion AS grupo FROM adm_usuario u JOIN adm_grupo g ON g.id=u.adm_grupo_id WHERE u.status='activo' AND g.status='activo' ORDER BY u.descripcion,u.id")->fetchAll(PDO::FETCH_ASSOC)as$u){$p=(new _prefactura_acceso($this->link,(int)$u['id']))->permisos();$usuarios[]=['id'=>(int)$u['id'],'nombre'=>$u['descripcion'],'grupo_id'=>(int)$u['adm_grupo_id'],'grupo'=>$u['grupo'],'puede_revisar'=>$p['mis_validaciones']&&$p['consulta_validacion']&&$p['validar_prefactura']];}
+        return ['procesos'=>array_map($this->proceso(...),$this->sql('SELECT * FROM fc_prefactura_validacion_proceso ORDER BY codigo,version DESC')->fetchAll(PDO::FETCH_ASSOC)),
+            'usuarios'=>$usuarios,'empresas'=>$this->sql("SELECT id,razon_social AS nombre FROM org_empresa WHERE status='activo' ORDER BY razon_social,id")->fetchAll(PDO::FETCH_ASSOC),'politica'=>$this->politica()];
+    }
+    public function guardar_proceso(array $d):array
+    {
+        $codigo=_prefactura_validacion_reglas::codigo($d['codigo']??'');$base=_prefactura_validacion_reglas::entero($d['version_base']??0,0);
+        $activo=_prefactura_validacion_reglas::booleano($d['activo']??false);$prioridad=_prefactura_validacion_reglas::entero($d['prioridad']??0,-100000,100000);$config=_prefactura_validacion_reglas::configurar($d['config']??[]);
+        return $this->tx(function()use($codigo,$base,$activo,$prioridad,$config){$this->acceso()->exigir('procesos_validacion');$this->politica(true);
+            $version=(int)$this->sql('SELECT COALESCE(MAX(version),0) FROM fc_prefactura_validacion_proceso WHERE codigo=?',[$codigo])->fetchColumn();$this->exigir($version===$base,'La versión del proceso cambió; vuelve a cargarla.');if($activo)$this->responsables($config);
+            if($activo)$this->sql('UPDATE fc_prefactura_validacion_proceso SET activo=0,revision=revision+1 WHERE codigo=? AND activo=1',[$codigo]);
+            $this->sql('INSERT INTO fc_prefactura_validacion_proceso(codigo,version,activo,prioridad,configuracion,usuario_alta_id) VALUES(?,?,?,?,?,?)',[$codigo,$version+1,(int)$activo,$prioridad,$this->json($config),$this->usuarioId]);$id=(int)$this->link->lastInsertId();
+            $this->evento(null,'proceso_creado',['proceso_id'=>$id,'codigo'=>$codigo,'version'=>$version+1,'activo'=>$activo]);return $this->proceso($this->sql('SELECT * FROM fc_prefactura_validacion_proceso WHERE id=?',[$id])->fetch(PDO::FETCH_ASSOC));});
+    }
+    public function cambiar_estado_proceso(int $id,bool $activo,int $revision):array
+    {
+        return $this->tx(function()use($id,$activo,$revision){$this->acceso()->exigir('procesos_validacion');$this->politica(true);$r=$this->sql('SELECT * FROM fc_prefactura_validacion_proceso WHERE id=? FOR UPDATE',[$id])->fetch(PDO::FETCH_ASSOC);$this->exigir($r&&(int)$r['revision']===$revision,'El proceso cambió o no existe.');
+            if($activo){$latest=(int)$this->sql('SELECT MAX(version) FROM fc_prefactura_validacion_proceso WHERE codigo=?',[$r['codigo']])->fetchColumn();$this->exigir($latest===(int)$r['version'],'Sólo puede activarse la última versión.');$this->responsables($this->decode($r['configuracion']));$this->sql('UPDATE fc_prefactura_validacion_proceso SET activo=0,revision=revision+1 WHERE codigo=? AND activo=1 AND id<>?',[$r['codigo'],$id]);}
+            $this->sql('UPDATE fc_prefactura_validacion_proceso SET activo=?,revision=revision+1 WHERE id=? AND revision=?',[(int)$activo,$id,$revision]);$this->evento(null,'proceso_estado',['proceso_id'=>$id,'activo'=>$activo]);return $this->proceso($this->sql('SELECT * FROM fc_prefactura_validacion_proceso WHERE id=?',[$id])->fetch(PDO::FETCH_ASSOC));});
+    }
+    public function guardar_politica(array $d):array
+    {
+        $r=_prefactura_validacion_reglas::entero($d['revision']??0);$exigir=_prefactura_validacion_reglas::booleano($d['exigir_prefactura']??false);$exceptuar=_prefactura_validacion_reglas::booleano($d['permitir_excepciones']??false);
+        return $this->tx(function()use($r,$exigir,$exceptuar){$this->acceso()->exigir('procesos_validacion');$p=$this->politica(true);$this->exigir($p['revision']===$r,'La política cambió; vuelve a cargarla.');$this->sql('UPDATE fc_prefactura_validacion_config SET exigir_prefactura=?,permitir_excepciones=?,revision=revision+1,usuario_update_id=? WHERE id=1 AND revision=?',[(int)$exigir,(int)$exceptuar,$this->usuarioId,$r]);$this->evento(null,'politica_actualizada',['anterior'=>$p,'exigir_prefactura'=>$exigir,'permitir_excepciones'=>$exceptuar]);return $this->politica();});
+    }
+    public function habilitar_revisor(int $usuarioId):array
+    {
+        return $this->tx(function()use($usuarioId){$this->acceso()->exigir('procesos_validacion');$this->politica(true);$u=$this->sql("SELECT u.adm_grupo_id FROM adm_usuario u JOIN adm_grupo g ON g.id=u.adm_grupo_id WHERE u.id=? AND u.status='activo' AND g.status='activo' FOR UPDATE",[$usuarioId])->fetch(PDO::FETCH_ASSOC);$this->exigir((bool)$u,'Selecciona un usuario y perfil activos.');$grupo=(int)$u['adm_grupo_id'];$creados=[];$revocados=[];
+            foreach(['mis_validaciones','consulta_validacion','validar_prefactura']as$accion){$a=$this->sql("SELECT a.* FROM adm_accion a JOIN adm_seccion s ON s.id=a.adm_seccion_id JOIN adm_menu m ON m.id=s.adm_menu_id WHERE s.descripcion='fc_prefactura' AND a.descripcion=? AND a.status='activo' AND a.seguridad='activo' AND s.status='activo' AND m.status='activo' FOR UPDATE",[$accion])->fetchAll(PDO::FETCH_ASSOC);$this->exigir(count($a)===1,'Las acciones de revisión necesitan una instalación completa.');$a=$a[0];$g=$this->sql('SELECT * FROM adm_accion_grupo WHERE adm_accion_id=? AND adm_grupo_id=? FOR UPDATE',[$a['id'],$grupo])->fetchAll(PDO::FETCH_ASSOC);$this->exigir(count($g)<=1,'Existen permisos duplicados; revisa la configuración.');if($g){if($g[0]['status']!=='activo')$revocados[]=$accion;continue;}
+                $this->sql("INSERT INTO adm_accion_grupo(adm_accion_id,adm_grupo_id,codigo,descripcion,status,predeterminado,usuario_alta_id,usuario_update_id) VALUES(?,?,?,?,'activo','inactivo',?,?)",[$a['id'],$grupo,'pf_validacion.'.$a['id'].'.'.$grupo,$a['descripcion'],$this->usuarioId,$this->usuarioId]);$creados[]=$accion;}
+            $r=['usuario_id'=>$usuarioId,'grupo_id'=>$grupo,'advertencia'=>'Los permisos se aplican a todos los usuarios de este perfil. Los permisos revocados se conservaron.','concedidos'=>$creados,'revocados_preservados'=>$revocados];$this->evento(null,'revisor_habilitado',$r);return $r;});
+    }
+    private function ultima(int $pfId,bool $lock=false):?array
+    {$r=$this->sql('SELECT * FROM fc_prefactura_validacion_solicitud WHERE prefactura_id=? ORDER BY id DESC LIMIT 1'.($lock?' FOR UPDATE':''),[$pfId])->fetch(PDO::FETCH_ASSOC);return $r?:null;}
+    private function solicitud(int $id,bool $lock=false):array
+    {$r=$this->sql('SELECT * FROM fc_prefactura_validacion_solicitud WHERE id=?'.($lock?' FOR UPDATE':''),[$id])->fetch(PDO::FETCH_ASSOC);$this->exigir((bool)$r,'La solicitud no existe.',404);return $r;}
+    private function datos_pf(int $id):array{return (new _prefactura_validacion_documento($this->link))->prefactura($id,true);}
+    private function pf_dto(array $p):array{return ['id'=>(int)$p['registro']['id'],'revision'=>(int)$p['registro']['revision'],'huella'=>$p['registro']['huella'],'estado'=>$p['registro']['estado'],'fc_factura_id'=>$p['vinculo']?(int)$p['vinculo']['factura_id']:null]+$p['captura'];}
+    public function enviar(int $pfId,int $revision):array
+    {
+        return $this->tx(function()use($pfId,$revision){$this->acceso()->exigir('enviar_validacion');$this->politica(true);$p=$this->datos_pf($pfId);$r=$p['registro'];$this->exigir((int)$r['revision']===$revision&&$r['estado']!=='anulada','La prefactura cambió o está anulada.');$d=new _prefactura_validacion_documento($this->link);
+            $fid=$p['vinculo']?(int)$p['vinculo']['factura_id']:null;$fc=$fid?$d->factura($fid):null;$documento=$fc?$fc['documento']:$p['captura'];$identidad=$fc?$fc['identidad']:$d->identidad($documento['cabecera']);$documento['identidad_validada']=$identidad;
+            $proceso=$this->seleccion($documento,$identidad);$this->exigir($proceso!==null,'No existe un proceso activo aplicable a este documento.');$this->responsables($proceso['config'],$this->usuarioId);$anterior=$this->ultima($pfId,true);
+            if($anterior){if($anterior['estado']==='en_revision'){$igual=hash_equals($anterior['huella_prefactura'],$r['huella'])&&(int)$anterior['revision_prefactura']===$revision&&($anterior['huella_factura']??null)===($fc['huella']??null);$this->exigir(!$igual,'Ya existe una revisión pendiente de esta captura.');}
+                if(in_array($anterior['estado'],['en_revision','aprobada','exceptuada'],true)){$this->sql("UPDATE fc_prefactura_validacion_solicitud SET estado='invalidada',revision=revision+1 WHERE id=?",[$anterior['id']]);$this->evento((int)$anterior['id'],'sustituida',['nueva_revision_prefactura'=>$revision]);}}
+            $snapshot=['proceso'=>$proceso,'documento'=>$documento,'identidad'=>$identidad];
+            $this->sql('INSERT INTO fc_prefactura_validacion_solicitud(prefactura_id,proceso_id,revision_prefactura,huella_prefactura,factura_id,huella_factura,tipo_documento,snapshot,solicitante_id) VALUES(?,?,?,?,?,?,?,?,?)',[$pfId,$proceso['id'],$revision,$r['huella'],$fid,$fc?$fc['huella']:null,$fid?'factura':'prefactura',$this->json($snapshot),$this->usuarioId]);$id=(int)$this->link->lastInsertId();$this->evento($id,'enviada',['revision_prefactura'=>$revision,'tipo_documento'=>$fid?'factura':'prefactura','proceso_id'=>$proceso['id']]);return $this->detalle_interno($this->solicitud($id));});
+    }
+    private function asignado(array $snapshot,int $usuario):bool
+    {foreach($snapshot['proceso']['config']['etapas']as$e)if(in_array($usuario,$e['responsables'],true))return true;return false;}
+    private function detalle_interno(array $r):array
+    {
+        $s=$this->decode($r['snapshot']);$permisos=$this->acceso()->permisos();$decisiones=$this->sql('SELECT d.etapa,d.usuario_id,u.descripcion AS usuario_nombre,d.decision,d.observacion,d.fecha FROM fc_prefactura_validacion_decision d LEFT JOIN adm_usuario u ON u.id=d.usuario_id WHERE d.solicitud_id=? ORDER BY d.id',[$r['id']])->fetchAll(PDO::FETCH_ASSOC);
+        foreach($decisiones as&$d)$d['usuario_id']=(int)$d['usuario_id'];unset($d);$etapas=_prefactura_validacion_reglas::etapas($s['proceso']['config'],$decisiones);
+        foreach($etapas as&$e)$e['puede_resolver']=$r['estado']==='en_revision'&&$e['estado']==='pendiente'&&$permisos['validar_prefactura']&&$permisos['consulta_validacion']&&in_array($this->usuarioId,$e['responsables'],true)&&($s['proceso']['config']['permitir_autovalidacion']||$this->usuarioId!==(int)$r['solicitante_id'])&&!in_array($this->usuarioId,array_column($e['decisiones'],'usuario_id'),true);unset($e);
+        $historial=$this->sql('SELECT e.tipo,e.usuario_id,u.descripcion AS usuario_nombre,e.datos,e.fecha FROM fc_prefactura_validacion_evento e LEFT JOIN adm_usuario u ON u.id=e.usuario_id WHERE e.solicitud_id=? ORDER BY e.id',[$r['id']])->fetchAll(PDO::FETCH_ASSOC);foreach($historial as&$h){$h['usuario_id']=(int)$h['usuario_id'];$h['datos']=$this->decode($h['datos']);}unset($h);
+        return ['solicitud'=>['id'=>(int)$r['id'],'prefactura_id'=>(int)$r['prefactura_id'],'tipo_documento'=>$r['tipo_documento'],'estado'=>$r['estado'],'revision'=>(int)$r['revision'],'revision_prefactura'=>(int)$r['revision_prefactura'],'huella_prefactura'=>$r['huella_prefactura'],'factura_id'=>$r['factura_id']===null?null:(int)$r['factura_id'],'huella_factura'=>$r['huella_factura'],'solicitante_id'=>(int)$r['solicitante_id'],'proceso'=>$s['proceso']],
+            'documento'=>$s['documento'],'etapas'=>$etapas,'historial'=>$historial,'permisos'=>['resolver'=>(bool)array_filter($etapas,static fn($e)=>$e['puede_resolver']),'exceptuar'=>$permisos['validacion_excepcion']&&$this->politica()['permitir_excepciones']&&in_array($r['estado'],['en_revision','devuelta'],true)]];
+    }
+    public function detalle(int $solicitudId):array
+    {
+        $this->instalado();$r=$this->solicitud($solicitudId);$p=$this->acceso()->permisos();$s=$this->decode($r['snapshot']);$this->exigir($p['procesos_validacion']||($p['consulta_validacion']&&$this->asignado($s,$this->usuarioId)),'No tienes acceso a esta revisión.',403);return $this->detalle_interno($r);
+    }
+    public function resumen(int $pfId):array
+    {
+        $p=$this->acceso()->permisos();$this->exigir($p['consulta']||$p['modifica']||$p['procesos_validacion'],'No tienes acceso a esta prefactura.',403);
+        if(!self::disponible($this->link))return ['habilitado'=>false,'politica'=>null,'solicitud'=>null];$r=$this->ultima($pfId);return ['habilitado'=>true,'politica'=>$this->politica(),'solicitud'=>$r?$this->detalle_interno($r):null];
+    }
+    public function pendientes(array $filtros=[]):array
+    {
+        $this->instalado();$this->acceso()->exigir('mis_validaciones');$this->acceso()->exigir('consulta_validacion');$estado=$filtros['estado']??'en_revision';$this->exigir(in_array($estado,['en_revision','devuelta','aprobada','invalidada','exceptuada','todos'],true),'Selecciona un estado válido.',422);$registros=[];
+        $rows=$this->sql('SELECT * FROM fc_prefactura_validacion_solicitud'.($estado==='todos'?'':' WHERE estado=?').' ORDER BY id DESC',$estado==='todos'?[]:[$estado])->fetchAll(PDO::FETCH_ASSOC);
+        foreach($rows as$r){$s=$this->decode($r['snapshot']);if($this->asignado($s,$this->usuarioId))$registros[]=$this->detalle_interno($r);}return ['registros'=>$registros,'total'=>count($registros)];
+    }
+    private function bloquear_solicitud(int $id,int $revision):array
+    {
+        $r=$this->solicitud($id);$this->datos_pf((int)$r['prefactura_id']);$r=$this->solicitud($id,true);$this->exigir((int)$r['revision']===$revision,'La revisión cambió; vuelve a cargarla.');return $r;
+    }
+    public function resolver(int $solicitudId,string $etapa,string $decision,string $observacion,int $revision):array
+    {
+        $etapa=_prefactura_validacion_reglas::codigo($etapa);$this->exigir(in_array($decision,['aprobar','devolver'],true),'Selecciona aprobar o devolver.',422);$observacion=_prefactura_validacion_reglas::texto($observacion,500,$decision==='devolver');
+        return $this->tx(function()use($solicitudId,$etapa,$decision,$observacion,$revision){$this->acceso()->exigir('validar_prefactura');$this->acceso()->exigir('consulta_validacion');$this->politica(true);$r=$this->bloquear_solicitud($solicitudId,$revision);$this->exigir($r['estado']==='en_revision','Esta solicitud ya no admite decisiones.');$dto=$this->detalle_interno($r);$e=array_values(array_filter($dto['etapas'],static fn($e)=>$e['codigo']===$etapa));$this->exigir(count($e)===1&&$e[0]['puede_resolver'],'La etapa está bloqueada, ya fue resuelta o no estás autorizado.',403);
+            $this->sql('INSERT INTO fc_prefactura_validacion_decision(solicitud_id,etapa,usuario_id,decision,observacion) VALUES(?,?,?,?,?)',[$solicitudId,$etapa,$this->usuarioId,$decision,$observacion]);$dto=$this->detalle_interno($r);$estado='aprobada';foreach($dto['etapas']as$e){if($e['estado']==='devuelta'){$estado='devuelta';break;}if($e['obligatoria']&&$e['estado']!=='aprobada')$estado='en_revision';}
+            $this->sql('UPDATE fc_prefactura_validacion_solicitud SET estado=?,revision=revision+1 WHERE id=? AND revision=?',[$estado,$solicitudId,$revision]);$this->evento($solicitudId,'decision',['etapa'=>$etapa,'decision'=>$decision,'observacion'=>$observacion,'estado'=>$estado]);return $this->detalle_interno($this->solicitud($solicitudId));});
+    }
+    public function exceptuar(int $solicitudId,string $motivo,int $revision):array
+    {
+        $motivo=_prefactura_validacion_reglas::texto($motivo,500);$this->exigir(mb_strlen($motivo,'UTF-8')>=20,'Explica el motivo con al menos veinte caracteres.',422);
+        return $this->tx(function()use($solicitudId,$motivo,$revision){$this->acceso()->exigir('validacion_excepcion');$p=$this->politica(true);$this->exigir($p['permitir_excepciones'],'La política no permite excepciones.',403);$r=$this->bloquear_solicitud($solicitudId,$revision);$this->exigir(in_array($r['estado'],['en_revision','devuelta'],true),'La solicitud no admite una excepción.');$this->sql("UPDATE fc_prefactura_validacion_solicitud SET estado='exceptuada',revision=revision+1 WHERE id=? AND revision=?",[$solicitudId,$revision]);$this->evento($solicitudId,'exceptuada',['motivo'=>$motivo,'estado_anterior'=>$r['estado']]);return $this->detalle_interno($this->solicitud($solicitudId));});
+    }
+    private function motores_acl():void
+    {
+        $tablas=['adm_usuario','adm_grupo','adm_accion_grupo','adm_accion','adm_seccion','adm_menu'];
+        $q=$this->sql('SELECT TABLE_NAME,ENGINE FROM information_schema.TABLES WHERE TABLE_SCHEMA=DATABASE() AND TABLE_NAME IN ('.implode(',',array_fill(0,count($tablas),'?')).')',$tablas);
+        $rows=$q->fetchAll(PDO::FETCH_ASSOC);$this->exigir(count($rows)===count($tablas),'El catálogo de permisos está incompleto.');
+        foreach($rows as$r)$this->exigir(strcasecmp($r['ENGINE'],'InnoDB')===0,'Los permisos de validación requieren tablas transaccionales.');
+    }
+    public function bloquear_operacion_documento():void
+    {
+        if(!self::disponible($this->link))return;
+        $this->transaccion_externa();$this->politica(true);
+    }
+    private function transaccion_externa():void
+    {$this->exigir($this->link->inTransaction(),'Esta comprobación necesita la transacción del documento.');}
+    public function invalidar_por_cambio(int $pfId,int $usuarioId):void
+    {
+        if(!self::disponible($this->link))return;$this->transaccion_externa();$this->politica(true);
+        $rows=$this->sql("SELECT id,estado,huella_prefactura,revision_prefactura FROM fc_prefactura_validacion_solicitud WHERE prefactura_id=? AND estado IN ('en_revision','devuelta','aprobada','exceptuada') ORDER BY id FOR UPDATE",[$pfId])->fetchAll(PDO::FETCH_ASSOC);
+        foreach($rows as$r){$this->sql("UPDATE fc_prefactura_validacion_solicitud SET estado='invalidada',revision=revision+1 WHERE id=?",[$r['id']]);$this->evento((int)$r['id'],'invalidada_por_cambio',['estado_anterior'=>$r['estado'],'huella_anterior'=>$r['huella_prefactura'],'revision_prefactura_anterior'=>(int)$r['revision_prefactura']],$usuarioId);}
+    }
+    private function vigente(array $r,array $p,array $politica):array
+    {
+        $s=$this->decode($r['snapshot']);$this->exigir($r['estado']==='aprobada'||($r['estado']==='exceptuada'&&$politica['permitir_excepciones']),'El documento necesita una validación vigente.');
+        $this->exigir(hash_equals($r['huella_prefactura'],$p['registro']['huella']),'La prefactura cambió después de la revisión.');
+        $revision=(int)$p['registro']['revision'];if($p['vinculo']&&$r['tipo_documento']==='prefactura')$revision=(int)$p['vinculo']['revision_prefactura'];
+        $this->exigir($revision===(int)$r['revision_prefactura'],'La revisión aprobada no corresponde a la versión del documento.');
+        return $s;
+    }
+    public function exigir_creacion(array $prefactura):void
+    {
+        if(!self::disponible($this->link))return;$this->transaccion_externa();$politica=$this->politica(true);$p=$this->datos_pf((int)$prefactura['id']);$r=$this->ultima((int)$prefactura['id'],true);
+        $identidad=(new _prefactura_validacion_documento($this->link))->identidad($p['captura']['cabecera']);$proceso=$r?$this->decode($r['snapshot'])['proceso']:$this->seleccion($p['captura'],$identidad);
+        if(($proceso['config']['modo']??'')!=='bloquear_creacion')return;$this->exigir($r!==null,'Envía la prefactura a validación antes de crear una factura.');$s=$this->vigente($r,$p,$politica);$this->exigir($s['identidad']===$identidad,'Los datos fiscales actuales difieren de los revisados.');
+    }
+    /** Sella el vínculo documental sin cambiar decisiones ni la captura histórica aprobada. */
+    public function registrar_conversion(int $pfId,int $facturaId):void
+    {
+        if(!self::disponible($this->link))return;$this->transaccion_externa();$politica=$this->politica(true);$p=$this->datos_pf($pfId);$r=$this->ultima($pfId,true);
+        if(!$r||!in_array($r['estado'],['aprobada','exceptuada'],true))return;
+        if($r['estado']==='exceptuada'&&!$politica['permitir_excepciones'])return;
+        if(!hash_equals($r['huella_prefactura'],$p['registro']['huella']))return;
+        $this->exigir($p['vinculo']&&(int)$p['vinculo']['factura_id']===$facturaId,'El vínculo con la factura no coincide.');$fc=(new _prefactura_validacion_documento($this->link))->factura($facturaId);
+        $s=$this->decode($r['snapshot']);if($s['identidad']!==$fc['identidad']){$this->evento((int)$r['id'],'vinculo_requiere_revision',['factura_id'=>$facturaId,'motivo'=>'La identidad fiscal actual difiere de la revisada.']);return;}
+        $this->sql('UPDATE fc_prefactura_validacion_solicitud SET factura_id=?,huella_factura=?,revision=revision+1 WHERE id=? AND revision=?',[$facturaId,$fc['huella'],$r['id'],$r['revision']]);$this->evento((int)$r['id'],'vinculo_aprobado',['factura_id'=>$facturaId,'huella_factura'=>$fc['huella'],'revision_prefactura'=>(int)$p['vinculo']['revision_prefactura']]);
+    }
+    /** No transmite al PAC. El llamador mantiene estos locks hasta finalizar su XML y confirma antes del envío. */
+    public function exigir_emision(int $facturaId):bool
+    {
+        if(!self::disponible($this->link))return false;$this->transaccion_externa();$politica=$this->politica(true);
+        $v=$this->sql('SELECT prefactura_id FROM fc_prefactura_factura WHERE factura_id=? FOR UPDATE',[$facturaId])->fetchColumn();
+        if(!$v){$this->exigir(!$politica['exigir_prefactura'],'La política exige una prefactura validada para timbrar.');return false;}
+        $p=$this->datos_pf((int)$v);$this->exigir($p['registro']['estado']!=='anulada','La prefactura está anulada.');$r=$this->ultima((int)$v,true);
+        $doc=new _prefactura_validacion_documento($this->link);$identidad=$doc->identidad($p['captura']['cabecera']);$proceso=$r?$this->decode($r['snapshot'])['proceso']:$this->seleccion($p['captura'],$identidad);
+        $restringido=$politica['exigir_prefactura']||in_array($proceso['config']['modo']??'',['bloquear_creacion','bloquear_timbrado'],true);if(!$restringido)return false;
+        $this->exigir($r!==null,'Envía el documento a validación antes de timbrar.');$s=$this->vigente($r,$p,$politica);
+        $fc=(new _prefactura_validacion_documento($this->link))->factura($facturaId);
+        $this->exigir($s['identidad']===$fc['identidad'],'Los datos fiscales actuales difieren de los revisados.');
+        if($r['tipo_documento']==='prefactura')(new _prefactura_factura($this->link,$this->usuarioId))->comprobar_compatible($this->pf_dto($p),$facturaId);
+        $this->exigir((int)$r['factura_id']===$facturaId&&is_string($r['huella_factura'])&&hash_equals($r['huella_factura'],$fc['huella']),'La factura cambió o no tiene una captura validada; envíala nuevamente a revisión.');
+        return true;
+    }
+}

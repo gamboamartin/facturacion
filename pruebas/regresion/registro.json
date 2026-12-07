@@ -518,7 +518,7 @@
     {
       "id": "timbrado_modelo",
       "ejecutor": "ejecutar_phpunit.py",
-      "comprobaciones_esperadas": 5,
+      "comprobaciones_esperadas": 7,
       "fuentes": {
         "orm/_timbrado_guardia.php": "cb1264da88015f8ef67fc6395c8dbbae53eba10be17326c98cd56c8c4c2833a9",
         "orm/fc_factura.php": "ade6f612e41f684714c138ef7a8243b6796048027179a1f856699b3da9886066",
@@ -531,7 +531,9 @@
         "testModeloConservaErrorLegacyYRespuestaParaRevision",
         "testModeloSinMigracionNoEntraAlTimbradoLegacy",
         "testModeloNoReenviaCuandoExisteUuidLocal",
-        "testModeloSanitizaExcepcionPosteriorAlEnvio"
+        "testModeloSanitizaExcepcionPosteriorAlEnvio",
+        "testValidacionPendienteImpideEntrarAlPadreFiscal",
+        "testValidacionAprobadaLiberaSqlAntesDeEnviarAlPac"
       ]
     },
     {
@@ -1649,6 +1651,48 @@
         "testPrefijosPeligrososOExtensosSeRechazan",
         "testNumeroDebeSerEnteroPositivoDentroDelLimite"
       ]
+    },
+    {
+      "id": "prefactura_validacion_guardia",
+      "ejecutor": "ejecutar_phpunit.py",
+      "comprobaciones_esperadas": 8,
+      "fuentes": {
+        "orm/_prefactura_validacion_guardia.php": "e02a9310fafc17b68fb6c955942c6432f24cfc317b4f51ad91631d293e9cc781",
+        "orm/fc_factura.php": "91c7a3266dd4d5480cc6ea105a9a50567dcfe9cdc9cc7233af2042d4c8b1ab89"
+      },
+      "limites": "Guardia transaccional con servicio simulado; SQL y decisiones requieren integración nativa.",
+      "clase_phpunit": "prefactura_validacion/ValidacionGuardiaTest.php",
+      "casos": [
+        "testModuloAusenteNoAbreTransaccion",
+        "testModoInformativoLiberaAntesDePreparar",
+        "testRestriccionMantieneBloqueoHastaXmlYRevalida",
+        "testDocumentoNoAprobadoRevierteYPropaga",
+        "testErrorAntesDelPacCancelaSinCommit",
+        "testNoAceptaTransaccionAjena",
+        "testDetectaTransaccionPerdida",
+        "testNoConfirmaOtraFactura"
+      ]
+    },
+    {
+      "id": "prefactura_validacion_reglas",
+      "ejecutor": "ejecutar_phpunit.py",
+      "comprobaciones_esperadas": 9,
+      "fuentes": {
+        "orm/_prefactura_validacion_reglas.php": "c3a78b3dd8a71fcf76de6f16243d07d55f9c636fc315370a23728bb911bce316"
+      },
+      "limites": "Reglas puras; integración nativa verifica ACL, responsables y persistencia.",
+      "clase_phpunit": "prefactura_validacion/ValidacionReglasTest.php",
+      "casos": [
+        "testNormalizaProcesoConDependenciasYAutoaprobacionDesactivada",
+        "testRechazaDependenciaCircular",
+        "testRechazaDependenciaInexistente",
+        "testRechazaClavesDuplicadas",
+        "testCondicionesAplicanEnLimitesExactos",
+        "testRechazaRangoInvertido",
+        "testReglaTodosMantieneDependenciaBloqueadaHastaUltimaFirma",
+        "testReglaUnoLiberaConUnaFirmaYDevolucionQuedaVisible",
+        "testNoPermiteProcesoSinEtapaObligatoria"
+      ]
     }
   ],
   "suites_complementarias": [
@@ -1917,7 +1961,7 @@
       "registro": "pruebas/prefactura_integracion/registro.json",
       "ejecutor": "pruebas/prefactura_integracion/ejecutar.py",
       "obligatoria_antes_commit": true,
-      "casos": 28
+      "casos": 57
     }
   ]
 }

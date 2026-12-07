@@ -106,6 +106,9 @@ final class fc_prefactura
                 subtotal=?,descuento=?,traslados=?,retenciones=?,total=?,captura=?,huella=?,revision=revision+1,usuario_update_id=? WHERE id=? AND revision=?',
                 [$h['fc_csd_id'],$h['com_sucursal_id'],$h['cat_sat_moneda_id'],$h['fecha'],$t['subtotal'],$t['descuento'],
                     $t['traslados'],$t['retenciones'],$t['total'],$this->json($captura),_prefactura::huella($captura),$this->usuarioId,$id,$revision]);
+            if (_prefactura_validacion::disponible($this->link)) {
+                (new _prefactura_validacion($this->link, $this->usuarioId))->invalidar_por_cambio($id, $this->usuarioId);
+            }
             return $this->registro($id);
         });
     }
@@ -116,6 +119,9 @@ final class fc_prefactura
         return $this->transaccion(function () use ($id,$revision): array {
             $actual = $this->registro($id, true);$this->editable($actual, $revision);
             $this->acceso->exigir('anular');
+            if (_prefactura_validacion::disponible($this->link)) {
+                (new _prefactura_validacion($this->link, $this->usuarioId))->invalidar_por_cambio($id, $this->usuarioId);
+            }
             $this->sql("UPDATE fc_prefactura SET estado='anulada',revision=revision+1,usuario_update_id=? WHERE id=? AND revision=?", [$this->usuarioId,$id,$revision]);
             return $this->registro($id);
         });
@@ -135,6 +141,9 @@ final class fc_prefactura
                 $this->editable($actual, $revision);
                 if ($actual['cabecera']['fc_csd_id'] !== $csdId) { throw new RuntimeException('El CSD de la prefactura cambió. Actualiza la pantalla.', 409); }
                 if ($actual['partidas'] === []) { throw new InvalidArgumentException('Agrega al menos un concepto antes de crear la factura.'); }
+                if (_prefactura_validacion::disponible($this->link)) {
+                    (new _prefactura_validacion($this->link, $this->usuarioId))->exigir_creacion($actual);
+                }
                 $adapter = new _prefactura_factura($this->link, $this->usuarioId);
                 $facturaId = $adapter->crear($actual, $fecha);
                 $this->relacionar($actual, $facturaId, 'creada');
@@ -155,6 +164,9 @@ final class fc_prefactura
                 return ['fc_factura_id'=>$facturaId,'reutilizado'=>true];
             }
             $this->editable($actual, $revision);
+            if (_prefactura_validacion::disponible($this->link)) {
+                (new _prefactura_validacion($this->link, $this->usuarioId))->exigir_creacion($actual);
+            }
             (new _prefactura_factura($this->link, $this->usuarioId))->comprobar_compatible($actual, $facturaId);
             $this->relacionar($actual, $facturaId, 'vinculada');
             return ['fc_factura_id'=>$facturaId,'reutilizado'=>false];
@@ -173,6 +185,9 @@ final class fc_prefactura
         $this->sql('INSERT INTO fc_prefactura_factura(prefactura_id,factura_id,origen,revision_prefactura,huella,usuario_alta_id)
             VALUES(?,?,?,?,?,?)', [$prefactura['id'],$facturaId,$origen,$prefactura['revision'],$prefactura['huella'],$this->usuarioId]);
         $this->sql("UPDATE fc_prefactura SET estado='facturada',revision=revision+1,usuario_update_id=? WHERE id=?", [$this->usuarioId,$prefactura['id']]);
+        if (_prefactura_validacion::disponible($this->link)) {
+            (new _prefactura_validacion($this->link, $this->usuarioId))->registrar_conversion((int)$prefactura['id'], $facturaId);
+        }
     }
 
     private function editable(array $registro, int $revision): void
@@ -199,7 +214,15 @@ final class fc_prefactura
         if ($this->link->inTransaction() || (int)$this->sql('SELECT @@autocommit')->fetchColumn() !== 1) { throw new RuntimeException('La operación requiere una transacción propia.'); }
         $this->motores(['fc_prefactura','fc_prefactura_factura']);
         $this->link->beginTransaction();
-        try { $resultado = $trabajo();$this->link->commit();return $resultado; }
+        try {
+            // Un mismo orden de bloqueos evita cruzar edición y aprobación concurrentes.
+            if (_prefactura_validacion::disponible($this->link)) {
+                (new _prefactura_validacion($this->link, $this->usuarioId))->bloquear_operacion_documento();
+            }
+            $resultado = $trabajo();
+            $this->link->commit();
+            return $resultado;
+        }
         catch (Throwable $error) { if ($this->link->inTransaction()) { $this->link->rollBack(); }throw $error; }
     }
 

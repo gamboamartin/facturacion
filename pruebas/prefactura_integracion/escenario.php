@@ -321,8 +321,12 @@ caso_pf('folios_permiso_revocado_y_reversa_preservan_contador',function()use($p)
  // Diario vacío de una repetición no elimina ninguna fila y conserva numeración.
  $j=PrefacturaFoliosMigracion::preparar($p,[1],true,fn($d)=>null);$r=PrefacturaFoliosMigracion::revertir($p,$j);check_pf($r['configuracion_conservada']&&$f->estado()===$c,'Reversa reinició numeración');
 });
+require __DIR__.'/validacion_migracion_escenarios.php';
+require __DIR__.'/validacion_escenarios.php';
 $clases=[];
 foreach([fc_prefactura::class,_prefactura_acceso::class,
+ \gamboamartin\facturacion\models\_prefactura_validacion::class,\gamboamartin\facturacion\models\_prefactura_validacion_reglas::class,
+ \gamboamartin\facturacion\models\_prefactura_validacion_documento::class,\gamboamartin\facturacion\models\_prefactura_validacion_guardia::class,
  \gamboamartin\facturacion\models\_prefactura::class,\gamboamartin\facturacion\models\_prefactura_factura::class,
  \gamboamartin\facturacion\models\_prefactura_factura_nativa::class,\gamboamartin\facturacion\models\_prefactura_partida_nativa::class,
  \gamboamartin\facturacion\models\_prefactura_predial_nativo::class,\gamboamartin\facturacion\models\_prefactura_baja_factura::class,

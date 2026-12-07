@@ -37,11 +37,17 @@ $pf_unitario = static function(mixed $v) use ($pf_decimal): string {
 $pf_estados = ['borrador' => 'Por revisar', 'facturada' => 'Factura vinculada', 'anulada' => 'Anulada'];
 ?>
 <link rel="stylesheet" href="css/fc_prefactura/prefactura.css?v=1">
+<?php if (isset($pf_config['validacion_resumen']) || isset($pf_config['validacion_admin']) || isset($pf_config['validacion_detalle']) || isset($pf_config['validacion_bandeja'])): ?>
+<link rel="stylesheet" href="css/fc_prefactura/validacion.css?v=1">
+<script defer src="js/fc_prefactura/validacion.js?v=1"></script>
+<?php endif; ?>
 <section id="fc-prefactura" class="pf-app" aria-labelledby="pf-titulo">
     <header class="pf-heading">
         <div><span class="pf-eyebrow">PREPARACIÓN DE COMPROBANTES</span><h1 id="pf-titulo"><?= $pf_escape($pf_titulo ?? 'Prefacturas') ?></h1>
             <p><?= $pf_escape($pf_subtitulo ?? 'Prepara, revisa y comparte los datos antes de crear tu factura.') ?></p></div>
         <nav class="pf-actions" aria-label="Navegación de prefacturas">
+            <?php if ($pf_permite('mis_validaciones')): ?><a class="pf-button pf-secondary" href="<?= $pf_escape($pf_url('mis_validaciones')) ?>">Mis revisiones</a><?php endif; ?>
+            <?php if ($pf_permite('procesos_validacion')): ?><a class="pf-button pf-secondary" href="<?= $pf_escape($pf_url('procesos_validacion')) ?>">Procesos de revisión</a><?php endif; ?>
             <?php if ($pf_permite('lista')): ?><a class="pf-button pf-secondary" href="<?= $pf_escape($pf_url('lista')) ?>">Ver prefacturas</a><?php endif; ?>
             <?php if ($pf_permite('configurar_folios')): ?><a class="pf-button pf-secondary" href="<?= $pf_escape($pf_url('configurar_folios')) ?>">Configurar folios</a><?php endif; ?>
             <?php if ($pf_permite('alta')): ?><a class="pf-button pf-primary" href="<?= $pf_escape($pf_url('alta')) ?>"><span aria-hidden="true">＋</span> Nueva prefactura</a><?php endif; ?>
@@ -49,4 +55,4 @@ $pf_estados = ['borrador' => 'Por revisar', 'facturada' => 'Factura vinculada', 
     </header>
     <?php if ($pf_texto($pf_config['error'] ?? '') !== ''): ?><div class="pf-notice pf-error" role="alert"><strong>No se pudo completar la operación.</strong> <?= $pf_escape($pf_config['error']) ?></div><?php endif; ?>
     <?php if ($pf_texto($pf_config['exito'] ?? '') !== ''): ?><div class="pf-notice pf-success" role="status"><?= $pf_escape($pf_config['exito']) ?></div><?php endif; ?>
-    <p class="pf-commercial"><span aria-hidden="true">ⓘ</span> Documento comercial sin valor fiscal. El timbrado se realiza únicamente desde Factura.</p>
+    <p class="pf-commercial"><span aria-hidden="true">ⓘ</span> <?php if (isset($pf_config['validacion_detalle'])): ?>Vista de revisión de una copia guardada. Esta pantalla no emite ni modifica comprobantes.<?php else: ?>Documento comercial sin valor fiscal. El timbrado se realiza únicamente desde Factura.<?php endif; ?></p>

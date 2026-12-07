@@ -10,7 +10,8 @@ use RuntimeException;
 final class _prefactura_acceso
 {
     public const ACCIONES = ['lista', 'alta', 'alta_bd', 'modifica', 'modifica_bd', 'consulta',
-        'genera_pdf', 'crear_factura', 'vincular_factura', 'anular', 'configurar_folios'];
+        'genera_pdf', 'crear_factura', 'vincular_factura', 'anular', 'configurar_folios', 'procesos_validacion', 'enviar_validacion',
+        'mis_validaciones', 'consulta_validacion', 'validar_prefactura', 'validacion_excepcion'];
 
     public function __construct(private readonly PDO $link, private readonly int $usuarioId)
     {
