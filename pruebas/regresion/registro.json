@@ -1526,7 +1526,7 @@
     {
       "id": "prefactura_controladorprefactura",
       "ejecutor": "ejecutar_phpunit.py",
-      "comprobaciones_esperadas": 13,
+      "comprobaciones_esperadas": 15,
       "fuentes": {
         "controllers/controlador_fc_prefactura.php": "5276b64310c51bab8eb8b4aab98fb42e58e04ee1a07ee24507f68ed7c1b055b2"
       },
@@ -1544,7 +1544,9 @@
         "testFormularioTruncadoNoSeGuarda",
         "testConteoDePartidasDistintoDetieneCapturaParcial",
         "testCapturaExcesivaNoSeRetieneEnSesionNiEnVista",
-        "testUrlRechazaTimbradoYNoHeredaOperacionesFiscales"
+        "testUrlRechazaTimbradoYNoHeredaOperacionesFiscales",
+        "testConfigurarFoliosRechazaCsrfInvalidoSinEscrituras",
+        "testConfigurarFoliosRechazaMetodoDistintoDeGetPost"
       ],
       "limites": "Contratos unitarios aislados con datos ficticios; la integración SQL, modelos nativos y navegador se acreditan por separado."
     },
@@ -1631,6 +1633,21 @@
         "testAccesosListaYAltaSonIndependientes",
         "testVinculosExigenConsultaYListaFactura",
         "testConsultaEnLoteSoloFacturasDePaginaYVinculadas"
+      ]
+    },
+    {
+      "id": "prefactura_folios",
+      "ejecutor": "ejecutar_phpunit.py",
+      "comprobaciones_esperadas": 3,
+      "fuentes": {
+        "orm/_prefactura_folios.php": "20e153d08b8adcba382cbbf72510e28bce8d347ae6d1a769871a0c9d34d2eef6"
+      },
+      "limites": "Formato y validación de entradas; numeración concurrente en suite SQL real.",
+      "clase_phpunit": "prefactura/PrefacturaFoliosTest.php",
+      "casos": [
+        "testFoliosCortosYNumeroInicial",
+        "testPrefijosPeligrososOExtensosSeRechazan",
+        "testNumeroDebeSerEnteroPositivoDentroDelLimite"
       ]
     }
   ],
@@ -1900,7 +1917,7 @@
       "registro": "pruebas/prefactura_integracion/registro.json",
       "ejecutor": "pruebas/prefactura_integracion/ejecutar.py",
       "obligatoria_antes_commit": true,
-      "casos": 23
+      "casos": 28
     }
   ]
 }

@@ -84,3 +84,30 @@ No retirar el código mientras siga habilitada la sección. Si ya existen víncu
 ## Validación
 
 Las pruebas del módulo se registran en la batería del repositorio. Distinguir normalización y controlador con dobles, SQL real en laboratorio, adaptación a los modelos reales y navegador/PDF. Ninguna prueba del módulo acredita una emisión fiscal real ni autoriza el despliegue en una interfaz.
+
+### Folios configurables por interfaz (activación optativa)
+
+La numeración se configura por interfaz y no cambia los folios históricos. La tabla
+`fc_prefactura_folio_config` conserva un único registro: prefijo, siguiente número,
+revisión y auditoría. Al instalar se propone `PF-` y el siguiente valor después del
+máximo código `PF-` con entre uno y nueve dígitos; los códigos históricos hexadecimales
+se ignoran. El valor 1,000,000,000 indica el límite del contador.
+
+Antes de activar, ejecutar `php tools/migrations/prefactura_folios.php --database=BASE --groups=2`
+y revisar el plan. La aplicación exige nombre de base exacto, perfiles activos explícitos,
+diario nuevo fuera de la aplicación en directorio privado 0700 y archivo 0600. Aplicar con
+`--apply --journal=/directorio-privado/folios.json`; si el plan indica que falta la acción,
+añadir `--create-action` únicamente después de comprobar que su ausencia no es una
+revocación deliberada. Nunca se reactivan acciones o permisos inactivos. El instalador no
+concede permisos por nombre de perfil ni modifica permisos de facturas.
+
+En instalaciones cuyo usuario de aplicación carece de CREATE, el operador crea previamente
+la tabla con `tools/migrations/sql/fc_prefactura_folio_config.sql`; el instalador valida el
+esquema antes de inicializar el registro y conceder los permisos solicitados. El DDL de MySQL
+no es transaccional: ante un fallo puede permanecer la tabla vacía, sin acciones concedidas.
+El diario durable se guarda antes de confirmar la transacción de configuración y permisos.
+
+La reversa `--rollback-journal=/directorio-privado/folios.json` elimina exclusivamente las
+acciones/permisos nuevos que aún coincidan con el diario; rechaza modificaciones o permisos
+posteriores. Conserva siempre configuración, contador, prefacturas y facturas. La acción
+`configurar_folios` usa el mismo permiso tanto para ver como para guardar la configuración.

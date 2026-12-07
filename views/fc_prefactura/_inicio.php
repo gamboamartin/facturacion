@@ -43,6 +43,7 @@ $pf_estados = ['borrador' => 'Por revisar', 'facturada' => 'Factura vinculada', 
             <p><?= $pf_escape($pf_subtitulo ?? 'Prepara, revisa y comparte los datos antes de crear tu factura.') ?></p></div>
         <nav class="pf-actions" aria-label="Navegación de prefacturas">
             <?php if ($pf_permite('lista')): ?><a class="pf-button pf-secondary" href="<?= $pf_escape($pf_url('lista')) ?>">Ver prefacturas</a><?php endif; ?>
+            <?php if ($pf_permite('configurar_folios')): ?><a class="pf-button pf-secondary" href="<?= $pf_escape($pf_url('configurar_folios')) ?>">Configurar folios</a><?php endif; ?>
             <?php if ($pf_permite('alta')): ?><a class="pf-button pf-primary" href="<?= $pf_escape($pf_url('alta')) ?>"><span aria-hidden="true">＋</span> Nueva prefactura</a><?php endif; ?>
         </nav>
     </header>

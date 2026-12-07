@@ -14,6 +14,7 @@ final class ControladorPrefacturaTest extends TestCase
     protected function setUp(): void
     {
         require_once RAIZ_REPOSITORIO_PRUEBAS.'/orm/_prefactura_acceso.php';
+        require_once RAIZ_REPOSITORIO_PRUEBAS.'/orm/_prefactura_folios.php';
         require_once __DIR__.'/dobles_controlador.php';
         require_once RAIZ_REPOSITORIO_PRUEBAS.'/controllers/controlador_fc_prefactura.php';
         $this->servicio = new fc_prefactura();
@@ -27,6 +28,21 @@ final class ControladorPrefacturaTest extends TestCase
             'partidas'=>[], 'correos'=>[], 'relaciones'=>[]];
         $_SERVER['REQUEST_METHOD'] = 'POST';
         http_response_code(200);
+    }
+
+    public function testConfigurarFoliosRechazaCsrfInvalidoSinEscrituras(): void
+    {
+        $_SERVER['REQUEST_METHOD']='POST';$_POST=['csrf'=>'incorrecto','prefijo'=>'PF-','inicial'=>'1','revision'=>'1'];
+        $this->controlador->prefactura_config['csrf']=str_repeat('a',64);
+        $r=$this->controlador->configurar_folios(header:false,ws:false);
+        self::assertFalse($r['ok']);self::assertSame(403,http_response_code());self::assertSame(0,$this->servicio->escrituras);
+    }
+
+    public function testConfigurarFoliosRechazaMetodoDistintoDeGetPost(): void
+    {
+        $_SERVER['REQUEST_METHOD']='PUT';$this->controlador->prefactura_config['csrf']=str_repeat('a',64);
+        $r=$this->controlador->configurar_folios(header:false,ws:false);
+        self::assertFalse($r['ok']);self::assertSame(405,http_response_code());self::assertSame(0,$this->servicio->escrituras);
     }
 
     public function testAltaPorGetNoEscribe(): void

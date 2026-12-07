@@ -157,6 +157,38 @@ final class controlador_fc_prefactura extends controler
             'La factura existente quedó vinculada a esta prefactura.', $header, $ws);
     }
 
+    public function configurar_folios(bool $header = true, bool $ws = false): array|stdClass
+    {
+        $servicio = new \gamboamartin\facturacion\models\_prefactura_folios($this->link, _prefactura_acceso::usuario_sesion());
+        try {
+            $this->exigir('configurar_folios');
+            if (($_SERVER['REQUEST_METHOD'] ?? 'GET') === 'POST') {
+                $csrf = $_POST['csrf'] ?? null;
+                if (!is_string($csrf) || !hash_equals($this->prefactura_config['csrf'], $csrf)) {
+                    throw new RuntimeException('La sesión del formulario cambió. Actualiza la pantalla antes de guardar.',403);
+                }
+                $this->prefactura_config['folios'] = $servicio->configurar($_POST['prefijo'] ?? null,
+                    $_POST['inicial'] ?? null, $_POST['revision'] ?? null);
+                if ($header && !$ws) {
+                    $_SESSION['fc_prefactura_exito'] = 'La numeración quedó configurada para las nuevas prefacturas.';
+                    header('Location: '.$this->url_prefactura('configurar_folios'),true,303);exit;
+                }
+                return ['ok'=>true];
+            }
+            if (($_SERVER['REQUEST_METHOD'] ?? 'GET') !== 'GET') { throw new RuntimeException('Método no permitido.',405); }
+            $this->prefactura_config['folios'] = $servicio->estado();
+            return ['ok'=>true];
+        } catch (Throwable $error) {
+            try {$this->prefactura_config['folios'] = $servicio->estado();}catch(Throwable){}
+            if ($error instanceof InvalidArgumentException && ($_SERVER['REQUEST_METHOD'] ?? '') === 'POST') {
+                foreach (['prefijo','inicial'] as $campo) {
+                    if (is_string($_POST[$campo] ?? null)) { $this->prefactura_config['folios'][$campo] = $_POST[$campo]; }
+                }
+            }
+            return $this->error($error);
+        }
+    }
+
     /** Solo renderiza el documento comercial guardado. No crea XML ni archivos fiscales. */
     public function genera_pdf(bool $header = true, bool $ws = false): array|stdClass
     {

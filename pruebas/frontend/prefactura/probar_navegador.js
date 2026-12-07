@@ -18,12 +18,13 @@ async function main() {
         }
         if (u.origin === 'http://prefactura.test' && u.pathname.endsWith('/css/fc_prefactura/prefactura.css')) return route.fulfill({contentType:'text/css',body:entrada.css});
         if (u.origin === 'http://prefactura.test' && u.pathname.endsWith('/js/fc_prefactura/prefactura.js')) return route.fulfill({contentType:'text/javascript',body:entrada.js});
+        if (u.origin === 'http://prefactura.test' && u.pathname.endsWith('/js/fc_prefactura/folios.js')) return route.fulfill({contentType:'text/javascript',body:entrada.js_folios});
         externas++; await route.abort();
     });
     async function pagina(modo, width=1440) {
         const p = await context.newPage(); p.setDefaultTimeout(10000); await p.setViewportSize({width,height:1000});
         p.on('pageerror',e=>errores.push(e.message));
-        await p.goto('http://prefactura.test/modo/'+modo); await p.waitForSelector('#fc-prefactura[data-pf-ready="1"]');
+        await p.goto('http://prefactura.test/modo/'+modo); await p.waitForSelector(modo.startsWith('folios') ? '#fc-prefactura[data-pf-folios-ready="1"]' : '#fc-prefactura[data-pf-ready="1"]');
         return p;
     }
     async function captura(p, selector) {
@@ -34,6 +35,62 @@ async function main() {
         for (const id of ['pf-csd','pf-cliente','pf-domicilio','pf-regimen','pf-metodo','pf-forma','pf-moneda','pf-cambio','pf-uso']) await p.selectOption('#'+id,'1');
     }
     try {
+        const folios=await pagina('folios');
+        assert.equal(await folios.locator('a[href*="accion=configurar_folios"]').count(),1);
+        const sinFolios=await pagina('lista_sin_folios');
+        assert.equal(await sinFolios.locator('a[href*="accion=configurar_folios"]').count(),0);
+        await sinFolios.close();
+        const rutaSinPermiso=await pagina('folios_sin_permiso');
+        assert.equal(await rutaSinPermiso.locator('#pf-folios-form').count(),0);
+        assert.ok((await rutaSinPermiso.locator('[role="alert"]').innerText()).includes('No tienes permiso'));
+        await rutaSinPermiso.close();
+        casos.push('folios_configuracion_visible_solo_con_permiso');
+        assert.equal(await folios.locator('#pf-folios-form').getAttribute('method'),'post');
+        assert.ok((await folios.locator('#pf-folios-form').getAttribute('action')).includes('accion=configurar_folios'));
+        assert.equal(await folios.locator('[name="csrf"]').inputValue(),'a'.repeat(64));
+        assert.equal(await folios.locator('[name="revision"]').inputValue(),'7');
+        assert.ok((await folios.locator('#fc-prefactura').innerText()).includes('nunca se renumeran'));
+        assert.ok((await folios.locator('#fc-prefactura').innerText()).includes('no se pueden reutilizar'));
+        casos.push('folios_form_post_csrf_revision_y_aviso_solo_nuevas');
+        assert.equal(await folios.locator('#pf-folio-preview').innerText(),'PF-000001');
+        await folios.fill('#pf-folio-prefijo','venta_');
+        assert.equal(await folios.locator('#pf-folio-prefijo').inputValue(),'VENTA_');
+        await folios.fill('#pf-folio-inicial','1234567');
+        assert.equal(await folios.locator('#pf-folio-preview').innerText(),'VENTA_1234567');
+        await folios.fill('#pf-folio-prefijo','ABCDEFGHIJKL');
+        await folios.fill('#pf-folio-inicial','999999999');
+        assert.equal(await folios.locator('#pf-folio-preview').innerText(),'ABCDEFGHIJKL999999999');
+        for(const width of [1440,390]){
+            await folios.setViewportSize({width,height:1000});
+            assert.ok(await folios.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1),'Desborde de folios '+width);
+            await folios.screenshot({path:path.join(entrada.output,'prefactura-folios-'+width+'.png'),fullPage:true});
+        }
+        casos.push('folios_preview_prefijo_y_consecutivo_de_seis_a_nueve_digitos');
+        await folios.fill('#pf-folio-prefijo','_INVALIDO');
+        assert.equal(await folios.locator('#pf-folio-preview').innerText(),'Revisa los datos');
+        assert.equal(await folios.locator('#pf-folio-prefijo').evaluate(el=>el.checkValidity()),false);
+        await folios.fill('#pf-folio-prefijo','PF-');
+        await folios.fill('#pf-folio-inicial','0');
+        assert.equal(await folios.locator('#pf-folio-preview').innerText(),'Revisa los datos');
+        assert.equal(await folios.locator('#pf-folio-inicial').evaluate(el=>el.checkValidity()),false);
+        const malicioso=await pagina('folios_maliciosos');
+        assert.equal(await malicioso.locator('img,svg').count(),0);
+        assert.equal(await malicioso.evaluate(()=>window.__pwned),undefined);
+        assert.equal(await malicioso.locator('#pf-folio-preview').innerText(),'Revisa los datos');
+        assert.ok((await malicioso.locator('#pf-folio-prefijo').inputValue()).includes('<img'));
+        await malicioso.close();
+        casos.push('folios_rechaza_datos_invalidos_y_escapa_recaptura_maliciosa');
+        await folios.fill('#pf-folio-prefijo','pf-');await folios.fill('#pf-folio-inicial','42');
+        await folios.evaluate(()=>{window.__foliosEnvios=0;document.querySelector('#pf-folios-form').addEventListener('submit',e=>{if(e.defaultPrevented)return;e.preventDefault();window.__foliosEnvios++;window.__captura=Array.from(new FormData(e.target).entries());});});
+        await folios.click('#pf-folios-save');
+        const folioGuardado=await capturaActual(folios);
+        assert.equal(folioGuardado.prefijo,'PF-');assert.equal(folioGuardado.inicial,'42');assert.equal(folioGuardado.revision,'7');
+        assert.equal(await folios.locator('#pf-folios-save').isDisabled(),true);
+        await folios.locator('#pf-folios-form').evaluate(f=>f.requestSubmit());
+        assert.equal(await folios.evaluate(()=>window.__foliosEnvios),1);
+        casos.push('folios_guardado_evitar_doble_envio_y_conservar_revision');
+        await folios.close();
+
         const defaults=await pagina('alta');
         await defaults.selectOption('#pf-cliente','2');
         for (const id of ['pf-metodo','pf-forma','pf-moneda','pf-uso']) {

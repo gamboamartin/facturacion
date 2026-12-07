@@ -6,6 +6,7 @@ use gamboamartin\errores\errores;
 
 require '/var/www/html/facturacion/pruebas/complemento_orm_real/fixture.php';
 require '/var/www/html/facturacion/tools/migrations/_prefactura.php';
+require '/var/www/html/facturacion/tools/migrations/_prefactura_folios.php';
 $p = new PDO('mysql:unix_socket=/run/mysqld/mysqld.sock;dbname=qa_csd_integral;charset=utf8mb4','qa_csd_integral','QA-EFIMERA-SIN-VALIDEZ',[PDO::ATTR_ERRMODE=>PDO::ERRMODE_EXCEPTION,PDO::ATTR_EMULATE_PREPARES=>false]);
 if((int)$p->query('SELECT @@skip_networking')->fetchColumn()!==1||!is_file('/qa-instance-id')||readlink('/proc/self/ns/net')===getenv('QA_HOST_NET_NS'))throw new RuntimeException('Laboratorio efímero requerido');
 $casos=[];$aserciones=0;
@@ -50,6 +51,8 @@ ALTER TABLE fc_factura ADD comision_cliente DOUBLE NOT NULL DEFAULT 0,ADD monto_
 CREATE TABLE com_tipo_agente (id BIGINT NOT NULL PRIMARY KEY,codigo VARCHAR(50),descripcion VARCHAR(100),status VARCHAR(20),usuario_alta_id BIGINT,usuario_update_id BIGINT,fecha_alta TIMESTAMP DEFAULT CURRENT_TIMESTAMP,fecha_update TIMESTAMP DEFAULT CURRENT_TIMESTAMP,codigo_bis VARCHAR(100),descripcion_select VARCHAR(100),alias VARCHAR(100)) ENGINE=InnoDB;
 CREATE TABLE com_agente (id BIGINT NOT NULL PRIMARY KEY,codigo VARCHAR(50),descripcion VARCHAR(100),status VARCHAR(20),adm_usuario_id BIGINT,com_tipo_agente_id BIGINT,usuario_alta_id BIGINT,usuario_update_id BIGINT,fecha_alta TIMESTAMP DEFAULT CURRENT_TIMESTAMP,fecha_update TIMESTAMP DEFAULT CURRENT_TIMESTAMP,codigo_bis VARCHAR(100),descripcion_select VARCHAR(100),alias VARCHAR(100),FOREIGN KEY(adm_usuario_id) REFERENCES adm_usuario(id),FOREIGN KEY(com_tipo_agente_id) REFERENCES com_tipo_agente(id)) ENGINE=InnoDB;
 CREATE TABLE com_prospecto(id BIGINT NOT NULL PRIMARY KEY,com_agente_id BIGINT) ENGINE=InnoDB;");
+$p->exec(file_get_contents('/var/www/html/facturacion/tools/migrations/sql/fc_prefactura_folio_config.sql'));
+$p->exec("INSERT INTO fc_prefactura_folio_config(id,prefijo,siguiente,revision) VALUES(1,'PF-',1,1)");
 $diario=null;$antesFiscal=fiscal_pf();
 caso_pf('instalacion_plan_sin_tablas_ni_permisos',function()use($p){
  $n=(int)q_pf('SELECT COUNT(*) FROM adm_accion')->fetchColumn();$plan=PrefacturaMigracion::preparar($p,[1]);
@@ -275,6 +278,48 @@ caso_pf('busqueda_recupera_factura_antigua_y_trata_comodines_como_texto',functio
  check_pf(in_array(1,array_map('intval',array_column($buscado['fc_factura'],'id')),true),'No recuperó la factura antigua por folio');
  $literal=nuevo_pf()->catalogos('UNICO%_QA');
  check_pf(count($literal['fc_factura'])===1&&$literal['fc_factura'][0]['codigo']==='UNICO%_QA','La búsqueda interpretó comodines de usuario');
+});
+caso_pf('folios_migracion_optativa_ignora_hex_y_conserva_historicos',function()use($p){
+ q_pf("UPDATE fc_prefactura SET codigo='PF-0123456789ABCDEF01234567' WHERE id=1");
+ $antes=q_pf('SELECT id,codigo FROM fc_prefactura ORDER BY id')->fetchAll(PDO::FETCH_ASSOC);
+ $max=(int)q_pf("SELECT MAX(CAST(SUBSTRING(codigo,4) AS UNSIGNED)) FROM fc_prefactura WHERE SUBSTRING(codigo,4) REGEXP '^[0-9]{1,9}$'")->fetchColumn();
+ q_pf('DELETE FROM fc_prefactura_folio_config WHERE id=1');
+ $plan=PrefacturaFoliosMigracion::preparar($p,[1]);check_pf($plan['crear_accion']&&$plan['estado']==='PLAN_SOLO_LECTURA','Plan de folios incorrecto');
+ rechaza_pf(fn()=>PrefacturaFoliosMigracion::preparar($p,[1],true,fn($j)=>null),'Creó acción sin autorización explícita');
+ $j=null;$r=PrefacturaFoliosMigracion::preparar($p,[1],true,function($d)use(&$j){$j=$d;},true);
+ check_pf($r['estado']==='APLICADO'&&$j!==null,'No registró migración');
+ $cfg=(new \gamboamartin\facturacion\models\_prefactura_folios($p,1))->estado();check_pf($cfg['siguiente']===$max+1,'No inicializó desde folio corto histórico');
+ check_pf(q_pf('SELECT id,codigo FROM fc_prefactura ORDER BY id')->fetchAll(PDO::FETCH_ASSOC)===$antes,'Renumeró folios históricos');
+ $r2=PrefacturaFoliosMigracion::preparar($p,[1],true,fn($d)=>null);check_pf($r2['filas_nuevas']===[]&&!$r2['configuracion_inicial_creada'],'La segunda instalación reinició o duplicó');
+});
+caso_pf('folios_configuracion_inicial_reserva_y_rechazo_reutilizados',function()use($p){
+ $f=new \gamboamartin\facturacion\models\_prefactura_folios($p,1);$c=$f->estado();$c=$f->configurar(' cot- ',150,$c['revision']);
+ $r=nuevo_pf()->crear(datos_pf());check_pf($r['codigo']==='COT-000150','No utilizó prefijo e inicial');$s=nuevo_pf()->crear(datos_pf());check_pf($s['codigo']==='COT-000151','No avanzó consecutivo');
+ $c=$f->estado();rechaza_pf(fn()=>$f->configurar('COT-',150,$c['revision']),'Reutilizó número emitido');
+ $c=$f->estado();$f->configurar('OTRA-',1,$c['revision']);$nuevo=nuevo_pf()->crear(datos_pf());check_pf($nuevo['codigo']==='OTRA-000001','No cambió serie comercial');
+ $c=$f->estado();rechaza_pf(fn()=>$f->configurar('COT-',151,$c['revision']),'Reutilizó numeración al volver a un prefijo');
+});
+caso_pf('folios_fallo_de_insercion_revierte_contador_y_revision',function()use($p){
+ $f=new \gamboamartin\facturacion\models\_prefactura_folios($p,1);$antes=$f->estado();
+ $p->beginTransaction();$codigo=$f->reservar();
+ try{q_pf('INSERT INTO fc_prefactura(codigo) VALUES(?)',[$codigo]);throw new RuntimeException('Se aceptó alta incompleta');}catch(PDOException){}finally{$p->rollBack();}
+ check_pf($f->estado()===$antes,'El fallo consumió el consecutivo');$r=nuevo_pf()->crear(datos_pf());check_pf($r['codigo']===$codigo,'No recuperó el número revertido');
+});
+caso_pf('folios_dos_conexiones_serializan_y_configuracion_detecta_cambios',function()use($p){
+ $f=new \gamboamartin\facturacion\models\_prefactura_folios($p,1);$viejo=$f->estado();$b=conexion_pf();$b->exec('SET SESSION innodb_lock_wait_timeout=1');
+ $p->beginTransaction();$a=$f->reservar();$b->beginTransaction();$bloqueado=false;
+ try{(new \gamboamartin\facturacion\models\_prefactura_folios($b,1))->reservar();}catch(PDOException$e){$bloqueado=(int)($e->errorInfo[1]??0)===1205;}finally{if($b->inTransaction())$b->rollBack();$p->rollBack();}
+ check_pf($bloqueado,'Dos conexiones no se serializaron');check_pf($f->estado()===$viejo,'Un bloqueo alteró contador');
+ nuevo_pf()->crear(datos_pf());rechaza_pf(fn()=>$f->configurar('OTRA-',50,$viejo['revision']),'Aceptó configuración obsoleta');
+ $c=$f->estado();$f->configurar('LIM-',999999999,$c['revision']);$r=nuevo_pf()->crear(datos_pf());check_pf($r['codigo']==='LIM-999999999','Falló último folio');rechaza_pf(fn()=>nuevo_pf()->crear(datos_pf()),'Desbordó consecutivo');
+ $c=$f->estado();$f->configurar('FINAL-',1,$c['revision']);
+});
+caso_pf('folios_permiso_revocado_y_reversa_preservan_contador',function()use($p){
+ $f=new \gamboamartin\facturacion\models\_prefactura_folios($p,1);$c=$f->estado();$accion=q_pf("SELECT a.id FROM adm_accion a JOIN adm_seccion s ON s.id=a.adm_seccion_id WHERE s.descripcion='fc_prefactura' AND a.descripcion='configurar_folios'")->fetchColumn();
+ q_pf('UPDATE adm_accion_grupo SET status=? WHERE adm_accion_id=?',['inactivo',$accion]);try{rechaza_pf(fn()=>$f->configurar('MAL-',1,$c['revision']),'Configuró sin permiso');}finally{q_pf('UPDATE adm_accion_grupo SET status=? WHERE adm_accion_id=?',['activo',$accion]);}
+ check_pf($f->estado()===$c,'Permiso revocado cambió contador');
+ // Diario vacío de una repetición no elimina ninguna fila y conserva numeración.
+ $j=PrefacturaFoliosMigracion::preparar($p,[1],true,fn($d)=>null);$r=PrefacturaFoliosMigracion::revertir($p,$j);check_pf($r['configuracion_conservada']&&$f->estado()===$c,'Reversa reinició numeración');
 });
 $clases=[];
 foreach([fc_prefactura::class,_prefactura_acceso::class,

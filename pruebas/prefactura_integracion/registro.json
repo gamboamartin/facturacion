@@ -24,7 +24,12 @@
     "vinculo_existente_valida_contenido_es_idempotente_y_no_modifica_factura",
     "conversion_reutiliza_contacto_y_conserva_destinatarios_revisados",
     "conversion_exento_retencion_predial_y_relacion_cfdi_nativos",
-    "busqueda_recupera_factura_antigua_y_trata_comodines_como_texto"
+    "busqueda_recupera_factura_antigua_y_trata_comodines_como_texto",
+    "folios_migracion_optativa_ignora_hex_y_conserva_historicos",
+    "folios_configuracion_inicial_reserva_y_rechazo_reutilizados",
+    "folios_fallo_de_insercion_revierte_contador_y_revision",
+    "folios_dos_conexiones_serializan_y_configuracion_detecta_cambios",
+    "folios_permiso_revocado_y_reversa_preservan_contador"
   ],
   "fuentes": [
     "orm/fc_prefactura.php",
@@ -38,7 +43,10 @@
     "orm/_transacciones_fc.php",
     "orm/_prefactura_baja_factura.php",
     "orm/_partida.php",
-    "orm/_data_impuestos.php"
+    "orm/_data_impuestos.php",
+    "orm/_prefactura_folios.php",
+    "tools/migrations/_prefactura_folios.php",
+    "tools/migrations/sql/fc_prefactura_folio_config.sql"
   ],
   "limites": "Servicio, ACL, migración, SQL y pipeline ORM de factura/partida/impuestos/correos reales con metadata y registros sintéticos, en namespace efímero sin red. No configura interfaces ni emite documentos, consultaPAC ni entrega correo."
 }

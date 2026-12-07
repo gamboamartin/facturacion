@@ -1,7 +1,7 @@
 <?php
 declare(strict_types=1);
 $root=$argv[1];$modo=$argv[2]??'alta';
-if(!in_array($modo,['alta','modifica','consulta','facturada','anulada','sin_permisos','lista','precision','guardada_antigua','guardada_manual','pdf','pdf_precision'],true))throw new RuntimeException('Modo ficticio no válido');
+if(!in_array($modo,['alta','modifica','consulta','facturada','anulada','sin_permisos','lista','precision','guardada_antigua','guardada_manual','folios','folios_maliciosos','folios_sin_permiso','lista_sin_folios','pdf','pdf_precision'],true))throw new RuntimeException('Modo ficticio no válido');
 require $root.'/orm/_prefactura.php';require $root.'/orm/_prefactura_acceso.php';require $root.'/pruebas/regresion/prefactura/datos.php';
 $catalogos=prefactura_catalogos_ficticios();
 $catalogos['com_producto'][]=array_replace($catalogos['com_producto'][0],['id'=>2,'codigo'=>'OTRO-QA','descripcion'=>'Segundo producto editable','precio'=>'73.25','unidad'=>'H87 Pieza','clave_sat'=>'02020202','cat_sat_obj_imp_id'=>2]);
@@ -40,12 +40,18 @@ if($modo==='alta')$registro=['estado'=>'borrador','revision'=>0,'cabecera'=>['fe
 if($modo==='anulada')$registro['estado']='anulada';
 if($modo==='facturada'){$registro['estado']='facturada';$registro['fc_factura_id']=19;$catalogos['com_producto'][0]['precio']='999.00';$catalogos['com_producto'][0]['descripcion']='CATALOGO CAMBIADO NO USAR';}
 if($modo==='guardada_antigua')$catalogos['fc_factura']=array_values(array_filter($catalogos['fc_factura'],static fn(array$r):bool=>$r['id']!==9));
-$permisos=array_fill_keys(\gamboamartin\facturacion\models\_prefactura_acceso::ACCIONES,$modo!=='sin_permisos');
+$permisos=array_fill_keys([...\gamboamartin\facturacion\models\_prefactura_acceso::ACCIONES,'configurar_folios'],$modo!=='sin_permisos');
+if(in_array($modo,['folios_sin_permiso','lista_sin_folios'],true))$permisos['configurar_folios']=false;
 final class ControladorPrefacturaRenderFixture{
  public array $prefactura_config;
  public function url_prefactura(string $accion,?int$id=null,array$extra=[]):string{return 'index.php?'.http_build_query(['seccion'=>'fc_prefactura','accion'=>$accion]+($id?['registro_id'=>$id]:[])+$extra);}
  public function url_factura_vinculada(int$id):string{return 'index.php?'.http_build_query(['seccion'=>'fc_factura','accion'=>'modifica','registro_id'=>$id]);}
 }
 $controlador=new ControladorPrefacturaRenderFixture();$controlador->prefactura_config=['csrf'=>str_repeat('a',64),'permisos'=>$permisos,'permisos_factura'=>['consulta'=>true,'modifica'=>true,'lista'=>true,'alta_bd'=>true],'registro'=>$registro,'catalogos'=>$catalogos,'resultado'=>['registros'=>[['id'=>13,'codigo'=>'PF-FICTICIA','estado'=>'borrador','emisor_nombre'=>'EMISOR FICTICIO','receptor_nombre'=>'RECEPTOR FICTICIO','receptor_rfc'=>'BBB010101BBB','fecha'=>'2026-12-07','total'=>'116.00']],'total'=>1,'pagina'=>1,'paginas'=>1,'limite'=>20],'filtros'=>[],'factura_q'=>'QA-ANTIGUA','error'=>'','exito'=>''];
+$controlador->prefactura_config['folios']=['prefijo'=>'PF-','siguiente'=>1,'revision'=>7];
+if($modo==='folios_maliciosos'){
+ $controlador->prefactura_config['folios']=['prefijo'=>'"><img src=x onerror="window.__pwned=1">','siguiente'=>'<script>window.__pwned=1</script>','revision'=>7];
+ $controlador->prefactura_config['error']='Prefijo inválido <svg onload="window.__pwned=1">';
+}
 if(in_array($modo,['pdf','pdf_precision'],true)){require $root.'/views/fc_prefactura/pdf.php';exit;}
-?><!doctype html><html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><style>body{margin:0;background:#f8f7fb;font-family:Arial,sans-serif}</style></head><body><?php if(in_array($modo,['guardada_antigua','guardada_manual'],true))$modo='modifica'; require $root.'/views/fc_prefactura/'.(in_array($modo,['facturada','anulada','sin_permisos','precision'],true)?'consulta':$modo).'.php';?></body></html>
+?><!doctype html><html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><style>body{margin:0;background:#f8f7fb;font-family:Arial,sans-serif}</style></head><body><?php if(in_array($modo,['guardada_antigua','guardada_manual'],true))$modo='modifica'; if(str_starts_with($modo,'folios'))$modo='configurar_folios'; if($modo==='lista_sin_folios')$modo='lista'; require $root.'/views/fc_prefactura/'.(in_array($modo,['facturada','anulada','sin_permisos','precision'],true)?'consulta':$modo).'.php';?></body></html>

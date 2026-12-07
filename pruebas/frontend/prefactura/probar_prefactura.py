@@ -18,7 +18,7 @@ class PrefacturaUI(unittest.TestCase):
                      '/home/em3/.cache/codex-runtimes/codex-primary-runtime/dependencies/node/bin/node']
                      if p and Path(p).is_file()), None)
         self.assertIsNotNone(node, 'Se requiere Node para la prueba de navegador.')
-        modos = ['alta','modifica','consulta','facturada','anulada','sin_permisos','lista','precision','guardada_antigua','guardada_manual','pdf','pdf_precision']
+        modos = ['alta','modifica','consulta','facturada','anulada','sin_permisos','lista','precision','guardada_antigua','guardada_manual','folios','folios_maliciosos','folios_sin_permiso','lista_sin_folios','pdf','pdf_precision']
         html = {}
         for modo in modos:
             p = subprocess.run(['php', str(HERE/'renderizar.php'), str(ROOT), modo], capture_output=True, text=True, timeout=20)
@@ -26,16 +26,17 @@ class PrefacturaUI(unittest.TestCase):
             self.assertEqual(p.stderr, '')
             html[modo] = p.stdout
         entrada = {'html':html,'css':(ROOT/'css/fc_prefactura/prefactura.css').read_text(),
-                   'js':(ROOT/'js/fc_prefactura/prefactura.js').read_text(),'output':str(OUTPUT)}
+                   'js':(ROOT/'js/fc_prefactura/prefactura.js').read_text(),
+                   'js_folios':(ROOT/'js/fc_prefactura/folios.js').read_text(),'output':str(OUTPUT)}
         p = subprocess.run([node,str(HERE/'probar_navegador.js')], input=json.dumps(entrada), capture_output=True, text=True, timeout=120)
         (OUTPUT/'navegador.log').write_text(p.stdout+p.stderr)
         self.assertEqual(p.returncode, 0, p.stdout+p.stderr)
         resultado = json.loads(p.stdout)
         self.assertEqual(resultado['estado'], 'PASS_PREFACTURA_UI')
         registro = json.loads((HERE/'registro.json').read_text())
-        self.assertEqual(registro['casos_previstos'], 30)
-        self.assertEqual(len(registro['casos']), 30)
-        self.assertEqual(resultado['casos_ejecutados'], 30)
+        self.assertEqual(registro['casos_previstos'], 35)
+        self.assertEqual(len(registro['casos']), 35)
+        self.assertEqual(resultado['casos_ejecutados'], 35)
         self.assertEqual(resultado['casos'], registro['casos'])
         self.assertEqual(resultado['solicitudes_externas'], 0)
         (OUTPUT/'resultado.json').write_text(json.dumps(resultado,ensure_ascii=False,indent=2))

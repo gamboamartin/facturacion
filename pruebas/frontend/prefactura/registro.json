@@ -1,7 +1,12 @@
 {
   "version": 1,
-  "casos_previstos": 30,
+  "casos_previstos": 35,
   "casos": [
+    "folios_configuracion_visible_solo_con_permiso",
+    "folios_form_post_csrf_revision_y_aviso_solo_nuevas",
+    "folios_preview_prefijo_y_consecutivo_de_seis_a_nueve_digitos",
+    "folios_rechaza_datos_invalidos_y_escapa_recaptura_maliciosa",
+    "folios_guardado_evitar_doble_envio_y_conservar_revision",
     "cliente_precarga_metodo_forma_moneda_y_uso_sin_inventar_otros_datos",
     "tipo_cambio_propuesto_reciente_no_futuro_y_conserva_compatible",
     "abrir_guardada_respeta_defaults_editados_y_permite_cambiarlos",

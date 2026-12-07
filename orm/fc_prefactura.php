@@ -84,7 +84,7 @@ final class fc_prefactura
         return $this->transaccion(function () use ($datos): array {
             $this->acceso->exigir('alta_bd');
             $captura = (new _prefactura())->normalizar($datos, $this->catalogos_captura($datos));
-            $codigo = 'PF-'.strtoupper(bin2hex(random_bytes(12)));
+            $codigo = (new _prefactura_folios($this->link, $this->usuarioId))->reservar();
             $h = $captura['cabecera'];$t = $captura['totales'];
             $this->sql('INSERT INTO fc_prefactura(codigo,fc_csd_id,com_sucursal_id,cat_sat_moneda_id,fecha,
                 subtotal,descuento,traslados,retenciones,total,captura,huella,usuario_alta_id,usuario_update_id)
