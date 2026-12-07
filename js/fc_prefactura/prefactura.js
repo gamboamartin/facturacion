@@ -249,7 +249,9 @@
                 const aviso = faltantes.length ? 'Sin configuración válida del cliente para: ' + faltantes.join(', ')
                     + '. Esos campos quedaron vacíos; complétalos antes de guardar.'
                     : 'Se propusieron método y forma de pago, moneda y uso del CFDI del cliente. Todos siguen editables.';
-                return aviso + ' ' + filtrarCambio(true);
+                const domicilio = String(seleccionado.domicilio_completo) === '0'
+                    ? ' El domicilio del cliente está incompleto. Revísalo en Clientes antes de guardar la prefactura.' : '';
+                return aviso + domicilio + ' ' + filtrarCambio(true);
             }
             function prepararLinea(line, nueva) {
                 mostrarControles(line);

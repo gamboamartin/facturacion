@@ -85,6 +85,7 @@ async function main() {
         await faltantes.selectOption('#pf-cliente','3');
         for (const id of ['pf-metodo','pf-forma','pf-moneda','pf-uso','pf-cambio']) assert.equal(await faltantes.locator('#'+id).inputValue(),'');
         assert.ok((await faltantes.locator('[data-pf-client-status]').innerText()).includes('Sin configuración válida'));
+        assert.ok((await faltantes.locator('[data-pf-client-status]').innerText()).includes('El domicilio del cliente está incompleto'));
         casos.push('cliente_sin_configuracion_limpia_defaults_del_cliente_anterior');
         await faltantes.selectOption('#pf-cliente','2');
         await faltantes.selectOption('#pf-cliente','4');

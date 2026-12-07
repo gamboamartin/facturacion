@@ -236,10 +236,10 @@ final class fc_prefactura
             WHERE c.status='activo' AND s.status='activo' AND e.status='activo' ORDER BY c.id")->fetchAll(PDO::FETCH_ASSOC);
         $out['com_sucursal'] = $this->sql("SELECT s.id,s.codigo,CONCAT(c.rfc,' ',c.razon_social,' · ',s.descripcion) AS descripcion,
             c.id AS cliente_id,c.rfc AS receptor_rfc,c.razon_social AS receptor,c.cat_sat_regimen_fiscal_id,s.dp_calle_pertenece_id,c.com_tipo_cliente_id,c.cat_sat_metodo_pago_id,c.cat_sat_forma_pago_id,c.cat_sat_moneda_id,c.cat_sat_uso_cfdi_id,
-            d.descripcion_select AS domicilio_fiscal,cp.descripcion AS codigo_postal,CONCAT(rf.codigo,' ',rf.descripcion) AS regimen_fiscal
+            CASE WHEN d.id IS NOT NULL AND cp.id IS NOT NULL THEN 1 ELSE 0 END AS domicilio_completo,d.descripcion_select AS domicilio_fiscal,cp.descripcion AS codigo_postal,CONCAT(rf.codigo,' ',rf.descripcion) AS regimen_fiscal
             FROM com_sucursal s INNER JOIN com_cliente c ON c.id=s.com_cliente_id
-            INNER JOIN dp_calle_pertenece d ON d.id=s.dp_calle_pertenece_id
-            INNER JOIN dp_colonia_postal col ON col.id=d.dp_colonia_postal_id INNER JOIN dp_cp cp ON cp.id=col.dp_cp_id
+            LEFT JOIN dp_calle_pertenece d ON d.id=s.dp_calle_pertenece_id
+            LEFT JOIN dp_colonia_postal col ON col.id=d.dp_colonia_postal_id LEFT JOIN dp_cp cp ON cp.id=col.dp_cp_id
             INNER JOIN cat_sat_regimen_fiscal rf ON rf.id=c.cat_sat_regimen_fiscal_id
             WHERE s.status='activo' AND c.status='activo' ORDER BY c.razon_social,s.id")->fetchAll(PDO::FETCH_ASSOC);
         $out['com_tipo_cambio'] = $this->sql("SELECT id,codigo,descripcion_select AS descripcion,cat_sat_moneda_id,CAST(monto AS CHAR) AS monto,fecha

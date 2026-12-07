@@ -10,6 +10,7 @@ $catalogos['com_sucursal'][0]+=['dp_calle_pertenece_id'=>1,'cat_sat_regimen_fisc
 $catalogos['fc_factura'][]=['id'=>8,'codigo'=>'QA-ANTIGUA','folio'=>'QA-ANTIGUA','descripcion'=>'Factura antigua misma empresa otro CSD','empresa_id'=>1,'cliente_id'=>1,'fc_csd_id'=>99,'com_sucursal_id'=>1,'uuid_valido'=>true,'uuid'=>'00000000-0000-4000-8000-000000000008'];
 $catalogos['com_sucursal'][0]['com_tipo_cliente_id']=3;
 $catalogos['com_sucursal'][0]+=array_fill_keys(['cat_sat_metodo_pago_id','cat_sat_forma_pago_id','cat_sat_moneda_id','cat_sat_uso_cfdi_id'],1);
+$catalogos['com_sucursal'][0]['domicilio_completo']=1;
 $catalogos['cat_sat_moneda'][]=['id'=>2,'codigo'=>'USD','descripcion'=>'Dólar de ejemplo'];
 $catalogos['cat_sat_moneda'][]=['id'=>3,'codigo'=>'EUR','descripcion'=>'Euro de ejemplo'];
 $catalogos['cat_sat_uso_cfdi'][]=['id'=>2,'codigo'=>'S01','descripcion'=>'Sin efectos fiscales de ejemplo'];
@@ -27,6 +28,7 @@ $catalogos['com_sucursal'][]=array_replace($catalogos['com_sucursal'][0],['id'=>
 $catalogos['precios_cliente']=[['com_producto_id'=>2,'com_cliente_id'=>1,'cat_sat_conf_imps_id'=>1,'precio'=>'75.00']];
 $catalogos['precios_tipo_cliente']=[['com_producto_id'=>2,'com_tipo_cliente_id'=>3,'precio'=>'65.00']];
 $catalogos['precios_vigentes']=[['com_producto_id'=>2,'com_cliente_id'=>null,'precio'=>'60.00','vigente_desde'=>'2026-12-01','vigente_hasta'=>'2026-12-31'],['com_producto_id'=>2,'com_cliente_id'=>1,'precio'=>'80.00','vigente_desde'=>'2026-12-01','vigente_hasta'=>'2026-12-31']];$catalogos['fecha_precios']='2026-12-07';
+foreach($catalogos['com_sucursal']as&$clienteDemo)if((int)$clienteDemo['id']===3)$clienteDemo['domicilio_completo']=0;unset($clienteDemo);
 $d=prefactura_entrada_ficticia();
 $d['partidas'][0]['descripcion']='<img src=x onerror="window.__pwned=1"> Descripción ficticia';
 if(in_array($modo,['precision','pdf_precision'],true)){$d['partidas'][0]['valor_unitario']='0.3333';$d['partidas'][0]['cantidad']='3';}
