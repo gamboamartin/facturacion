@@ -74,4 +74,4 @@ $pf_partidas = is_array($pf_registro['partidas'] ?? null) ? array_values($pf_reg
 <template id="pf-email-template"><div class="pf-repeat-row" data-pf-email><div class="pf-field"><label for="pf-email-__INDEX__">Correo destinatario</label><input id="pf-email-__INDEX__" type="email" name="correos[]" maxlength="254" placeholder="correo@ejemplo.com"></div><button class="pf-button pf-danger" type="button" data-pf-remove-email aria-label="Quitar correo">Quitar</button></div></template>
 <template id="pf-relation-template"><?php $pf_relation_index='__INDEX__'; $pf_relacion=[]; require __DIR__.'/_relacion.php'; ?></template>
 <script type="application/json" id="pf-catalogos"><?= json_encode($pf_catalogos, JSON_HEX_TAG|JSON_HEX_APOS|JSON_HEX_AMP|JSON_HEX_QUOT|JSON_INVALID_UTF8_SUBSTITUTE) ?></script>
-<script src="js/fc_prefactura/prefactura.js?v=1" defer></script>
+<script src="js/fc_prefactura/prefactura.js?v=2" defer></script>

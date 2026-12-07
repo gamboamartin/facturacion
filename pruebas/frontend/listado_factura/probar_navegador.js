@@ -23,6 +23,7 @@ const initialUrl='http://listado.test/index.php?seccion=fc_factura&accion=lista&
 async function fixture(browser,opts={}){
  const section=opts.section||'fc_factura';
  const sectionRows=rows.map(original=>{const copy={};for(const[key,value]of Object.entries(original))copy[key.replace(/^fc_factura_/,section+'_')]=typeof value==='string'?value.replaceAll('seccion=fc_factura','seccion='+section):value;return copy;});
+ if(opts.prefactura)sectionRows[0].prefactura_consulta='<a href="index.php?seccion=fc_prefactura&amp;accion=consulta&amp;registro_id=901&amp;session_id=QA&amp;adm_menu_id=44">Ver prefactura</a>';
  const context=await browser.newContext({viewport:{width:opts.width||1280,height:900},javaScriptEnabled:opts.js!==false});
  const page=await context.newPage();page.setDefaultTimeout(7000);const errors=[],requests=[],downloads=[];
  page.on('pageerror',e=>errors.push(e.message));
@@ -103,6 +104,18 @@ async function menu(f,index=0){await f.page.locator('tbody [data-fc-list-actions
    assert.deepEqual(await f.page.evaluate(()=>window.__layoutCounts),{adjust:1,recalc:1},'Un draw no repite el ajuste');
   });
   await test(browser,'permisos_cabecera_no_inventados',{limited:true},async f=>{assert.equal(await f.page.locator('a[href*="accion=timbrado_masivo"]').count(),0);assert.equal(await f.page.locator('a[href*="accion=alta"]').count(),1);});
+  await test(browser,'prefactura_accesos_y_vinculo_autorizado',{prefactura:true},async f=>{
+   assert.equal(await f.page.locator('.fc-list-header-actions a[href*="seccion=fc_prefactura"]').count(),2);
+   const a=f.page.locator('tbody tr').first().locator('a[data-fc-action="ver_prefactura"]');assert.equal(await a.textContent(),'Prefactura');assert.ok(await a.isVisible());
+   const u=new URL(await a.getAttribute('href'),initialUrl);assert.equal(u.searchParams.get('seccion'),'fc_prefactura');assert.equal(u.searchParams.get('registro_id'),'901');assert.equal(u.searchParams.get('accion'),'consulta');
+   assert.equal(await f.page.locator('tbody tr').nth(1).locator('a[data-fc-action="ver_prefactura"]').count(),0);
+  });
+  await test(browser,'prefactura_sin_permiso_no_inventa_accesos',{limited:true},async f=>{
+   assert.equal(await f.page.locator('.fc-list-header-actions a[href*="seccion=fc_prefactura"]').count(),0);assert.equal(await f.page.locator('a[data-fc-action="ver_prefactura"]').count(),0);
+  });
+  await test(browser,'prefactura_no_se_agrega_a_notas',{prefactura:true,section:'fc_nota_credito'},async f=>{
+   assert.equal(await f.page.locator('a[data-fc-action="ver_prefactura"]').count(),0);assert.equal(await f.page.locator('.fc-list-header-actions a[href*="seccion=fc_prefactura"]').count(),0);
+  });
   await test(browser,'acciones_rapidas_con_parametros_originales',{},async f=>{
    const first=f.page.locator('tbody tr').first();const edit=first.locator('a[data-fc-action=modifica]'),download=first.locator('a[data-fc-action=descargar_por_separado]');
    assert.ok(await edit.isVisible());assert.ok(await download.isVisible());

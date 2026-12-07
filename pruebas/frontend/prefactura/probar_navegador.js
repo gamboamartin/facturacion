@@ -34,6 +34,78 @@ async function main() {
         for (const id of ['pf-csd','pf-cliente','pf-domicilio','pf-regimen','pf-metodo','pf-forma','pf-moneda','pf-cambio','pf-uso']) await p.selectOption('#'+id,'1');
     }
     try {
+        const defaults=await pagina('alta');
+        await defaults.selectOption('#pf-cliente','2');
+        for (const id of ['pf-metodo','pf-forma','pf-moneda','pf-uso']) {
+            assert.equal(await defaults.locator('#'+id).inputValue(),'2');
+            assert.equal(await defaults.locator('#'+id).isEnabled(),true);
+        }
+        assert.equal(await defaults.locator('#pf-cambio').inputValue(),'7');
+        assert.equal(await defaults.locator('#pf-tipo-comprobante').inputValue(),'1');
+        for (const id of ['pf-csd','pf-domicilio','pf-regimen','pf-periodicidad','pf-meses','pf-anio']) assert.equal(await defaults.locator('#'+id).inputValue(),'');
+        assert.ok((await defaults.locator('[data-pf-client-status]').innerText()).includes('Todos siguen editables'));
+        casos.push('cliente_precarga_metodo_forma_moneda_y_uso_sin_inventar_otros_datos');
+        assert.equal(await defaults.locator('#pf-cambio option[value="3"]').evaluate(el=>el.hidden),true);
+        await defaults.selectOption('#pf-cambio','4');
+        await defaults.selectOption('#pf-cliente','2');
+        assert.equal(await defaults.locator('#pf-cambio').inputValue(),'4');
+        await defaults.locator('#pf-cambio').evaluate(el=>{el.value='3';el.dispatchEvent(new Event('change',{bubbles:true}));});
+        await defaults.selectOption('#pf-cliente','2');
+        assert.equal(await defaults.locator('#pf-cambio').inputValue(),'7');
+        await defaults.selectOption('#pf-moneda','1');
+        assert.equal(await defaults.locator('#pf-cambio').inputValue(),'5');
+        await defaults.selectOption('#pf-moneda','2');
+        assert.equal(await defaults.locator('#pf-cambio').inputValue(),'7');
+        casos.push('tipo_cambio_propuesto_reciente_no_futuro_y_conserva_compatible');
+        await defaults.close();
+
+        const manual=await pagina('guardada_manual');
+        for (const id of ['pf-metodo','pf-forma','pf-moneda','pf-uso']) assert.equal(await manual.locator('#'+id).inputValue(),'2');
+        assert.equal(await manual.locator('#pf-cambio').inputValue(),'4');
+        assert.equal(await manual.locator('[data-pf-client-status]').isHidden(),true);
+        for (const id of ['pf-metodo','pf-forma','pf-uso']) await manual.selectOption('#'+id,'1');
+        await manual.selectOption('#pf-moneda','1');
+        await manual.fill('#pf-observaciones','Edición manual sin cambiar cliente');
+        for (const id of ['pf-metodo','pf-forma','pf-moneda','pf-uso']) assert.equal(await manual.locator('#'+id).inputValue(),'1');
+        assert.equal(await manual.locator('#pf-cambio').inputValue(),'5');
+        casos.push('abrir_guardada_respeta_defaults_editados_y_permite_cambiarlos');
+        await manual.fill('[data-pf-price]','137.42');
+        await manual.selectOption('#pf-cliente','2');
+        for (const id of ['pf-metodo','pf-forma','pf-moneda','pf-uso']) assert.equal(await manual.locator('#'+id).inputValue(),'2');
+        assert.equal(await manual.locator('[data-pf-price]').inputValue(),'137.42');
+        await manual.selectOption('#pf-cliente','1');
+        for (const id of ['pf-metodo','pf-forma','pf-moneda','pf-uso']) assert.equal(await manual.locator('#'+id).inputValue(),'1');
+        assert.equal(await manual.locator('[data-pf-price]').inputValue(),'137.42');
+        for (const id of ['pf-csd','pf-domicilio','pf-regimen']) assert.equal(await manual.locator('#'+id).inputValue(),'1');
+        casos.push('cambio_explicito_cliente_repropone_defaults_sin_tocar_precio_manual');
+        await manual.close();
+
+        const faltantes=await pagina('alta');
+        await faltantes.selectOption('#pf-cliente','2');
+        await faltantes.selectOption('#pf-cliente','3');
+        for (const id of ['pf-metodo','pf-forma','pf-moneda','pf-uso','pf-cambio']) assert.equal(await faltantes.locator('#'+id).inputValue(),'');
+        assert.ok((await faltantes.locator('[data-pf-client-status]').innerText()).includes('Sin configuración válida'));
+        casos.push('cliente_sin_configuracion_limpia_defaults_del_cliente_anterior');
+        await faltantes.selectOption('#pf-cliente','2');
+        await faltantes.selectOption('#pf-cliente','4');
+        for (const id of ['pf-metodo','pf-forma','pf-moneda','pf-uso','pf-cambio']) assert.equal(await faltantes.locator('#'+id).inputValue(),'');
+        assert.ok((await faltantes.locator('[data-pf-client-status]').innerText()).includes('Esos campos quedaron vacíos'));
+        casos.push('cliente_con_ids_invalidos_no_reutiliza_datos_anteriores');
+        await faltantes.close();
+
+        const sinCambio=await pagina('alta');
+        await sinCambio.fill('#pf-fecha','2026-11-01');
+        await sinCambio.selectOption('#pf-cliente','2');
+        assert.equal(await sinCambio.locator('#pf-moneda').inputValue(),'2');
+        assert.equal(await sinCambio.locator('#pf-cambio').inputValue(),'');
+        assert.ok((await sinCambio.locator('[data-pf-client-status]').innerText()).includes('No hay un tipo de cambio compatible'));
+        await sinCambio.fill('#pf-fecha','2026-12-07');
+        await sinCambio.selectOption('#pf-cliente','5');
+        assert.equal(await sinCambio.locator('#pf-moneda').inputValue(),'3');
+        assert.equal(await sinCambio.locator('#pf-cambio').inputValue(),'');
+        casos.push('tipo_cambio_ausente_o_solo_futuro_se_deja_vacio_con_aviso');
+        await sinCambio.close();
+
         const alta = await pagina('alta');
         assert.equal(await alta.locator('[data-pf-line]').count(),0);
         assert.equal(await alta.locator('[name="pf_partidas_esperadas"]').inputValue(),'0');

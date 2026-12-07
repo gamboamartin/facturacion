@@ -1616,6 +1616,22 @@
         "testCheckMysqlConPrefijoYComillasEscapadas",
         "testNormalizarNoAceptaOtraRegla"
       ]
+    },
+    {
+      "id": "prefactura_navegacion",
+      "ejecutor": "ejecutar_phpunit.py",
+      "comprobaciones_esperadas": 4,
+      "fuentes": {
+        "orm/_prefactura_navegacion.php": "a7d5f387c60294dfc5ce932b73e77e8058a20dd092e4a3b9baa6ad471829b16e"
+      },
+      "limites": "Contratos ACL y consulta por lote con PDO doble; no sustituye consultas nativas ni navegador.",
+      "clase_phpunit": "prefactura/PrefacturaNavegacionTest.php",
+      "casos": [
+        "testSinPermisosNoConsultaTablasOpcionales",
+        "testAccesosListaYAltaSonIndependientes",
+        "testVinculosExigenConsultaYListaFactura",
+        "testConsultaEnLoteSoloFacturasDePaginaYVinculadas"
+      ]
     }
   ],
   "suites_complementarias": [

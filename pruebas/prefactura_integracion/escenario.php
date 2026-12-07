@@ -199,6 +199,13 @@ caso_pf('vinculo_existente_valida_contenido_es_idempotente_y_no_modifica_factura
  $antes=fiscal_pf();$v=nuevo_pf()->vincular_factura($r['id'],1,$id);
  check_pf($v['fc_factura_id']===$id&&!$v['reutilizado'],'No vinculó factura existente');
  check_pf(fiscal_pf()===$antes,'Vincular modificó documento fiscal');
+ $nav=new \gamboamartin\facturacion\models\_prefactura_navegacion($p,1,'QA-NAV');
+ check_pf(count($nav->accesos())===2,'No ofreció accesos de prefactura autorizados');
+ $links=$nav->vinculos([$id,$id,999999]);check_pf(count($links)===1&&isset($links[$id]),'La navegación mezcló facturas de la página');
+ parse_str(parse_url($links[$id],PHP_URL_QUERY),$query);check_pf((int)$query['registro_id']===$r['id']&&$query['accion']==='consulta','Vínculo inverso incorrecto');
+ $catalogos=nuevo_pf()->catalogos();$cliente=$catalogos['com_sucursal'][0];
+ foreach(['cat_sat_metodo_pago_id','cat_sat_forma_pago_id','cat_sat_moneda_id','cat_sat_uso_cfdi_id']as$campo)check_pf(array_key_exists($campo,$cliente)&&is_numeric($cliente[$campo]),'Falta el valor predeterminado del cliente: '.$campo);
+
  check_pf(nuevo_pf()->vincular_factura($r['id'],1,$id)['reutilizado']===true,'Repetición de vínculo no idempotente');
  $otro=nuevo_pf()->crear(datos_pf());rechaza_pf(fn()=>nuevo_pf()->vincular_factura($otro['id'],1,$id),'Permitió dos prefacturas por factura');
  check_pf(nuevo_pf()->obtener($otro['id'])['estado']==='borrador','Vínculo rechazado congeló documento');

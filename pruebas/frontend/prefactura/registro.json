@@ -1,7 +1,14 @@
 {
   "version": 1,
-  "casos_previstos": 23,
+  "casos_previstos": 30,
   "casos": [
+    "cliente_precarga_metodo_forma_moneda_y_uso_sin_inventar_otros_datos",
+    "tipo_cambio_propuesto_reciente_no_futuro_y_conserva_compatible",
+    "abrir_guardada_respeta_defaults_editados_y_permite_cambiarlos",
+    "cambio_explicito_cliente_repropone_defaults_sin_tocar_precio_manual",
+    "cliente_sin_configuracion_limpia_defaults_del_cliente_anterior",
+    "cliente_con_ids_invalidos_no_reutiliza_datos_anteriores",
+    "tipo_cambio_ausente_o_solo_futuro_se_deja_vacio_con_aviso",
     "alta_sin_conceptos_con_cabecera_y_marcador_final",
     "descripcion_y_catalogos_escapados_sin_ejecucion_html",
     "apertura_y_cambio_cliente_preservan_precio_guardado",

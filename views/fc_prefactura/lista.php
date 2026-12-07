@@ -34,4 +34,4 @@ parse_str((string)parse_url($pf_url('lista'), PHP_URL_QUERY), $pf_query);
 </section>
 </section>
 
-<script src="js/fc_prefactura/prefactura.js?v=1" defer></script>
+<script src="js/fc_prefactura/prefactura.js?v=2" defer></script>

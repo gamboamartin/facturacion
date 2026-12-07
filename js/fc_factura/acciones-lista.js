@@ -30,7 +30,7 @@
             if (/^elimina(?:_|$)/.test(action)) return 'eliminar';
             if (/descarg|export|document|adjunta|pdf|xml|zip/.test(action) && !/timbra/.test(action)) return 'documentos';
             if (/correo|envia|email/.test(action)) return 'correos';
-            if (/modifica|timbra|cancela|partida|relacion|complemento/.test(action)) return 'gestion';
+            if (/modifica|timbra|cancela|partida|relacion|complemento|prefactura/.test(action)) return 'gestion';
             return 'otros';
         }
         function normalizar(texto) { return texto.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase(); }

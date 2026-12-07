@@ -84,7 +84,7 @@ if($es_login){
     <?php include $path_base_template.'java.php'; ?>
     <?php if ($controlador->accion === 'lista' && in_array($controlador->seccion,
         ['fc_factura', 'fc_nota_credito', 'fc_complemento_pago'], true)): ?>
-        <script src="js/descargas/acciones_lista.js?v=3"></script>
+        <script src="js/descargas/acciones_lista.js?v=4"></script>
         <script src="js/documentos/filtros-lista.js?v=1"></script>
     <?php endif; ?>
     <?php

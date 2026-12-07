@@ -20,6 +20,11 @@ $fcListadoConfig = $fcListadoConfiguraciones[$fcListadoSeccion];
             <div><span class="fc-list-eyebrow">FACTURACIÓN</span><h1><?php echo htmlspecialchars((string)$controlador->seccion_titulo, ENT_QUOTES, 'UTF-8'); ?></h1>
                 <p><?php echo $fcListadoConfig['ayuda']; ?></p></div></div>
         <div class="agentes-header-actions fc-list-header-actions">
+            <?php if ($fcListadoSeccion === 'fc_factura' && method_exists($controlador, 'accesos_prefactura')): ?>
+                <?php foreach ($controlador->accesos_prefactura() as $pfAcceso): ?>
+                    <a class="iv-btn iv-btn-secondary" href="<?= htmlspecialchars($pfAcceso['url'], ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8') ?>"><?= htmlspecialchars($pfAcceso['etiqueta'], ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8') ?></a>
+                <?php endforeach; ?>
+            <?php endif; ?>
             <?php foreach ($controlador->acciones_visibles_permitidas as $accion_visible): ?>
                 <?php echo $accion_visible->boton; ?>
             <?php endforeach; ?>
@@ -66,4 +71,4 @@ $fcListadoConfig = $fcListadoConfiguraciones[$fcListadoSeccion];
     </section>
 </div>
 <script src="js/fc_factura/listado.js?v=<?php echo (int)filemtime(dirname(__DIR__, 2) . '/js/fc_factura/listado.js'); ?>" defer></script>
-<script src="js/fc_factura/acciones-lista.js?v=1" defer></script>
+<script src="js/fc_factura/acciones-lista.js?v=2" defer></script>

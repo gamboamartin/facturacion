@@ -17,6 +17,10 @@ Una prefactura tiene folio propio `PF-…`, conceptos, descripción editable, pr
    - **Vincular factura:** seleccionar una factura existente compatible y sin otro vínculo de prefactura. El sistema agrega solamente la relación administrativa; no sobrescribe la factura ni sus saldos.
 6. Abrir la factura desde el resultado, con los permisos de factura correspondientes. La revisión, el timbrado y las acciones fiscales continúan en Factura.
 
+Al seleccionar o cambiar el cliente, se proponen sus valores de método de pago, forma de pago, moneda y uso del CFDI. Todos son editables para esa prefactura; guardarla no modifica el catálogo de clientes. Los valores faltantes o inactivos se dejan vacíos y se informa cuáles requieren captura. El tipo de cambio se conserva cuando es compatible o se propone el más reciente disponible que no sea posterior a la fecha del documento. Abrir una prefactura guardada conserva sus datos revisados, sin volver a aplicar los valores del cliente.
+
+En la lista principal de Facturación aparecen **Ver prefacturas** y **Nueva prefactura** según cada permiso. Las facturas vinculadas ofrecen **Prefactura** en sus acciones únicamente a quien puede consultar prefacturas y listar facturas. Las facturas sin vínculo no presentan ese acceso; crear una prefactura sigue siendo una operación comercial independiente.
+
 Cada prefactura se vincula con una sola factura y cada factura con una sola prefactura. Una solicitud repetida de creación devuelve el vínculo existente y no crea otra factura. Después de vincularse, la prefactura queda en consulta y conserva su revisión histórica; no se sincronizan silenciosamente cambios posteriores de factura.
 
 Las configuraciones por **Cuota** pueden capturarse y revisarse comercialmente, pero su conversión se bloquea antes de crear la factura: el cálculo heredado de impuestos usa una base de importe y no permite conservar una cuota por cantidad con seguridad. Se informa la incompatibilidad; no se sustituye por una tasa ni se fuerzan los totales. La ampliación de ese cálculo fiscal requiere una corrección y validación propia del motor de factura.

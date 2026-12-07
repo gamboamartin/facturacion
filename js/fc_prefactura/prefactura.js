@@ -85,6 +85,14 @@
             const fecha = form.querySelector('#pf-fecha');
             const moneda = form.querySelector('#pf-moneda');
             const cambio = form.querySelector('#pf-cambio');
+            const avisoCliente = document.createElement('p');
+            avisoCliente.className = 'pf-help';
+            avisoCliente.dataset.pfClientStatus = '';
+            avisoCliente.setAttribute('role', 'status');
+            avisoCliente.setAttribute('aria-live', 'polite');
+            avisoCliente.setAttribute('aria-atomic', 'true');
+            avisoCliente.hidden = true;
+            cliente.closest('.pf-field').appendChild(avisoCliente);
             let dirty = false;
             let enviando = false;
             const marcar = () => {
@@ -183,18 +191,65 @@
                     });
                 });
             }
-            function filtrarCambio(limpiar) {
-                if (!cambio || !moneda) return;
+            function fechaCatalogo(valor) {
+                if (typeof valor !== 'string') return '';
+                const dia = valor.slice(0, 10);
+                if (!/^\d{4}-\d{2}-\d{2}$/.test(dia)) return '';
+                const instante = new Date(dia + 'T00:00:00Z');
+                return !Number.isNaN(instante.getTime()) && instante.toISOString().slice(0, 10) === dia ? dia : '';
+            }
+            function filtrarCambio(proponer) {
+                if (!cambio || !moneda) return '';
+                const seleccionado = item('com_tipo_cambio', cambio.value);
+                const limite = fechaCatalogo(fecha.value);
+                const candidatos = lista('com_tipo_cambio').filter(r => String(r.cat_sat_moneda_id) === moneda.value
+                    && fechaCatalogo(r.fecha) && limite && fechaCatalogo(r.fecha) <= limite);
+                const ids = new Set(candidatos.map(r => String(r.id)));
+                const conserva = seleccionado && ids.has(String(seleccionado.id));
                 Array.from(cambio.options).forEach(option => {
                     if (!option.value) return;
-                    const r = item('com_tipo_cambio', option.value);
-                    const compatible = !r || !r.cat_sat_moneda_id || String(r.cat_sat_moneda_id) === moneda.value;
-                    option.dataset.pfCompatible = compatible ? '1' : '0';
-                    option.hidden = !compatible && !option.selected;
-                    if (limpiar && option.selected && !compatible) cambio.value = '';
+                    option.dataset.pfCompatible = ids.has(option.value) ? '1' : '0';
+                    option.hidden = !ids.has(option.value) && !option.selected;
                 });
-                const opciones = Array.from(cambio.options).filter(o => o.value && o.dataset.pfCompatible !== '0');
-                if (limpiar && !cambio.value && opciones.length === 1) cambio.value = opciones[0].value;
+                // Abrir una captura no cambia el valor guardado ni selecciona uno nuevo.
+                if (!proponer) return '';
+                if (conserva) return 'Se conservó el tipo de cambio compatible que estaba seleccionado.';
+                cambio.value = '';
+                Array.from(cambio.options).forEach(option => { if (option.value) option.hidden = !ids.has(option.value); });
+                if (!moneda.value) return 'Selecciona la moneda y un tipo de cambio compatible.';
+                candidatos.sort((a, b) => fechaCatalogo(b.fecha).localeCompare(fechaCatalogo(a.fecha))
+                    || (BigInt(a.id) < BigInt(b.id) ? 1 : (BigInt(a.id) > BigInt(b.id) ? -1 : 0)));
+                const reciente = candidatos.find(r => Array.from(cambio.options).some(o => o.value === String(r.id) && !o.disabled));
+                if (reciente) {
+                    cambio.value = String(reciente.id);
+                    return 'Se propuso el tipo de cambio más reciente no posterior a la fecha de la prefactura. Puedes cambiarlo.';
+                }
+                return limite ? 'No hay un tipo de cambio compatible con esa moneda y fecha. El campo quedó vacío; revisa su configuración.'
+                    : 'Completa la fecha de la prefactura para proponer un tipo de cambio. El campo quedó vacío.';
+            }
+            function proponerDatosCliente() {
+                const seleccionado = item('com_sucursal', cliente.value) || {};
+                const faltantes = [];
+                const campos = [
+                    ['#pf-metodo', 'cat_sat_metodo_pago_id', 'cat_sat_metodo_pago', 'método de pago'],
+                    ['#pf-forma', 'cat_sat_forma_pago_id', 'cat_sat_forma_pago', 'forma de pago'],
+                    ['#pf-moneda', 'cat_sat_moneda_id', 'cat_sat_moneda', 'moneda'],
+                    ['#pf-uso', 'cat_sat_uso_cfdi_id', 'cat_sat_uso_cfdi', 'uso del CFDI'],
+                ];
+                campos.forEach(([selector, campo, tabla, etiqueta]) => {
+                    const select = form.querySelector(selector);
+                    const valor = seleccionado[campo];
+                    const idValido = (typeof valor === 'string' || (typeof valor === 'number' && Number.isSafeInteger(valor)))
+                        && /^[1-9][0-9]*$/.test(String(valor));
+                    const opcion = idValido && item(tabla, valor)
+                        && Array.from(select.options).find(o => o.value === String(valor) && !o.disabled);
+                    select.value = opcion ? opcion.value : '';
+                    if (!opcion) faltantes.push(etiqueta);
+                });
+                const aviso = faltantes.length ? 'Sin configuración válida del cliente para: ' + faltantes.join(', ')
+                    + '. Esos campos quedaron vacíos; complétalos antes de guardar.'
+                    : 'Se propusieron método y forma de pago, moneda y uso del CFDI del cliente. Todos siguen editables.';
+                return aviso + ' ' + filtrarCambio(true);
             }
             function prepararLinea(line, nueva) {
                 mostrarControles(line);
@@ -291,10 +346,16 @@
                     filtrarFacturas();
                 }
                 if (target === cliente) {
+                    const aviso = proponerDatosCliente();
                     lines.querySelectorAll('[data-pf-line]').forEach(line => proponerProducto(line, false));
-                    filtrarFacturas(); estimar(); anunciar('Se revisaron los precios propuestos para el cliente; los precios editados se conservaron.');
+                    filtrarFacturas(); estimar();
+                    avisoCliente.textContent = aviso + ' Los precios editados se conservaron.';
+                    avisoCliente.hidden = false;
                 }
-                if (target === moneda) filtrarCambio(true);
+                if (target === moneda) {
+                    const aviso = filtrarCambio(true);
+                    if (aviso) anunciar(aviso);
+                }
                 marcar();
             });
             function renumerar() {

@@ -235,7 +235,7 @@ final class fc_prefactura
             INNER JOIN cat_sat_regimen_fiscal r ON r.id=e.cat_sat_regimen_fiscal_id
             WHERE c.status='activo' AND s.status='activo' AND e.status='activo' ORDER BY c.id")->fetchAll(PDO::FETCH_ASSOC);
         $out['com_sucursal'] = $this->sql("SELECT s.id,s.codigo,CONCAT(c.rfc,' ',c.razon_social,' · ',s.descripcion) AS descripcion,
-            c.id AS cliente_id,c.rfc AS receptor_rfc,c.razon_social AS receptor,c.cat_sat_regimen_fiscal_id,s.dp_calle_pertenece_id,c.com_tipo_cliente_id,
+            c.id AS cliente_id,c.rfc AS receptor_rfc,c.razon_social AS receptor,c.cat_sat_regimen_fiscal_id,s.dp_calle_pertenece_id,c.com_tipo_cliente_id,c.cat_sat_metodo_pago_id,c.cat_sat_forma_pago_id,c.cat_sat_moneda_id,c.cat_sat_uso_cfdi_id,
             d.descripcion_select AS domicilio_fiscal,cp.descripcion AS codigo_postal,CONCAT(rf.codigo,' ',rf.descripcion) AS regimen_fiscal
             FROM com_sucursal s INNER JOIN com_cliente c ON c.id=s.com_cliente_id
             INNER JOIN dp_calle_pertenece d ON d.id=s.dp_calle_pertenece_id

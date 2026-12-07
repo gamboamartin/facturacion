@@ -50,6 +50,45 @@ class controlador_fc_factura extends _base_system_fc
     use _recuperacion_timbrado;
     use _complemento_desde_factura;
 
+    private ?\gamboamartin\facturacion\models\_prefactura_navegacion $prefacturaNavegacion = null;
+
+    private function navegacion_prefactura(): \gamboamartin\facturacion\models\_prefactura_navegacion
+    {
+        return $this->prefacturaNavegacion ??= new \gamboamartin\facturacion\models\_prefactura_navegacion(
+            $this->link, \gamboamartin\facturacion\models\_prefactura_acceso::usuario_sesion(), (string)$this->session_id);
+    }
+
+    public function accesos_prefactura(): array
+    {
+        try { return $this->navegacion_prefactura()->accesos(); }
+        catch (Throwable) { error_log('No se pudieron preparar los accesos opcionales de prefacturas.'); return []; }
+    }
+
+    public function get_data(bool $header, bool $ws = false, array $not_actions = array())
+    {
+        $salida = parent::get_data($header, false, $not_actions);
+        if (!errores::$error && is_array($salida) && isset($salida['data']) && is_array($salida['data'])) {
+            try {
+                $vinculos = $this->navegacion_prefactura()->vinculos(array_column($salida['data'], 'fc_factura_id'));
+                foreach ($salida['data'] as &$fila) {
+                    $url = $vinculos[(int)($fila['fc_factura_id'] ?? 0)] ?? null;
+                    if ($url !== null) {
+                        $fila['prefactura_consulta'] = '<a href="'.htmlspecialchars($url, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8')
+                            .'" title="Ver prefactura">Ver prefactura</a>';
+                    }
+                }
+                unset($fila);
+            } catch (Throwable) { error_log('No se pudieron preparar los vínculos opcionales de prefacturas.'); }
+        }
+        if ($ws) {
+            if (ob_get_level() > 0) { ob_clean(); }
+            header('Content-Type: application/json; charset=utf-8');
+            echo json_encode($salida, JSON_THROW_ON_ERROR | JSON_INVALID_UTF8_SUBSTITUTE);
+            exit;
+        }
+        return $salida;
+    }
+
     /** Metadatos de presentación: solo identificadores, nunca nombres en atributos HTML. */
     public array $informacion_global_contexto = ['sucursales' => [], 'tipos_ingreso' => []];
 

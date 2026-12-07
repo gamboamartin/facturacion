@@ -9,7 +9,7 @@
     var singular = nombres[seccion][0];
     var plural = nombres[seccion][1];
     var etiquetas = {
-        modifica: 'Abrir ' + singular, descargar_por_separado: 'Descargar XML y PDF',
+        ver_prefactura: 'Ver prefactura', modifica: 'Abrir ' + singular, descargar_por_separado: 'Descargar XML y PDF',
         elimina: 'Eliminar ' + singular, elimina_bd: 'Eliminar ' + singular,
         timbra_xml: 'Timbrar ' + singular, cancela: 'Cancelar ' + singular, cancela_bd: 'Cancelar ' + singular,
         descarga_xml: 'Descargar XML', descarga_pdf: 'Descargar PDF',
@@ -29,7 +29,7 @@
             var url;
             try { url = new URL(href, window.location.href); } catch (_) { return; }
             if (!['http:', 'https:'].includes(url.protocol) || href.trim().startsWith('#')) return;
-            var clave = url.searchParams.get('accion') || String(campo);
+            var clave = campo === 'prefactura_consulta' ? 'ver_prefactura' : (url.searchParams.get('accion') || String(campo));
             var identidad = clave + ' ' + url.href;
             if (vistos.has(identidad)) return;
             vistos.add(identidad);
@@ -52,17 +52,17 @@
         return acciones;
     }
     function renderAcciones(row, campos) {
-        var acciones = accionesPermitidas(row, campos);
+        var acciones = accionesPermitidas(row, seccion === 'fc_factura' ? campos.concat(['prefactura_consulta']) : campos);
         if (!acciones.length) return '<span class="fc-list-no-actions">Sin acciones disponibles</span>';
         var contenedor = document.createElement('div');
         contenedor.className = 'fc-list-row-actions';
         contenedor.dataset.fcFolio = String(row[seccion + '_folio'] || row.folio || '');
-        ['modifica', 'descargar_por_separado'].forEach(function (clave) {
+        ['modifica', 'descargar_por_separado', 'ver_prefactura'].forEach(function (clave) {
             var original = acciones.find(function (enlace) { return enlace.dataset.fcAction === clave; });
             if (!original) return;
             var rapido = original.cloneNode(true);
             rapido.className = 'fc-list-quick fc-list-quick-' + clave;
-            rapido.textContent = clave === 'modifica' ? 'Abrir' : 'XML + PDF';
+            rapido.textContent = {modifica: 'Abrir', descargar_por_separado: 'XML + PDF', ver_prefactura: 'Prefactura'}[clave];
             contenedor.appendChild(rapido);
         });
         var mas = document.createElement('button');
