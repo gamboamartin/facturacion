@@ -1,0 +1,11 @@
+# Integración de prefacturas
+
+Ejecutar con `python3 pruebas/prefactura_integracion/ejecutar.py`, definiendo `QA_CSD_ENGINE_ROOT` (motor fijado por `engine-pins.json`) y `QA_CSD_DEPS` (dependencias de aplicación de una copia QA). No necesita configuración privada, certificados, PAC ni una base existente.
+
+El ejecutor inicia su propio MariaDB en un namespace sin red, con datos en tmpfs, fuentes de aplicación y dependencias de solo lectura y funciones de salida deshabilitadas en PHP. Usa el DDL sintético de referencia de 97 tablas de `complemento_orm_real`; declara explícitamente las tablas auxiliares equivalentes de factura y columnas de comisiones requeridas por los modelos actuales. Conserva el DDL estricto original de los importes de factura y partida, incluidos sus campos sin valores predeterminados.
+
+Los escenarios utilizan las clases reales de servicio, permisos, migración y el adaptador que ejecuta el pipeline nativo de factura, partida, impuestos, predial, correo y relaciones. Las identidades de 22 clases se verifican por Reflection y SHA contra las fuentes montadas; ningún doble sustituye estos modelos. Las pruebas unitarias de `regresion/prefactura` sí usan dobles expresamente documentados para el límite HTTP y los contratos de transacción de la guardia.
+
+`registro.json` enumera los casos exigidos: captura sin folio fiscal, lectura sin escrituras, concurrencia optimista, permisos revocados después de un snapshot, instalación/reversa optativas, restricciones SQL, conversión atómica, repetición idempotente, baja protegida, precisión nativa antes y después de un recálculo equivalente, impuesto manual/exento/retención, prediales, relaciones, destinatarios y búsqueda de facturas anteriores a los primeros cien resultados.
+
+La baja del motor exige comprobar PID, namespace, binario y `server_id`; no detiene servicios existentes. La evidencia se conserva en `QA_PREFACTURA_OUTPUT` o en `pruebas/resultados/prefactura-sql` (ignorado por Git). `PASS_PREFACTURA_INTEGRACION` acredita estos escenarios sintéticos. No acredita esquemas particulares no ensayados, sesiones HTTP del framework completo, concurrencia entre procesos fiscales reales, comunicación con PAC ni envío de correos. La activación por interfaz y su comprobación corresponden a un despliegue posterior autorizado.

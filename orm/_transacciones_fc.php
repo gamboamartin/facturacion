@@ -1594,7 +1594,7 @@ class _transacciones_fc extends modelo
      * @param array $registro registro en proceso
      * @return array
      */
-    private function limpia_alta_factura(array $registro): array
+    protected function limpia_alta_factura(array $registro): array
     {
 
         $keys = array('descuento', 'subtotal', 'total', 'impuestos_trasladados', 'impuestos_retenidos');

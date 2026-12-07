@@ -1,0 +1,144 @@
+/* El módulo no modifica estilos de factura ni de la plantilla de la interfaz. */
+#fc-prefactura{--pf-ink:#26223f;--pf-muted:#737086;--pf-brand:#7138dc;--pf-border:#e8e2f1;--pf-soft:#f8f5ff;--pf-danger:#b83247;color:var(--pf-ink);width:100%;max-width:1500px;margin:0 auto;padding:24px 12px 40px;box-sizing:border-box;font-size:14px;line-height:1.5}
+#fc-prefactura *,#fc-prefactura *::before,#fc-prefactura *::after{box-sizing:border-box}
+#fc-prefactura h1,#fc-prefactura h2,#fc-prefactura h3,#fc-prefactura p{margin:0}
+#fc-prefactura h1{font-size:clamp(27px,3vw,36px);line-height:1.2;font-weight:750;letter-spacing:-.7px;margin:7px 0 10px}
+#fc-prefactura h2{font-size:20px;line-height:1.3;font-weight:700;margin:4px 0 7px}
+#fc-prefactura h3{font-size:16px;line-height:1.45;font-weight:700;margin-bottom:7px}
+#fc-prefactura small{font-size:12px;line-height:1.6;color:var(--pf-muted)}
+#fc-prefactura .pf-heading{display:flex;justify-content:space-between;align-items:center;gap:24px;margin-bottom:22px}
+#fc-prefactura .pf-heading p,#fc-prefactura .pf-section-heading p{color:var(--pf-muted);max-width:800px}
+#fc-prefactura .pf-eyebrow{display:block;color:var(--pf-brand);font-size:10px;font-weight:750;letter-spacing:1.6px;line-height:1.6}
+#fc-prefactura .pf-actions{display:flex;align-items:center;gap:9px;flex-wrap:wrap}
+#fc-prefactura .pf-button{appearance:none;display:inline-flex;align-items:center;justify-content:center;gap:7px;min-height:42px;padding:10px 16px;border:1px solid transparent;border-radius:11px;text-decoration:none;font:inherit;font-size:13px;font-weight:650;line-height:1.4;cursor:pointer;transition:background .16s,border-color .16s,box-shadow .16s;white-space:normal;text-align:center;max-width:100%}
+#fc-prefactura .pf-primary{color:#fff;background:var(--pf-brand);border-color:var(--pf-brand);box-shadow:0 5px 13px #7138dc21}
+#fc-prefactura .pf-primary:hover{color:#fff;background:#5f28c2;border-color:#5f28c2;text-decoration:none}
+#fc-prefactura .pf-secondary{background:#fff;color:#6740ad;border-color:#ded4ef}
+#fc-prefactura .pf-secondary:hover{color:#4a2689;background:#f6f1ff;border-color:#ba9de5;text-decoration:none}
+#fc-prefactura .pf-danger{background:#fff;color:var(--pf-danger);border-color:#edcbd1}
+#fc-prefactura .pf-danger:hover{background:#fff2f4;color:#96293b;border-color:#dba2ad}
+#fc-prefactura .pf-button:disabled{opacity:.5;cursor:not-allowed;box-shadow:none}
+#fc-prefactura a:focus-visible,#fc-prefactura button:focus-visible,#fc-prefactura summary:focus-visible{outline:3px solid #b591f3;outline-offset:3px}
+#fc-prefactura .pf-button[hidden],#fc-prefactura [hidden]{display:none!important}
+#fc-prefactura .pf-wide{width:100%}
+#fc-prefactura .pf-commercial{display:flex;gap:8px;align-items:flex-start;color:var(--pf-muted);font-size:12px;padding:0 2px;margin-bottom:18px}
+#fc-prefactura .pf-notice{background:#f6f2fc;border:1px solid #ded0f3;border-radius:12px;padding:14px 18px;margin:0 0 18px}
+#fc-prefactura .pf-error{color:#942538;background:#fff3f5;border-color:#efccd4}
+#fc-prefactura .pf-success{color:#246344;background:#f1faf5;border-color:#cbe7d7}
+#fc-prefactura .pf-card{background:#fff;border:1px solid var(--pf-border);border-radius:19px;padding:24px;margin-bottom:19px;box-shadow:0 5px 20px #2f214505}
+#fc-prefactura .pf-section-heading{display:flex;align-items:center;justify-content:space-between;gap:18px;margin-bottom:20px}
+#fc-prefactura .pf-count{display:inline-flex;align-items:center;background:var(--pf-soft);border:1px solid #e4d7fc;border-radius:24px;padding:7px 12px;color:#7549b2;font-size:12px;white-space:nowrap}
+#fc-prefactura .pf-grid{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:19px 20px}
+#fc-prefactura .pf-three{grid-template-columns:repeat(3,minmax(0,1fr))}
+#fc-prefactura .pf-full{grid-column:1/-1}
+#fc-prefactura .pf-field{display:flex;flex-direction:column;gap:7px;min-width:0}
+#fc-prefactura .pf-field label{font-size:12px;font-weight:700;color:#49405e;margin:0}
+#fc-prefactura .pf-field input,#fc-prefactura .pf-field select,#fc-prefactura .pf-field textarea{font-family:inherit;font-size:13px;line-height:1.5;color:#302647;background:#fff;border:1px solid #dcd3e9;border-radius:10px;padding:11px 13px;width:100%;max-width:100%;min-height:45px;box-shadow:none;margin:0}
+#fc-prefactura .pf-field select{padding-right:30px;white-space:nowrap;text-overflow:ellipsis}
+#fc-prefactura .pf-field textarea{resize:vertical;min-height:72px}
+#fc-prefactura .pf-field input:focus,#fc-prefactura .pf-field select:focus,#fc-prefactura .pf-field textarea:focus{outline:2px solid #c7abf4;outline-offset:1px;border-color:#8956d9}
+#fc-prefactura .pf-field input::placeholder,#fc-prefactura .pf-field textarea::placeholder{color:#9690a4;opacity:1}
+#fc-prefactura .pf-field .pf-select-search{min-height:34px;font-size:12px;padding:7px 11px;background:#fbf9ff}
+#fc-prefactura .pf-field .pf-select-results{display:block;font-size:11px;color:#7b728c}
+#fc-prefactura .pf-filters{display:grid;grid-template-columns:2fr 1.2fr 1fr 1fr;gap:16px;align-items:end}
+#fc-prefactura .pf-filter-actions{grid-column:1/-1;padding-top:4px;border-top:1px solid #f0ebf6}
+#fc-prefactura .pf-table-wrap{max-width:100%;overflow:auto;border:1px solid var(--pf-border);border-radius:12px}
+#fc-prefactura .pf-table{width:100%;border-collapse:collapse;text-align:left;margin:0}
+#fc-prefactura .pf-table caption{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
+#fc-prefactura .pf-table th{font-size:11px;color:#54436f;font-weight:750;background:#f4f0fb;padding:13px 15px;border-bottom:1px solid #e2d8ee;white-space:nowrap}
+#fc-prefactura .pf-table td{padding:17px 15px;border-bottom:1px solid #f0ebf6;font-size:12px;vertical-align:middle;min-width:100px}
+#fc-prefactura .pf-table tr:last-child td{border-bottom:0}
+#fc-prefactura .pf-table td small{display:block;margin-top:3px;max-width:290px;overflow-wrap:anywhere}
+#fc-prefactura .pf-table tbody tr:hover{background:#fcfaff}
+#fc-prefactura .pf-number{text-align:right;white-space:nowrap;font-variant-numeric:tabular-nums}
+#fc-prefactura .pf-row-actions{min-width:190px}
+#fc-prefactura .pf-row-actions .pf-button{min-height:35px;padding:7px 11px;font-size:12px}
+#fc-prefactura .pf-state{display:inline-block;font-size:11px;font-weight:700;border-radius:20px;padding:6px 10px;border:1px solid #ded5ec;background:#f6f2fd;color:#6f4c9c;white-space:nowrap}
+#fc-prefactura .pf-state-facturada{background:#edf8f1;color:#2e7048;border-color:#d3e9db}
+#fc-prefactura .pf-state-anulada{background:#f5f4f7;color:#77717f;border-color:#e1dfe6}
+#fc-prefactura .pf-pagination{display:flex;justify-content:flex-end;align-items:center;gap:16px;margin-top:19px;color:var(--pf-muted);font-size:12px}
+#fc-prefactura .pf-empty{text-align:center;padding:35px 20px;color:var(--pf-muted)}
+#fc-prefactura .pf-empty>span{display:block;font-size:35px;color:#b79cde;margin-bottom:10px}
+#fc-prefactura .pf-steps{list-style:none;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;padding:0;margin:22px 0}
+#fc-prefactura .pf-steps li{display:flex;align-items:center;gap:10px;padding:12px 15px;background:#f9f7fc;border:1px solid #eae4f2;border-radius:12px;color:#7e748d;font-size:12px}
+#fc-prefactura .pf-steps li[aria-current]{background:#f2eafe;color:#6535a9;border-color:#dac6f8}
+#fc-prefactura .pf-steps span{display:grid;place-items:center;background:#eee7f7;border-radius:8px;height:28px;min-width:28px;font-weight:750}
+#fc-prefactura .pf-editor-layout{display:grid;grid-template-columns:minmax(0,1fr) 280px;align-items:start;gap:20px}
+#fc-prefactura .pf-editor-main{min-width:0}
+#fc-prefactura .pf-editor-aside{position:sticky;top:85px}
+#fc-prefactura .pf-save-card{padding:23px;background:linear-gradient(145deg,#fff,#faf7ff)}
+#fc-prefactura .pf-save-card>p{font-size:12px;color:var(--pf-muted);margin:12px 0}
+#fc-prefactura .pf-save-card .pf-button{margin-bottom:9px}
+#fc-prefactura .pf-save-card .pf-commercial{margin:14px 0 0}
+#fc-prefactura .pf-summary{margin:18px 0}
+#fc-prefactura .pf-summary>div{display:flex;justify-content:space-between;align-items:flex-start;gap:12px;margin-bottom:13px}
+#fc-prefactura .pf-summary dt{font-size:12px;color:#73667f;font-weight:500}
+#fc-prefactura .pf-summary dd{font-size:14px;font-weight:750;margin:0;white-space:nowrap;font-variant-numeric:tabular-nums}
+#fc-prefactura .pf-help{font-size:12px;color:var(--pf-muted);line-height:1.7;margin:12px 0}
+#fc-prefactura .pf-optional{font-size:11px;color:var(--pf-muted);font-weight:400}
+#fc-prefactura .pf-line{border:1px solid #e5dfed;border-radius:13px;padding:18px;margin-bottom:16px;background:#fff}
+#fc-prefactura .pf-line:last-child{margin-bottom:0}
+#fc-prefactura .pf-line-heading{display:flex;justify-content:space-between;align-items:center;gap:15px;margin-bottom:17px;padding-bottom:12px;border-bottom:1px solid #f0eaf7}
+#fc-prefactura .pf-line-heading h3{font-size:14px;color:#5d4780;margin:0}
+#fc-prefactura .pf-line-heading .pf-button{padding:6px 11px;min-height:33px;font-size:11px}
+#fc-prefactura .pf-line-meta{display:flex;gap:8px 22px;flex-wrap:wrap;padding:10px 12px;border-radius:9px;background:#faf8fd;font-size:11px;color:#6b617a;overflow-wrap:anywhere}
+#fc-prefactura .pf-line-meta strong{font-weight:650}
+#fc-prefactura .pf-disclosure>summary{display:flex;justify-content:space-between;align-items:center;gap:15px;cursor:pointer;list-style:none;min-height:35px;font-size:13px;color:#584675;font-weight:650}
+#fc-prefactura .pf-disclosure>summary::-webkit-details-marker{display:none}
+#fc-prefactura .pf-disclosure>summary::after{content:'＋';font-size:19px;color:#8b69b9;font-weight:400}
+#fc-prefactura .pf-disclosure[open]>summary::after{content:'−'}
+#fc-prefactura .pf-disclosure>summary small{display:block;font-weight:400;margin-top:4px}
+#fc-prefactura .pf-disclosure-body{margin-top:17px;border-top:1px solid #eee7f6;padding-top:17px}
+#fc-prefactura .pf-line-taxes{margin-top:16px}
+#fc-prefactura .pf-check{display:flex;align-items:center;gap:9px;font-size:12px;margin:15px 0 11px;font-weight:650}
+#fc-prefactura .pf-check input{accent-color:var(--pf-brand);width:17px;height:17px;margin:0}
+#fc-prefactura .pf-tax-row{display:grid;grid-template-columns:1fr 1fr 1fr auto;gap:10px;align-items:end;background:#fbf9fe;padding:12px;margin:10px 0;border-radius:10px}
+#fc-prefactura .pf-tax-row .pf-field select{font-size:12px;padding:9px 10px;min-height:40px}
+#fc-prefactura .pf-repeat-row{display:flex;align-items:end;gap:12px;margin-bottom:14px}
+#fc-prefactura .pf-repeat-row .pf-field{flex:1}
+#fc-prefactura .pf-relation-row{display:grid;grid-template-columns:1fr 1.2fr auto;gap:13px;align-items:end;margin-bottom:15px;padding-bottom:15px;border-bottom:1px solid #f1ebf8}
+#fc-prefactura .pf-overview{display:grid;grid-template-columns:1fr 1.5fr 1fr;gap:24px;padding:25px 28px;border:1px solid #e4d8f4;background:linear-gradient(115deg,#f8f3ff,#fff);border-radius:18px;margin-bottom:17px}
+#fc-prefactura .pf-overview strong{display:block;font-size:17px;margin:7px 0 3px;overflow-wrap:anywhere}
+#fc-prefactura .pf-overview small{display:block}
+#fc-prefactura .pf-overview-total{text-align:right}
+#fc-prefactura .pf-overview-total strong{font-size:29px;color:#674091;letter-spacing:-.5px;font-variant-numeric:tabular-nums}
+#fc-prefactura .pf-detail-actions{margin-bottom:20px}
+#fc-prefactura .pf-data-grid{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:18px 24px;margin:0}
+#fc-prefactura .pf-data-grid dt{font-size:11px;font-weight:650;color:#77688a;margin-bottom:4px}
+#fc-prefactura .pf-data-grid dd{margin:0;font-size:13px;overflow-wrap:anywhere}
+#fc-prefactura .pf-data-grid small{display:block}
+#fc-prefactura .pf-review-line{padding:18px;border:1px solid #e5deed;border-radius:12px;margin-top:14px}
+#fc-prefactura .pf-review-line h3{font-size:14px;margin:0 0 12px;overflow-wrap:anywhere}
+#fc-prefactura .pf-amounts{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:14px;margin:17px 0 8px}
+#fc-prefactura .pf-amounts dt{font-size:10px;color:var(--pf-muted);font-weight:500}
+#fc-prefactura .pf-amounts dd{font-size:13px;font-weight:700;margin:4px 0 0;font-variant-numeric:tabular-nums;overflow-wrap:anywhere}
+#fc-prefactura .pf-tax-table{margin-top:12px}
+#fc-prefactura .pf-tax-table td{padding:10px;font-size:11px}
+#fc-prefactura .pf-totals{max-width:420px;margin:24px 0 0 auto;border-top:1px solid #e7dff0;padding-top:14px}
+#fc-prefactura .pf-totals>div{display:flex;justify-content:space-between;gap:20px;padding:7px 10px}
+#fc-prefactura .pf-totals dt{font-size:12px;font-weight:500;color:#766780}
+#fc-prefactura .pf-totals dd{font-size:14px;font-weight:650;margin:0;font-variant-numeric:tabular-nums}
+#fc-prefactura .pf-totals .pf-total-final{background:#f4edff;border:1px solid #e5d5fc;border-radius:9px;margin-top:8px;padding:14px 12px}
+#fc-prefactura .pf-total-final dt,#fc-prefactura .pf-total-final dd{color:#60328e;font-weight:750;font-size:15px}
+#fc-prefactura .pf-list{margin:10px 0;padding-left:20px;font-size:13px;overflow-wrap:anywhere}
+#fc-prefactura .pf-list li{padding:5px 0}
+#fc-prefactura .pf-list small{display:block}
+#fc-prefactura .pf-convert{border-color:#d6c4ee;background:linear-gradient(155deg,#fff,#fcf9ff)}
+#fc-prefactura .pf-convert-option{border:1px solid #e3d9ed;border-radius:14px;padding:20px;display:flex;flex-direction:column;gap:15px;background:#fff;margin:0}
+#fc-prefactura .pf-convert-option p{font-size:12px;color:var(--pf-muted)}
+#fc-prefactura .pf-convert-option .pf-button{margin-top:auto}
+#fc-prefactura .pf-cancel{padding:15px 20px;margin:20px 0;color:var(--pf-muted);border:1px dashed #ddd2e4;border-radius:12px}
+#fc-prefactura .pf-cancel p{font-size:12px;margin-bottom:13px}
+#fc-prefactura .pf-dialog{border:1px solid #dccdf0;padding:28px;border-radius:19px;max-width:470px;width:calc(100% - 32px);color:var(--pf-ink);box-shadow:0 20px 80px #32204745}
+#fc-prefactura .pf-dialog::backdrop{background:#28203580;backdrop-filter:blur(3px)}
+#fc-prefactura .pf-dialog p{color:var(--pf-muted);font-size:13px;margin:14px 0 22px}
+#fc-prefactura .pf-dialog .pf-actions{justify-content:flex-end}
+#fc-prefactura .pf-sr-only{position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap;border:0}
+@media(max-width:1150px){#fc-prefactura .pf-editor-layout{grid-template-columns:minmax(0,1fr)}#fc-prefactura .pf-editor-aside{position:static}#fc-prefactura .pf-save-card{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:10px 20px}#fc-prefactura .pf-save-card h2,#fc-prefactura .pf-save-card>.pf-eyebrow{grid-column:1/-1}#fc-prefactura .pf-save-card .pf-summary{margin:0}#fc-prefactura .pf-tax-row{grid-template-columns:repeat(3,minmax(0,1fr))}#fc-prefactura .pf-tax-row .pf-button{grid-column:1/-1;justify-self:start}}
+@media(max-width:760px){#fc-prefactura{padding:18px 5px 30px}#fc-prefactura .pf-heading{align-items:flex-start;flex-direction:column;gap:15px}#fc-prefactura .pf-card{padding:19px;border-radius:15px}#fc-prefactura .pf-filters{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}#fc-prefactura .pf-search{grid-column:1/-1}#fc-prefactura .pf-steps{grid-template-columns:1fr;gap:7px}#fc-prefactura .pf-steps li{padding:9px 12px}#fc-prefactura .pf-overview{grid-template-columns:1fr 1fr;gap:19px;padding:20px}#fc-prefactura .pf-overview>div:nth-child(2){grid-column:1/-1;grid-row:2}#fc-prefactura .pf-overview-total{grid-column:2;grid-row:1}#fc-prefactura .pf-overview-total strong{font-size:24px}#fc-prefactura .pf-amounts{grid-template-columns:repeat(3,minmax(0,1fr))}#fc-prefactura .pf-relation-row{grid-template-columns:1fr}#fc-prefactura .pf-relation-row .pf-button{justify-self:start}#fc-prefactura .pf-convert .pf-grid{grid-template-columns:1fr}#fc-prefactura .pf-save-card{display:block}#fc-prefactura .pf-save-card .pf-summary{margin:17px 0}#fc-prefactura .pf-table td{padding:13px 11px}#fc-prefactura .pf-table th{padding:11px}}
+@media(max-width:520px){#fc-prefactura .pf-grid,#fc-prefactura .pf-three,#fc-prefactura .pf-filters,#fc-prefactura .pf-data-grid{grid-template-columns:minmax(0,1fr)}#fc-prefactura .pf-section-heading{align-items:flex-start;flex-direction:column;gap:12px}#fc-prefactura .pf-line{padding:14px}#fc-prefactura .pf-line-heading{align-items:flex-start}#fc-prefactura .pf-line-heading .pf-button{max-width:120px}#fc-prefactura .pf-tax-row{grid-template-columns:1fr}#fc-prefactura .pf-amounts{grid-template-columns:repeat(2,minmax(0,1fr))}#fc-prefactura .pf-repeat-row{align-items:stretch;flex-direction:column}#fc-prefactura .pf-repeat-row .pf-button{align-self:flex-start}#fc-prefactura .pf-heading .pf-actions{width:100%}#fc-prefactura .pf-heading .pf-button{flex:1}#fc-prefactura .pf-pagination{justify-content:space-between;gap:8px}#fc-prefactura .pf-pagination .pf-button{padding:8px 12px}#fc-prefactura .pf-overview{grid-template-columns:minmax(0,1fr)}#fc-prefactura .pf-overview-total{grid-column:1;grid-row:auto;text-align:left}#fc-prefactura .pf-overview>div:nth-child(2){grid-row:auto}#fc-prefactura .pf-overview strong{font-size:16px}#fc-prefactura .pf-overview-total strong{font-size:28px}}
+@media(prefers-reduced-motion:reduce){#fc-prefactura *{scroll-behavior:auto!important;transition:none!important}}
+
+#fc-prefactura .pf-invoice-search{display:flex;align-items:center;gap:14px;padding:16px;margin:0 0 20px;border:1px solid #e5dcec;background:#fbf8ff;border-radius:12px}
+#fc-prefactura .pf-invoice-search .pf-field{flex:1}
+@media(max-width:760px){#fc-prefactura .pf-invoice-search{align-items:stretch;flex-direction:column}#fc-prefactura .pf-invoice-search .pf-button{align-self:flex-start}}

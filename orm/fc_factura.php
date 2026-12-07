@@ -155,7 +155,16 @@ class fc_factura extends _transacciones_fc
 
     public function elimina_bd(int $id): array|stdClass
     {
+        try {
+            return (new _prefactura_baja_factura($this->link))->ejecutar($id,
+                fn(): array|stdClass => $this->elimina_factura($id));
+        } catch (_prefactura_baja_bloqueada $error) {
+            return $this->error->error(mensaje: $error->getMessage(), data: $id);
+        }
+    }
 
+    private function elimina_factura(int $id): array|stdClass
+    {
         $this->modelo_etapa = new fc_factura_etapa(link: $this->link);
         $this->modelo_partida = new fc_partida(link: $this->link);
         $this->modelo_documento = new fc_factura_documento(link: $this->link);

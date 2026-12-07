@@ -1,0 +1,30 @@
+{
+  "version": 1,
+  "casos_previstos": 23,
+  "casos": [
+    "alta_sin_conceptos_con_cabecera_y_marcador_final",
+    "descripcion_y_catalogos_escapados_sin_ejecucion_html",
+    "apertura_y_cambio_cliente_preservan_precio_guardado",
+    "captura_unitario_restringida_a_cuatro_decimales",
+    "producto_actualiza_descripcion_unidad_clave_objeto_configuracion",
+    "prioridad_precio_cliente_vigente_sobre_cliente_tipo_y_global",
+    "vigencia_aplica_al_proponer_sin_repreciar_captura_actual",
+    "descripcion_precio_cantidad_editables_sin_reprecio_involuntario",
+    "estimacion_decimal_exacta_sin_enviar_totales",
+    "impuestos_manuales_con_selectores_de_catalogo",
+    "quitar_agregar_reindexa_conceptos_impuestos_y_relaciones",
+    "correos_relaciones_vacias_omitidos_y_csrf_revision_presentes",
+    "busqueda_factura_get_conserva_contexto_y_acepta_misma_empresa_otro_csd",
+    "crear_factura_post_con_confirmacion_teclado_y_sin_doble_envio",
+    "facturada_solo_consulta_vinculo_unico_y_pdf_comercial",
+    "anulada_no_ofrece_conversion_ni_edicion",
+    "acciones_no_autorizadas_no_se_ofrecen",
+    "relacion_guardada_fuera_catalogo_conserva_id_y_folio_al_reabrir",
+    "precio_unitario_cuatro_decimales_visible_en_revision",
+    "lista_con_acciones_visibles_y_filtros_get",
+    "captura_responsive_1440_sin_desbordamiento",
+    "captura_responsive_390_sin_desbordamiento",
+    "sin_solicitudes_externas_ni_errores_javascript"
+  ],
+  "limites": "Vistas y JavaScript reales con datos y envíos ficticios. La misma batería comprueba PDF comercial con Dompdf real; no certifica framework, SQL, PAC ni interfaces productivas."
+}

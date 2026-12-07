@@ -1502,6 +1502,105 @@
         "testCeroCanonicoNoSeReemplaza",
         "testNoInventaImporteSiFaltaElEncabezado"
       ]
+    },
+    {
+      "id": "prefactura_prefacturaacceso",
+      "ejecutor": "ejecutar_phpunit.py",
+      "comprobaciones_esperadas": 8,
+      "fuentes": {
+        "orm/_prefactura_acceso.php": "bd17e636356e705195a066afb29cf67afbd5dab891df15e7a800d7f2ccc432e4"
+      },
+      "clase_phpunit": "prefactura/PrefacturaAccesoTest.php",
+      "casos": [
+        "testSesionRechazaIdentidadesNoEnteras",
+        "testSesionAusenteNiegaTodoSinConsultar",
+        "testSoloReconoceAccionesPermitidasYNoTimbrado",
+        "testReconsultaRevocacionEnCadaOperacion",
+        "testPermisoPrefacturaNoConcedeAltaFactura",
+        "testPermisoFacturaSeVerificaEnSeccionCorrecta",
+        "testAccionDesconocidaSeNiegaInclusoConRespuestaPermisiva",
+        "testFalloAlVerificarPermisoNoSeConvierteEnAutorizacion"
+      ],
+      "limites": "Contratos unitarios aislados con datos ficticios; la integración SQL, modelos nativos y navegador se acreditan por separado."
+    },
+    {
+      "id": "prefactura_controladorprefactura",
+      "ejecutor": "ejecutar_phpunit.py",
+      "comprobaciones_esperadas": 13,
+      "fuentes": {
+        "controllers/controlador_fc_prefactura.php": "5276b64310c51bab8eb8b4aab98fb42e58e04ee1a07ee24507f68ed7c1b055b2"
+      },
+      "clase_phpunit": "prefactura/ControladorPrefacturaTest.php",
+      "casos": [
+        "testAltaPorGetNoEscribe",
+        "testAltaSinCsrfNoEscribe",
+        "testAltaCsrfDeOtroFormularioNoEscribe",
+        "testAltaEnvuelveSoloCapturaSinMetadatosDeAutoridad",
+        "testRevisionAusenteDetieneModificacionAntesDeServicio",
+        "testConflictoConservaLaCapturaYNoInventaExito",
+        "testErrorSqlNoExponeDetallesPrivados",
+        "testCrearFacturaPorGetNoEscribe",
+        "testVincularSinCsrfNoEscribe",
+        "testFormularioTruncadoNoSeGuarda",
+        "testConteoDePartidasDistintoDetieneCapturaParcial",
+        "testCapturaExcesivaNoSeRetieneEnSesionNiEnVista",
+        "testUrlRechazaTimbradoYNoHeredaOperacionesFiscales"
+      ],
+      "limites": "Contratos unitarios aislados con datos ficticios; la integración SQL, modelos nativos y navegador se acreditan por separado."
+    },
+    {
+      "id": "prefactura_prefacturadatos",
+      "ejecutor": "ejecutar_phpunit.py",
+      "comprobaciones_esperadas": 21,
+      "fuentes": {
+        "orm/_prefactura.php": "847b1bc5e175a781b2c39dbf4511a6f871094ceb9e02d215079336d225e15d44"
+      },
+      "clase_phpunit": "prefactura/PrefacturaDatosTest.php",
+      "casos": [
+        "testCalculaTotalesDesdeCantidadesYPrecioCapturados",
+        "testPrecioCatalogoYDescripcionSePrecarganSinImponerlos",
+        "testAritmeticaDecimalNoIntroduceErrorBinario",
+        "testImpuestoSeRedondeaUnaSolaVezEnLaPrecisionFinal",
+        "testRechazaTotalesAutoritativosRecibidosDelCliente",
+        "testRechazaUuidOFolioInyectadoEnCabecera",
+        "testRechazaProductoAusenteDelCatalogoVigente",
+        "testRechazaDescuentoMayorAlImporte",
+        "testNetoSinObjetoImpuestoNoAgregaIvaPorDefecto",
+        "testExentoConservaClasificacionSinCobrarIva",
+        "testNoPermiteRetencionExenta",
+        "testCorreosSeValidanYSeEliminanDuplicados",
+        "testDiferidoExigeFormaPorDefinir",
+        "testPublicoGeneralExigeInformacionGlobalReal",
+        "testGlobalMensualConservaPeriodoCapturado",
+        "testRelacionCfdiExigeMismoEmisorYReceptor",
+        "testRecapturaNoExponeSnapshotNiTotalesComoDatosEditables",
+        "testFechaInexistenteNoSeNormalizaSilenciosamente",
+        "testPrecioIndividualVigenteTienePrioridadYRespetaSuFin",
+        "testPrecioCapturadoExplicitamenteNoSeReemplazaPorPromocion",
+        "testImportesExponentesNegativosOSeparadosSeRechazan"
+      ],
+      "limites": "Contratos unitarios aislados con datos ficticios; la integración SQL, modelos nativos y navegador se acreditan por separado."
+    },
+    {
+      "id": "prefactura_prefacturabajafactura",
+      "ejecutor": "ejecutar_phpunit.py",
+      "comprobaciones_esperadas": 8,
+      "fuentes": {
+        "orm/_prefactura_baja_factura.php": "77915d76cf1cdfe5b9a7baa3fb064825d9e74088cfea7d3f9b01cd8f7f5d729d",
+        "orm/fc_factura.php": "630ea463f90cee72146e9b2ee9769cba1431bf0e90addbfeaf10805d0b1408b6"
+      },
+      "clase_phpunit": "prefactura/PrefacturaBajaFacturaTest.php",
+      "casos": [
+        "testInterfazSinModuloDelegaSinCambiarSuTransaccion",
+        "testVinculadaNiegaAntesDeEjecutarEliminacionDeHijos",
+        "testSinVinculoBloqueaAntesDeEliminarYConfirmaSoloSuTransaccion",
+        "testExcepcionRevierteTransaccionPropia",
+        "testErrorLegacyRevierteSinDeclararExito",
+        "testTransaccionAjenaSeConservaTrasFallo",
+        "testMotorNoTransaccionalNiegaSinEjecutarCallback",
+        "testAutocommitDesactivadoNoIniciaNiEjecutaBaja"
+      ],
+      "limites": "Contratos unitarios aislados con datos ficticios; la integración SQL, modelos nativos y navegador se acreditan por separado."
     }
   ],
   "suites_complementarias": [
@@ -1763,6 +1862,14 @@
       "ejecutor": "pruebas/autorizacion_excepcional/ejecutar.py",
       "obligatoria_antes_commit": true,
       "casos": 35
+    },
+    {
+      "id": "prefactura_integracion",
+      "tipo": "sql_aislado_con_modelos_nativos_sin_pac",
+      "registro": "pruebas/prefactura_integracion/registro.json",
+      "ejecutor": "pruebas/prefactura_integracion/ejecutar.py",
+      "obligatoria_antes_commit": true,
+      "casos": 23
     }
   ]
 }
