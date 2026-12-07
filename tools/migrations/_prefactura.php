@@ -180,7 +180,7 @@ final class PrefacturaMigracion
         foreach($checks as $check)if(isset($check['ENFORCED'])&&$check['ENFORCED']!=='YES')throw new RuntimeException('Una restricción CHECK no está habilitada.');
         foreach(['fc_prefactura'=>['json_validcaptura','revision>0',"estadoin'borrador','facturada','anulada'"],
             'fc_prefactura_factura'=>["origenin'creada','vinculada'"]] as $tabla=>$reglas) {
-            $reales=array_map(static fn($c)=>preg_replace('/[`\s()]/','',preg_replace("/_(utf8mb4|utf8mb3|utf8|latin1)(?=')/",'',strtolower($c['CHECK_CLAUSE']))),
+            $reales=array_map(static fn($c)=>self::normalizarCheck($c['CHECK_CLAUSE']),
                 array_filter($checks,static fn($c)=>$c['TABLE_NAME']===$tabla));
             foreach($reglas as $regla)if(!in_array($regla,$reales,true))throw new RuntimeException('Falta una restricción de prefactura: '.$tabla);
         }
@@ -191,6 +191,14 @@ final class PrefacturaMigracion
             $fks=self::filas($pdo,'SELECT k.COLUMN_NAME,k.REFERENCED_TABLE_NAME,k.REFERENCED_COLUMN_NAME,r.DELETE_RULE FROM information_schema.KEY_COLUMN_USAGE k INNER JOIN information_schema.REFERENTIAL_CONSTRAINTS r ON r.CONSTRAINT_SCHEMA=k.CONSTRAINT_SCHEMA AND r.CONSTRAINT_NAME=k.CONSTRAINT_NAME AND r.TABLE_NAME=k.TABLE_NAME WHERE k.TABLE_SCHEMA=DATABASE() AND k.TABLE_NAME=? AND k.REFERENCED_TABLE_NAME IS NOT NULL',[$tabla]);
             foreach($refs as $campo=>$padre)if(count(array_filter($fks,static fn($f)=>$f['COLUMN_NAME']===$campo&&$f['REFERENCED_TABLE_NAME']===$padre&&$f['REFERENCED_COLUMN_NAME']==='id'&&in_array($f['DELETE_RULE'],['RESTRICT','NO ACTION'],true)))!==1)throw new RuntimeException('Relación referencial incompatible: '.$tabla.'.'.$campo);
         }
+    }
+
+    /** MySQL puede escapar las comillas del CHECK al consultar information_schema. */
+    private static function normalizarCheck(string $clausula): string
+    {
+        $clausula = str_replace("\\'", "'", strtolower($clausula));
+        $clausula = preg_replace("/_(utf8mb4|utf8mb3|utf8|latin1)(?=')/", '', $clausula);
+        return preg_replace('/[`\\s()]/', '', $clausula);
     }
 
     private static function grupos(array $grupos): array

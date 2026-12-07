@@ -1601,6 +1601,21 @@
         "testAutocommitDesactivadoNoIniciaNiEjecutaBaja"
       ],
       "limites": "Contratos unitarios aislados con datos ficticios; la integración SQL, modelos nativos y navegador se acreditan por separado."
+    },
+    {
+      "id": "prefactura_esquema_mysql",
+      "ejecutor": "ejecutar_phpunit.py",
+      "comprobaciones_esperadas": 3,
+      "fuentes": {
+        "tools/migrations/_prefactura.php": "c9dc3af8ea9987ff59e85ac316c22cd4331ce2bb150cc40efd8395a34f4d42ef"
+      },
+      "limites": "Normalización del metadato CHECK; no sustituye validación nativa de restricciones.",
+      "clase_phpunit": "prefactura/PrefacturaEsquemaTest.php",
+      "casos": [
+        "testCheckMariaDbConservaSuSemantica",
+        "testCheckMysqlConPrefijoYComillasEscapadas",
+        "testNormalizarNoAceptaOtraRegla"
+      ]
     }
   ],
   "suites_complementarias": [
