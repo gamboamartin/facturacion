@@ -1,0 +1,55 @@
+{
+  "id": "encripta_satis",
+  "tipo": "contrato_integracion_sin_bd",
+  "paquete": "gamboa.martin/encripta",
+  "version": "v6.8.0",
+  "referencia": "7521e894206fb55b8bd651e80ccebb2ad80bb740",
+  "casos_previstos": 25,
+  "casos": [
+    "superficie_publica_y_tipos",
+    "constructor_default_sintetico",
+    "vector_vacio_aes256cbc",
+    "vector_texto_aes256cbc",
+    "roundtrip_unicode",
+    "roundtrip_binario",
+    "roundtrip_bloques_y_espacios",
+    "constructor_parametros_prevalecen",
+    "constructor_fallback_parcial",
+    "deshabilitado_conserva_valor",
+    "deshabilitado_vacio",
+    "md5_texto_original",
+    "md5_vacio_original",
+    "md5_unicode_original",
+    "descifrar_texto_vacio_error",
+    "descifrar_no_base64_error",
+    "descifrar_bloque_truncado_error",
+    "cifrado_determinista_iv_fijo",
+    "entrada_no_muta",
+    "cifrar_error_previo_propaga",
+    "descifrar_error_previo_propaga",
+    "md5_no_borra_error_previo",
+    "deshabilitado_no_borra_error_previo",
+    "dependencias_reales",
+    "aislamiento_configuracion_sintetica"
+  ],
+  "constructor_casos": [
+    "constructor_limpio_completa",
+    "constructor_previo_exit_legacy",
+    "constructor_config_faltante_exit_legacy",
+    "constructor_deshabilitado_completa"
+  ],
+  "casos_totales_previstos": 29,
+  "superficie_publica": [
+    "__construct",
+    "desencripta",
+    "encripta",
+    "encripta_md5"
+  ],
+  "fuentes_sha256": {
+    "gamboa.martin/encripta/src/encriptador.php": "747438d49bca072171ef3984098b1f71b00e891e55f2f4ef18f906b6d142dcac",
+    "gamboa.martin/errores/src/errores.php": "4e307a08c4bea98be8a52a3789cb8f9a18e76c725b4112fc07ba84b2aa4911ad",
+    "gamboa.martin/validacion/src/validacion.php": "8d9d0e656e3f6b4f2e120dce52b5814bb4d7fcb1e81f9d285173942e7f25df0f",
+    "gamboa.martin/validacion/src/_codigos.php": "c23c4bac9433b2d577f0dcceebfa802b9bdbf0a874b81873e858870ec5ad1db0"
+  },
+  "limites": "Cuatro fuentes reales y configuración exclusivamente sintética. No BD/red/PAC/configuración privada; no cambia algoritmo, claves, IV, respuestas, hash MD5 ni datos existentes. No es auditoría criptográfica ni certificación de todos los consumidores."
+}

@@ -4,7 +4,7 @@
         "Read more about it at https://getcomposer.org/doc/01-basic-usage.md#installing-dependencies",
         "This file is @generated automatically"
     ],
-    "content-hash": "0cad2f5d01cadc8f9ff8ccc612dfe769",
+    "content-hash": "04718422af2c363e894ed4afbde2fc3b",
     "packages": [
         {
             "name": "bacon/bacon-qr-code",
@@ -1417,16 +1417,11 @@
         {
             "name": "gamboa.martin/encripta",
             "version": "v6.8.0",
-            "source": {
-                "type": "git",
-                "url": "https://github.com/gamboamartin/encripta.git",
-                "reference": "7521e894206fb55b8bd651e80ccebb2ad80bb740"
-            },
             "dist": {
                 "type": "zip",
-                "url": "https://api.github.com/repos/gamboamartin/encripta/zipball/7521e894206fb55b8bd651e80ccebb2ad80bb740",
+                "url": "https://paquetes.ivitec.mx/dist/gamboa-martin/encripta/gamboa-martin-encripta-7521e894206fb55b8bd651e80ccebb2ad80bb740-zip-117098.zip",
                 "reference": "7521e894206fb55b8bd651e80ccebb2ad80bb740",
-                "shasum": ""
+                "shasum": "80464494e08f30b69ff93c4db782d4f0f13052ce"
             },
             "require": {
                 "ext-openssl": "*",
@@ -1445,7 +1440,6 @@
                     "gamboamartin\\encripta\\": "src/"
                 }
             },
-            "notification-url": "https://packagist.org/downloads/",
             "license": [
                 "GPL-3.0-or-later"
             ],

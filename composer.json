@@ -96,7 +96,8 @@
         "gamboa.martin/compresor",
         "gamboa.martin/validacion",
         "gamboa.martin/calculo",
-        "gamboa.martin/js_base"
+        "gamboa.martin/js_base",
+        "gamboa.martin/encripta"
       ]
     }
   ]
