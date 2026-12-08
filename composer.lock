@@ -4,7 +4,7 @@
         "Read more about it at https://getcomposer.org/doc/01-basic-usage.md#installing-dependencies",
         "This file is @generated automatically"
     ],
-    "content-hash": "e05c7dd2bf6bb1df69b0f502e2b60109",
+    "content-hash": "c94580da41251e295a0575e085417e3a",
     "packages": [
         {
             "name": "bacon/bacon-qr-code",
@@ -984,16 +984,11 @@
         {
             "name": "gamboa.martin/calculo",
             "version": "v5.0.0",
-            "source": {
-                "type": "git",
-                "url": "https://github.com/gamboamartin/calculo.git",
-                "reference": "fa910c793b040fa9af0c038a0f80d33e2cd89bf4"
-            },
             "dist": {
                 "type": "zip",
-                "url": "https://api.github.com/repos/gamboamartin/calculo/zipball/fa910c793b040fa9af0c038a0f80d33e2cd89bf4",
+                "url": "https://paquetes.ivitec.mx/dist/gamboa-martin/calculo/gamboa-martin-calculo-fa910c793b040fa9af0c038a0f80d33e2cd89bf4-zip-caa2e9.zip",
                 "reference": "fa910c793b040fa9af0c038a0f80d33e2cd89bf4",
-                "shasum": ""
+                "shasum": "c46eb2660c889841d1b92b43f00f543214b19c52"
             },
             "require": {
                 "gamboa.martin/errores": "^6.0.0",
@@ -1010,7 +1005,6 @@
                     "gamboamartin\\calculo\\": "src/"
                 }
             },
-            "notification-url": "https://packagist.org/downloads/",
             "license": [
                 "GPL-3.0-or-later"
             ],

@@ -94,7 +94,8 @@
         "gamboa.martin/validaciones",
         "gamboa.martin/base_modelos",
         "gamboa.martin/compresor",
-        "gamboa.martin/validacion"
+        "gamboa.martin/validacion",
+        "gamboa.martin/calculo"
       ]
     }
   ]

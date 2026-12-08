@@ -2165,6 +2165,14 @@
       "ejecutor": "pruebas/validacion_satis/ejecutar.py",
       "obligatoria_antes_commit": true,
       "casos": 43
+    },
+    {
+      "id": "calculo_satis",
+      "tipo": "contrato_integracion_sin_bd",
+      "registro": "pruebas/calculo_satis/registro.json",
+      "ejecutor": "pruebas/calculo_satis/ejecutar.py",
+      "obligatoria_antes_commit": true,
+      "casos": 36
     }
   ]
 }
