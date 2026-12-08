@@ -47,6 +47,14 @@
             <div class="col-md-12">
                 <div class="widget widget-box box-container widget-mylistings">
                     <h2>Archivos del comprobante</h2>
+                    <?php $evidenciasPrefacturaUrl=method_exists($controlador,'enlace_adjuntos_prefactura')?$controlador->enlace_adjuntos_prefactura():''; ?>
+                    <?php if ($evidenciasPrefacturaUrl !== ''): ?>
+                    <aside class="fc-task-empty" aria-label="Evidencias de la revisión">
+                        <strong>Evidencias de la prefactura</strong>
+                        <p>Los soportes de revisión se conservan en su expediente privado, con su etapa e historial.</p>
+                        <a class="btn btn-default" href="<?= htmlspecialchars($evidenciasPrefacturaUrl,ENT_QUOTES|ENT_SUBSTITUTE,'UTF-8') ?>">Consultar evidencias y adjuntos de la prefactura →</a>
+                    </aside>
+                    <?php endif; ?>
                     <?php if (count($controlador->documentos) === 0) { ?><p class="fc-task-empty">Aún no hay documentos adjuntos.</p><?php } ?>
                     <table class="table table-striped">
                         <thead>

@@ -46,7 +46,7 @@ final class _prefactura_validacion_reglas
             if(!is_array($deps)||!array_is_list($deps)||!is_array($users)||!array_is_list($users)||count($users)>100)throw new InvalidArgumentException('Revisa las dependencias y responsables.',422);
             $regla=$f['regla']??'uno';if(!in_array($regla,['uno','todos'],true))throw new InvalidArgumentException('La regla debe ser uno o todos.',422);
             $etapas[$codigo]=['codigo'=>$codigo,'nombre'=>self::texto($f['nombre']??'',120),'dependencias'=>array_values(array_unique(array_map(self::codigo(...),$deps))),
-                'responsables'=>array_values(array_unique(array_map(static fn($id):int=>self::entero($id),$users))),'regla'=>$regla,'obligatoria'=>self::booleano($f['obligatoria']??true)];
+                'responsables'=>array_values(array_unique(array_map(static fn($id):int=>self::entero($id),$users))),'regla'=>$regla,'obligatoria'=>self::booleano($f['obligatoria']??true),'evidencia'=>self::evidencia($f['evidencia']??[])];
         }
         $color=[];$visitar=function(string $c)use(&$visitar,&$color,$etapas):void{
             if(($color[$c]??0)===1)throw new InvalidArgumentException('Las dependencias contienen un ciclo.',422);
@@ -57,6 +57,15 @@ final class _prefactura_validacion_reglas
         if(!array_filter($etapas,static fn($e)=>$e['obligatoria']))throw new InvalidArgumentException('Debe existir al menos una etapa obligatoria.',422);
         return ['nombre'=>self::texto($d['nombre']??'',150),'empresa_id'=>($d['empresa_id']??'')===''?null:(isset($d['empresa_id'])?self::entero($d['empresa_id']):null),
             'importe_min'=>$min,'importe_max'=>$max,'modo'=>$modo,'permitir_autovalidacion'=>self::booleano($d['permitir_autovalidacion']??false),'etapas'=>array_values($etapas)];
+    }
+    public static function evidencia(mixed $config): array
+    {
+        if(!is_array($config)||array_diff(array_keys($config),['minimo','instrucciones']))throw new InvalidArgumentException('Revisa la configuración de evidencias.',422);
+        $instrucciones=$config['instrucciones']??'';
+        if(!is_string($instrucciones)||!mb_check_encoding($instrucciones,'UTF-8'))throw new InvalidArgumentException('Revisa las instrucciones de evidencia.',422);
+        $instrucciones=str_replace(["\r\n","\r"],"\n",$instrucciones);
+        if(mb_strlen($instrucciones,'UTF-8')>500||preg_match('/[\p{Cc}\p{Cf}]/u',str_replace(["\n","\t"],'',$instrucciones)))throw new InvalidArgumentException('Usa hasta 500 caracteres sin controles en las instrucciones.',422);
+        return ['minimo'=>self::entero($config['minimo']??0,0,20),'instrucciones'=>trim($instrucciones)];
     }
     public static function aplica(array $config, int $empresaId, string $total): bool
     {

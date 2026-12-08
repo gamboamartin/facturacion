@@ -323,8 +323,11 @@ caso_pf('folios_permiso_revocado_y_reversa_preservan_contador',function()use($p)
 });
 require __DIR__.'/validacion_migracion_escenarios.php';
 require __DIR__.'/validacion_escenarios.php';
+require __DIR__.'/evidencia_migracion_escenarios.php';
+require __DIR__.'/evidencia_escenarios.php';
 $clases=[];
 foreach([fc_prefactura::class,_prefactura_acceso::class,
+ \gamboamartin\facturacion\models\_prefactura_evidencia::class,\gamboamartin\facturacion\models\_prefactura_evidencia_archivo::class,
  \gamboamartin\facturacion\models\_prefactura_validacion::class,\gamboamartin\facturacion\models\_prefactura_validacion_reglas::class,
  \gamboamartin\facturacion\models\_prefactura_validacion_documento::class,\gamboamartin\facturacion\models\_prefactura_validacion_guardia::class,
  \gamboamartin\facturacion\models\_prefactura::class,\gamboamartin\facturacion\models\_prefactura_factura::class,

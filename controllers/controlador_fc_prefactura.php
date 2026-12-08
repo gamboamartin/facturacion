@@ -67,7 +67,7 @@ final class controlador_fc_prefactura extends controler
         if ($id !== null) {
             $query['registro_id'] = $id;
         }
-        foreach (['q', 'estado', 'desde', 'hasta', 'pagina', 'limite', 'factura_q'] as $key) {
+        foreach (['q', 'estado', 'desde', 'hasta', 'pagina', 'limite', 'factura_q', 'evidencia_id'] as $key) {
             if (isset($extra[$key]) && is_scalar($extra[$key])) {
                 $query[$key] = (string)$extra[$key];
             }
@@ -91,7 +91,10 @@ final class controlador_fc_prefactura extends controler
 
     private function validaciones(): \gamboamartin\facturacion\models\_prefactura_validacion
     {
-        return new \gamboamartin\facturacion\models\_prefactura_validacion($this->link, _prefactura_acceso::usuario_sesion());
+        return new \gamboamartin\facturacion\models\_prefactura_validacion(
+            $this->link, _prefactura_acceso::usuario_sesion(),
+            fn(string $_): \gamboamartin\facturacion\models\_prefactura_evidencia_archivo =>
+                new \gamboamartin\facturacion\models\_prefactura_evidencia_archivo($this->directorio_evidencias()));
     }
 
     public function procesos_validacion(bool $header = true, bool $ws = false): array
@@ -173,6 +176,11 @@ final class controlador_fc_prefactura extends controler
 
     public function consulta_validacion(bool $header = true, bool $ws = false): array
     {
+        if (isset($_GET['evidencia_id'])) {
+            $this->exigir('consulta_validacion');
+            if (($_SERVER['REQUEST_METHOD'] ?? 'GET') !== 'GET') { throw new RuntimeException('Usa el enlace de descarga.',405); }
+            $this->descargar_evidencia();
+        }
         return $this->leer('consulta_validacion', function (): void {
             // El identificador corresponde a una solicitud; no se consulta la prefactura original.
             $id = $this->entero($_GET['registro_id'] ?? null, 'La solicitud');
@@ -217,9 +225,19 @@ final class controlador_fc_prefactura extends controler
                 $id = $this->entero($_POST['solicitud_id'] ?? null, 'La solicitud');
                 $revision = $this->entero($_POST['revision_solicitud'] ?? null, 'La revisión');
                 if ($accion === 'validar_prefactura') {
-                    $etapa = $_POST['etapa'] ?? null; $decision = $_POST['decision'] ?? null; $observaciones = $_POST['observaciones'] ?? '';
-                    if (!is_string($etapa) || !is_string($observaciones) || !in_array($decision,['aprobar','devolver'],true)) { throw new InvalidArgumentException('Revisa la decisión y las observaciones.'); }
-                    $this->validaciones()->resolver($id,$etapa,$decision,$observaciones,$revision);
+                    $op = $_POST['op'] ?? 'resolver';
+                    if ($op === 'adjuntar_evidencias') {
+                        $etapa = $_POST['etapa'] ?? null;
+                        if (!is_string($etapa)) { throw new InvalidArgumentException('Selecciona la etapa de la evidencia.'); }
+                        $archivos = \gamboamartin\facturacion\models\_prefactura_evidencia_http::archivos($_FILES);
+                        $this->validaciones()->adjuntar_evidencias($id,$etapa,$archivos,$revision,$this->directorio_evidencias());
+                    } elseif ($op === 'retirar_evidencia') {
+                        $this->validaciones()->retirar_evidencia($id,$this->entero($_POST['evidencia_id'] ?? null,'El adjunto'),$revision,$this->directorio_evidencias());
+                    } elseif ($op === 'resolver') {
+                        $etapa = $_POST['etapa'] ?? null; $decision = $_POST['decision'] ?? null; $observaciones = $_POST['observaciones'] ?? '';
+                        if (!is_string($etapa) || !is_string($observaciones) || !in_array($decision,['aprobar','devolver'],true)) { throw new InvalidArgumentException('Revisa la decisión y las observaciones.'); }
+                        $this->validaciones()->resolver($id,$etapa,$decision,$observaciones,$revision);
+                    } else { throw new InvalidArgumentException('La operación sobre la evidencia no es válida.'); }
                 } else {
                     $motivo = $_POST['motivo'] ?? null;
                     if (!is_string($motivo)) { throw new InvalidArgumentException('Indica el motivo de la excepción.'); }
@@ -238,6 +256,39 @@ final class controlador_fc_prefactura extends controler
             header('Location: '.$this->url_prefactura('mis_validaciones'),true,303); exit;
         }
         return $this->prefactura_config;
+    }
+
+    private function directorio_evidencias(): string
+    {
+        $config = new \config\generales();
+        return \gamboamartin\facturacion\models\_prefactura_evidencia_http::directorio(
+            (string)$config->path_base, $config->path_evidencias_prefactura ?? null);
+    }
+
+    /** Descarga autorizada: los archivos privados nunca reciben una URL pública. */
+    private function descargar_evidencia(): never
+    {
+        try {
+            $archivo = $this->validaciones()->descargar_evidencia(
+                $this->entero($_GET['registro_id'] ?? null,'La solicitud'),
+                $this->entero($_GET['evidencia_id'] ?? null,'El adjunto'), $this->directorio_evidencias());
+            $stream = fopen($archivo['ruta'],'rb');
+            if ($stream === false) { throw new RuntimeException('El archivo no está disponible.',404); }
+            while (ob_get_level() > 0) { ob_end_clean(); }
+            header('Content-Type: application/octet-stream');
+            header('Content-Disposition: '.\gamboamartin\facturacion\models\_prefactura_evidencia_http::disposicion($archivo['nombre']));
+            header('Content-Length: '.(string)$archivo['tamano']);
+            header('Cache-Control: private, no-store');
+            header('X-Content-Type-Options: nosniff');
+            header('Content-Security-Policy: sandbox');
+            fpassthru($stream);fclose($stream);exit;
+        } catch (Throwable $error) {
+            $code=(int)$error->getCode();while (ob_get_level() > 0) { ob_end_clean(); }http_response_code(in_array($code,[403,404,409,422],true)?$code:500);
+            header('Content-Type: text/plain; charset=utf-8');
+            header('Cache-Control: private, no-store');
+            header('X-Content-Type-Options: nosniff');
+            exit($code===403?'No tienes acceso a este adjunto.':'No se pudo descargar la evidencia. Vuelve a abrir la revisión.');
+        }
     }
 
     public function lista(bool $header = true, bool $ws = false): array|stdClass

@@ -60,7 +60,30 @@
     "validacion_excepciones_default_off_y_permiso_especifico",
     "validacion_excepcion_explicita_con_politica_y_auditoria",
     "validacion_fallo_auditoria_revierte_proceso_y_activacion",
-    "validacion_cambio_prefactura_invalida_con_historial"
+    "validacion_cambio_prefactura_invalida_con_historial",
+    "evidencia_migracion_plan_y_diario_previo_sin_ddl",
+    "evidencia_migracion_aplica_con_intencion_y_resultado_durable",
+    "evidencia_migracion_idempotente_conserva_adjuntos",
+    "evidencia_migracion_rechaza_tipo_homonimo",
+    "evidencia_migracion_rechaza_indice_incompleto",
+    "evidencia_migracion_rechaza_fk_ausente",
+    "evidencia_migracion_preserva_transaccion_ajena",
+    "evidencia_migracion_serializa_instaladores",
+    "evidencia_migracion_rechaza_trigger_no_previsto",
+    "evidencia_migracion_fallo_diario_posterior_no_borra_tabla",
+    "evidencia_historica_opcional_sin_tabla_no_bloquea",
+    "evidencia_minimo_dos_bloquea_sin_decisiones_y_aprueba_al_completar",
+    "evidencia_obligatoria_sin_tabla_falla_cerrada_permite_devolver",
+    "evidencia_upload_exige_origen_http_sin_adaptador_de_laboratorio",
+    "evidencia_revision_obsoleta_y_sin_permiso_no_escriben",
+    "evidencia_duplicada_no_cuenta_dos_veces_ni_deja_archivos",
+    "evidencia_descarga_autorizada_idor_y_dto_privado",
+    "evidencia_retirar_reduce_contador_conserva_original_y_auditoria",
+    "evidencia_regla_todos_congela_adjuntos_tras_primera_decision",
+    "evidencia_limites_veinte_archivos_y_cincuenta_mb_por_envio",
+    "evidencia_fallo_auditoria_compensa_sql_y_archivos",
+    "evidencia_archivo_perdido_o_modificado_impide_aprobar_y_descargar",
+    "evidencia_commit_incierto_conserva_bytes_antes_y_despues_confirmacion"
   ],
   "fuentes": [
     "orm/fc_prefactura.php",
@@ -83,7 +106,12 @@
     "orm/_prefactura_validacion_reglas.php",
     "orm/_prefactura_validacion_guardia.php",
     "tools/migrations/_prefactura_validacion.php",
-    "tools/migrations/sql/fc_prefactura_validacion.sql"
+    "tools/migrations/sql/fc_prefactura_validacion.sql",
+    "orm/_prefactura_evidencia.php",
+    "orm/_prefactura_evidencia_archivo.php",
+    "tools/migrations/_prefactura_evidencia.php",
+    "tools/migrations/prefactura_evidencia.php",
+    "tools/migrations/sql/fc_prefactura_validacion_evidencia.sql"
   ],
   "limites": "Servicio, ACL, migración, SQL y pipeline ORM de factura/partida/impuestos/correos reales con metadata y registros sintéticos, en namespace efímero sin red. No configura interfaces ni emite documentos, consultaPAC ni entrega correo."
 }

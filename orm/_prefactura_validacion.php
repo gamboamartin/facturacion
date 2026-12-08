@@ -10,7 +10,7 @@ final class _prefactura_validacion
 {
     private const TABLAS=['config','proceso','solicitud','decision','evento'];
     private readonly int $usuarioId;
-    public function __construct(private readonly PDO $link,int $usuarioId=0)
+    public function __construct(private readonly PDO $link,int $usuarioId=0,private readonly ?\Closure $crearAlmacen=null)
     { $this->usuarioId=$usuarioId>0?$usuarioId:_prefactura_acceso::usuario_sesion(); }
     public static function disponible(PDO $link):bool
     {
@@ -31,10 +31,10 @@ final class _prefactura_validacion
     private function exigir(bool $ok,string $mensaje,int $codigo=409):void{if(!$ok)throw new RuntimeException($mensaje,$codigo);}
     private function acceso():_prefactura_acceso{return new _prefactura_acceso($this->link,$this->usuarioId);}
     private function instalado():void{$this->exigir(self::disponible($this->link),'El módulo de validaciones no está habilitado.');}
-    private function tx(callable $f):mixed
+    private function tx(callable $f,?callable $alRevertir=null):mixed
     {
         $this->instalado();$this->exigir(!$this->link->inTransaction(),'La operación necesita una transacción propia.');
-        $this->motores_acl();$this->link->beginTransaction();try{$r=$f();$this->link->commit();return $r;}catch(Throwable $e){if($this->link->inTransaction())$this->link->rollBack();throw $e;}
+        $this->motores_acl();$this->link->beginTransaction();try{$r=$f();$this->exigir($this->link->commit(),'No se confirmó guardar la operación.');return $r;}catch(Throwable $e){if($this->link->inTransaction()&&$this->link->rollBack()&&$alRevertir)$alRevertir();throw $e;}
     }
     private function politica(bool $lock=false):array
     {
@@ -121,7 +121,14 @@ final class _prefactura_validacion
     {
         $s=$this->decode($r['snapshot']);$permisos=$this->acceso()->permisos();$decisiones=$this->sql('SELECT d.etapa,d.usuario_id,u.descripcion AS usuario_nombre,d.decision,d.observacion,d.fecha FROM fc_prefactura_validacion_decision d LEFT JOIN adm_usuario u ON u.id=d.usuario_id WHERE d.solicitud_id=? ORDER BY d.id',[$r['id']])->fetchAll(PDO::FETCH_ASSOC);
         foreach($decisiones as&$d)$d['usuario_id']=(int)$d['usuario_id'];unset($d);$etapas=_prefactura_validacion_reglas::etapas($s['proceso']['config'],$decisiones);
-        foreach($etapas as&$e)$e['puede_resolver']=$r['estado']==='en_revision'&&$e['estado']==='pendiente'&&$permisos['validar_prefactura']&&$permisos['consulta_validacion']&&in_array($this->usuarioId,$e['responsables'],true)&&($s['proceso']['config']['permitir_autovalidacion']||$this->usuarioId!==(int)$r['solicitante_id'])&&!in_array($this->usuarioId,array_column($e['decisiones'],'usuario_id'),true);unset($e);
+        $repositorio=new _prefactura_evidencia($this->link);$evidenciasDisponibles=$repositorio->disponible();$archivos=$evidenciasDisponibles?$repositorio->activos((int)$r['id']):[];
+        foreach($etapas as&$e){
+            $e['puede_resolver']=$r['estado']==='en_revision'&&$e['estado']==='pendiente'&&$permisos['validar_prefactura']&&$permisos['consulta_validacion']&&in_array($this->usuarioId,$e['responsables'],true)&&($s['proceso']['config']['permitir_autovalidacion']||$this->usuarioId!==(int)$r['solicitante_id'])&&!in_array($this->usuarioId,array_column($e['decisiones'],'usuario_id'),true);
+            // Una decisión congela los archivos compartidos: todos revisan el mismo expediente.
+            $editable=$e['puede_resolver']&&$e['decisiones']===[];
+            $e['evidencia']=_prefactura_evidencia::resumen($e['evidencia']??[],array_values(array_filter($archivos,static fn($a)=>$a['etapa']===$e['codigo'])),$editable,$evidenciasDisponibles);
+            $e['puede_aprobar']=$e['puede_resolver']&&$e['evidencia']['faltantes']===0;
+        }unset($e);
         $historial=$this->sql('SELECT e.tipo,e.usuario_id,u.descripcion AS usuario_nombre,e.datos,e.fecha FROM fc_prefactura_validacion_evento e LEFT JOIN adm_usuario u ON u.id=e.usuario_id WHERE e.solicitud_id=? ORDER BY e.id',[$r['id']])->fetchAll(PDO::FETCH_ASSOC);foreach($historial as&$h){$h['usuario_id']=(int)$h['usuario_id'];$h['datos']=$this->decode($h['datos']);}unset($h);
         return ['solicitud'=>['id'=>(int)$r['id'],'prefactura_id'=>(int)$r['prefactura_id'],'tipo_documento'=>$r['tipo_documento'],'estado'=>$r['estado'],'revision'=>(int)$r['revision'],'revision_prefactura'=>(int)$r['revision_prefactura'],'huella_prefactura'=>$r['huella_prefactura'],'factura_id'=>$r['factura_id']===null?null:(int)$r['factura_id'],'huella_factura'=>$r['huella_factura'],'solicitante_id'=>(int)$r['solicitante_id'],'proceso'=>$s['proceso']],
             'documento'=>$s['documento'],'etapas'=>$etapas,'historial'=>$historial,'permisos'=>['resolver'=>(bool)array_filter($etapas,static fn($e)=>$e['puede_resolver']),'exceptuar'=>$permisos['validacion_excepcion']&&$this->politica()['permitir_excepciones']&&in_array($r['estado'],['en_revision','devuelta'],true)]];
@@ -145,12 +152,74 @@ final class _prefactura_validacion
     {
         $r=$this->solicitud($id);$this->datos_pf((int)$r['prefactura_id']);$r=$this->solicitud($id,true);$this->exigir((int)$r['revision']===$revision,'La revisión cambió; vuelve a cargarla.');return $r;
     }
-    public function resolver(int $solicitudId,string $etapa,string $decision,string $observacion,int $revision):array
+    public function resolver(int $solicitudId,string $etapa,string $decision,string $observacion,int $revision,string $storageRoot=''):array
     {
         $etapa=_prefactura_validacion_reglas::codigo($etapa);$this->exigir(in_array($decision,['aprobar','devolver'],true),'Selecciona aprobar o devolver.',422);$observacion=_prefactura_validacion_reglas::texto($observacion,500,$decision==='devolver');
-        return $this->tx(function()use($solicitudId,$etapa,$decision,$observacion,$revision){$this->acceso()->exigir('validar_prefactura');$this->acceso()->exigir('consulta_validacion');$this->politica(true);$r=$this->bloquear_solicitud($solicitudId,$revision);$this->exigir($r['estado']==='en_revision','Esta solicitud ya no admite decisiones.');$dto=$this->detalle_interno($r);$e=array_values(array_filter($dto['etapas'],static fn($e)=>$e['codigo']===$etapa));$this->exigir(count($e)===1&&$e[0]['puede_resolver'],'La etapa está bloqueada, ya fue resuelta o no estás autorizado.',403);
+        return $this->tx(function()use($solicitudId,$etapa,$decision,$observacion,$revision,$storageRoot){$this->acceso()->exigir('validar_prefactura');$this->acceso()->exigir('consulta_validacion');$this->politica(true);$r=$this->bloquear_solicitud($solicitudId,$revision);$this->exigir($r['estado']==='en_revision','Esta solicitud ya no admite decisiones.');$dto=$this->detalle_interno($r);$e=array_values(array_filter($dto['etapas'],static fn($e)=>$e['codigo']===$etapa));$this->exigir(count($e)===1&&$e[0]['puede_resolver'],'La etapa está bloqueada, ya fue resuelta o no estás autorizado.',403);
+            if($decision==='aprobar'){
+                $this->exigir($e[0]['evidencia']['faltantes']===0,'Adjunta las evidencias mínimas de esta etapa antes de aprobar.',422);
+                if($e[0]['evidencia']['actuales']>0){
+                    $almacen=$this->almacen_evidencias($storageRoot);
+                    foreach((new _prefactura_evidencia($this->link))->activos($solicitudId)as$archivo)if($archivo['etapa']===$etapa)$this->integridad_evidencia($almacen,$archivo);
+                }
+            }
             $this->sql('INSERT INTO fc_prefactura_validacion_decision(solicitud_id,etapa,usuario_id,decision,observacion) VALUES(?,?,?,?,?)',[$solicitudId,$etapa,$this->usuarioId,$decision,$observacion]);$dto=$this->detalle_interno($r);$estado='aprobada';foreach($dto['etapas']as$e){if($e['estado']==='devuelta'){$estado='devuelta';break;}if($e['obligatoria']&&$e['estado']!=='aprobada')$estado='en_revision';}
             $this->sql('UPDATE fc_prefactura_validacion_solicitud SET estado=?,revision=revision+1 WHERE id=? AND revision=?',[$estado,$solicitudId,$revision]);$this->evento($solicitudId,'decision',['etapa'=>$etapa,'decision'=>$decision,'observacion'=>$observacion,'estado'=>$estado]);return $this->detalle_interno($this->solicitud($solicitudId));});
+    }
+    private function almacen_evidencias(string $storageRoot): _prefactura_evidencia_archivo
+    {
+        $almacen=$this->crearAlmacen?($this->crearAlmacen)($storageRoot):new _prefactura_evidencia_archivo($storageRoot);
+        if(!$almacen instanceof _prefactura_evidencia_archivo)throw new RuntimeException('El almacén de evidencias no es válido.');
+        return $almacen;
+    }
+    private function etapa_evidencias(array $r,string $etapa): array
+    {
+        $dto=$this->detalle_interno($r);$filas=array_values(array_filter($dto['etapas'],static fn($e)=>$e['codigo']===$etapa));
+        $this->exigir(count($filas)===1&&$filas[0]['puede_resolver']&&$filas[0]['decisiones']===[],'Esta etapa no permite modificar evidencias o no estás autorizado.',403);
+        $this->exigir($filas[0]['evidencia']['disponible'],'El almacén de evidencias no está habilitado en esta interfaz.');
+        return $filas[0];
+    }
+    public function adjuntar_evidencias(int $solicitudId,string $etapa,array $archivos,int $revision,string $storageRoot): array
+    {
+        $etapa=_prefactura_validacion_reglas::codigo($etapa);
+        $this->exigir(array_is_list($archivos)&&count($archivos)>0&&count($archivos)<=_prefactura_evidencia_archivo::MAX_ARCHIVOS,'Selecciona entre uno y veinte archivos.',422);
+        $almacen=null;$creados=[];$cuerpoCompletado=false;$rollbackConfirmado=false;
+        try{return $this->tx(function()use($solicitudId,$etapa,$archivos,$revision,$storageRoot,&$almacen,&$creados,&$cuerpoCompletado){
+            $this->acceso()->exigir('validar_prefactura');$this->acceso()->exigir('consulta_validacion');$this->politica(true);$r=$this->bloquear_solicitud($solicitudId,$revision);$e=$this->etapa_evidencias($r,$etapa);
+            $almacen=$this->almacen_evidencias($storageRoot);$repositorio=new _prefactura_evidencia($this->link);$actuales=$repositorio->activos($solicitudId);$hashes=[];
+            foreach($actuales as$a)if($a['etapa']===$etapa)$hashes[$a['sha256']]=true;
+            $nuevos=[];$bytes=0;
+            foreach($archivos as$archivo){$this->exigir(is_array($archivo),'Revisa los archivos seleccionados.',422);$validado=$almacen->validar($archivo);$bytes+=$validado['tamano'];$this->exigir($bytes<=_prefactura_evidencia_archivo::MAX_BYTES_LOTE,'Cada envío admite hasta 50 MB en total.',422);$this->exigir(!isset($hashes[$validado['sha256']]),'Este archivo ya está adjunto en la etapa. No se cuentan duplicados.',422);$hashes[$validado['sha256']]=true;$nuevos[]=$validado;}
+            $this->exigir($e['evidencia']['actuales']+count($nuevos)<=_prefactura_evidencia_archivo::MAX_ARCHIVOS,'Cada etapa admite hasta veinte evidencias activas.',422);
+            $ids=[];
+            foreach($nuevos as$validado){$clave=$almacen->guardar($validado);$creados[]=$clave;$ids[]=$repositorio->agregar($solicitudId,$etapa,$this->usuarioId,$validado,$clave);}
+            $this->sql('UPDATE fc_prefactura_validacion_solicitud SET revision=revision+1 WHERE id=? AND revision=?',[$solicitudId,$revision]);$this->evento($solicitudId,'evidencias_adjuntas',['etapa'=>$etapa,'evidencia_ids'=>$ids,'cantidad'=>count($ids)]);
+            $dto=$this->detalle_interno($this->solicitud($solicitudId));$cuerpoCompletado=true;return $dto;
+        },static function()use(&$rollbackConfirmado):void{$rollbackConfirmado=true;});}catch(Throwable$e){
+            // Una respuesta perdida de COMMIT puede haber confirmado metadatos. Nunca borrar sus bytes.
+            if($almacen&&$rollbackConfirmado&&!$cuerpoCompletado)foreach($creados as$clave)$almacen->compensar($clave);
+            elseif($creados!==[])error_log('Prefactura: archivos privados conservados para conciliación tras confirmación incierta.');
+            throw $e;
+        }
+    }
+    public function retirar_evidencia(int $solicitudId,int $evidenciaId,int $revision,string $storageRoot): array
+    {
+        return $this->tx(function()use($solicitudId,$evidenciaId,$revision,$storageRoot){
+            $this->acceso()->exigir('validar_prefactura');$this->acceso()->exigir('consulta_validacion');$this->politica(true);$r=$this->bloquear_solicitud($solicitudId,$revision);
+            $repositorio=new _prefactura_evidencia($this->link);$this->exigir($repositorio->disponible(),'El almacén de evidencias no está habilitado.');$archivo=$repositorio->obtener($solicitudId,$evidenciaId);$this->etapa_evidencias($r,$archivo['etapa']);
+            $repositorio->retirar($solicitudId,$evidenciaId);$this->sql('UPDATE fc_prefactura_validacion_solicitud SET revision=revision+1 WHERE id=? AND revision=?',[$solicitudId,$revision]);$this->evento($solicitudId,'evidencia_retirada',['etapa'=>$archivo['etapa'],'evidencia_id'=>$evidenciaId]);
+            return $this->detalle_interno($this->solicitud($solicitudId));
+        });
+    }
+    private function integridad_evidencia(_prefactura_evidencia_archivo $almacen,array $archivo): string
+    {
+        $ruta=$almacen->ruta($archivo['clave']);
+        $this->exigir(filesize($ruta)===(int)$archivo['tamano']&&hash_equals($archivo['sha256'],(string)hash_file('sha256',$ruta)),'No se pudo verificar la integridad de la evidencia.');return $ruta;
+    }
+    public function descargar_evidencia(int $solicitudId,int $evidenciaId,string $storageRoot): array
+    {
+        $this->detalle($solicitudId);$repositorio=new _prefactura_evidencia($this->link);$this->exigir($repositorio->disponible(),'El almacén de evidencias no está habilitado.');$archivo=$repositorio->obtener($solicitudId,$evidenciaId);$almacen=$this->almacen_evidencias($storageRoot);$ruta=$this->integridad_evidencia($almacen,$archivo);
+        return ['ruta'=>$ruta,'nombre'=>$archivo['nombre_original'],'mime'=>$archivo['mime'],'tamano'=>(int)$archivo['tamano'],'sha256'=>$archivo['sha256']];
     }
     public function exceptuar(int $solicitudId,string $motivo,int $revision):array
     {

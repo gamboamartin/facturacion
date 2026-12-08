@@ -64,6 +64,19 @@ class controlador_fc_factura extends _base_system_fc
         catch (Throwable) { error_log('No se pudieron preparar los accesos opcionales de prefacturas.'); return []; }
     }
 
+    /** Conserva los soportes de revisión en la prefactura, sin duplicar archivos públicos. */
+    public function enlace_adjuntos_prefactura(): string
+    {
+        try {
+            $enlaces = $this->navegacion_prefactura()->vinculos([(int)$this->registro_id]);
+            $enlace = $enlaces[(int)$this->registro_id] ?? '';
+            return $enlace !== '' ? $enlace.'#pv-adjuntos' : '';
+        } catch (Throwable) {
+            error_log('No se pudo preparar el enlace privado de evidencias de prefactura.');
+            return '';
+        }
+    }
+
     public function get_data(bool $header, bool $ws = false, array $not_actions = array())
     {
         $salida = parent::get_data($header, false, $not_actions);

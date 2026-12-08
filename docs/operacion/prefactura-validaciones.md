@@ -45,3 +45,41 @@ Si una factura vinculada necesita cambios, la nueva solicitud revisa una captura
 ## Verificación
 
 Ejecutar PHPUnit registrado, la integración nativa de Prefactura (incluye migración y circuito), las pruebas de navegador de validaciones y las baterías registradas con sus recursos aislados. No se deben usar documentos productivos ni emitir facturas para estas pruebas. Validar Composer, auditoría y requisitos de plataforma del candidato antes de activar por interfaz.
+
+## Evidencias y adjuntos por etapa
+
+Cada nueva versión de un proceso puede definir el requisito de evidencia de cada etapa:
+
+- **Opcional (mínimo 0):** se puede aprobar sin archivos.
+- **Obligatoria:** indica un mínimo de 1 a 20 archivos. La aprobación se habilita al cumplirlo.
+- **Instrucciones:** explica qué soporte espera el revisor, por ejemplo «Adjunta la orden de compra y la confirmación del cliente».
+
+Guardar crea una versión nueva. Las solicitudes que ya comenzaron conservan su configuración y no reciben requisitos retroactivos. La obligatoriedad de una etapa y la obligatoriedad de sus evidencias son decisiones distintas.
+
+### Operación del revisor
+
+1. Abre **Mis revisiones** y la solicitud asignada.
+2. En su etapa, revisa el contador de evidencias y las instrucciones.
+3. Selecciona o arrastra los archivos, revisa los nombres y pulsa **Adjuntar evidencias**. Seleccionarlos no significa que ya estén guardados.
+4. Descarga los soportes para revisarlos y completa su decisión. La devolución no exige evidencia; conserva su observación obligatoria.
+5. Antes de la primera decisión se pueden retirar adjuntos según permisos. Después de una decisión quedan congelados para conservar lo que revisó cada responsable, incluso si faltan otros responsables por aprobar.
+
+Se admiten fotografías JPG, PNG y WebP, PDF, documentos Word DOC/DOCX, Excel XLS/XLSX y correos EML/MSG. No se admite cualquier archivo cambiándole el nombre: el servidor comprueba su contenido. No se admiten documentos con macros, cifrados o contenedores no compatibles.
+
+Límites: 20 archivos activos por etapa, 20 MiB por archivo y 50 MiB por envío. Se pueden realizar varios envíos antes de resolver la etapa. Los archivos idénticos no cuentan como evidencia adicional. Un intento incompleto o fallido no debe dejar aprobaciones ni adjuntos contados a medias.
+
+### Consulta y conservación
+
+Los adjuntos aparecen en la revisión y en el resumen de validación de la prefactura. La pantalla de adjuntos de una factura vinculada incluye un acceso a su expediente, cuando el usuario tiene permiso sobre la prefactura. No se duplican los soportes en una carpeta pública. El acceso a un enlace de descarga se vuelve a autorizar en cada petición.
+
+Retirar un archivo lo excluye del mínimo y registra el movimiento; su conservación física permite mantener la auditoría. Cambiar la prefactura invalida la revisión anterior según las reglas existentes. Los archivos anteriores permanecen en su solicitud histórica y no se consideran automáticamente evidencia de una nueva captura.
+
+### Instalación por interfaz
+
+La ampliación es optativa: `tools/migrations/prefactura_evidencia.php` presenta primero un plan y crea únicamente `fc_prefactura_validacion_evidencia` al aplicar. No concede acciones nuevas ni cambia permisos existentes. Una regla que exige evidencia falla de forma cerrada si falta su instalación; las reglas históricas sin evidencias siguen siendo opcionales.
+
+El almacenamiento debe estar **fuera de la raíz web**, separado por interfaz. Se puede indicar una ruta absoluta privada mediante `config\generales::$path_evidencias_prefactura`. Si no se configura, se usa `/var/lib/facturacion/<identificador de la ruta de la interfaz>/evidencias`. El operador crea el directorio y concede acceso únicamente al servicio PHP de esa interfaz. Deben respaldarse tanto la tabla como los archivos privados; el respaldo de la aplicación pública no los incluye.
+
+Los límites de PHP y del servidor web deben aceptar el tamaño anunciado en la pantalla. El despliegue ajusta solo la interfaz autorizada, conserva las reglas de acceso y no ejecuta timbrados ni envía correos como prueba.
+
+Ante una confirmación de base de datos incierta, se conservan los archivos privados para conciliación administrativa; no deben eliminarse automáticamente. El diario de evidencias y la base de datos permiten determinar qué archivos pertenecen a una operación confirmada.

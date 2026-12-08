@@ -1,0 +1,29 @@
+{
+  "casos": [
+    "configuracion_evidencia_minimo_y_checklist",
+    "busqueda_responsable_y_seleccion_sin_ctrl",
+    "seleccion_con_teclado",
+    "opcional_obligatoria_minimo_y_resumen",
+    "limite_minimo_veinte",
+    "configuracion_versionada_e_instrucciones",
+    "agregar_quitar_etapas_con_evidencia",
+    "resumir_expandir_sin_perder_datos",
+    "etapa_nueva_abierta_con_foco_en_modo_compacto",
+    "error_nativo_abre_etapa_y_enfoca_campo",
+    "faltantes_bloquean_solo_aprobacion",
+    "subida_post_csrf_revision",
+    "seleccion_multiple_pdf_correo",
+    "retirar_seleccion_antes_subir",
+    "formato_no_admitido_conserva_validos",
+    "arrastrar_archivos",
+    "limite_veinte_mb_por_archivo",
+    "limite_cincuenta_mb_por_envio",
+    "estado_envio_y_doble_click_protegido",
+    "evidencia_completa_descarga_y_retiro_autorizado",
+    "consulta_sin_permisos_no_subir_retirar_decidir",
+    "adjuntos_integrados_resumen_prefactura",
+    "snapshot_anterior_no_requiere_evidencia",
+    "configuracion_y_revision_sin_desbordamiento_movil"
+  ],
+  "limites": "Vistas y JavaScript reales, datos y archivos ficticios. Sin envío al servidor, sin configuración privada, SQL ni PAC."
+}

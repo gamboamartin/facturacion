@@ -1710,6 +1710,51 @@
         "views/fc_prefactura/_validacion_resumen.php": "9a7ed92a00f83e91ae7c8a7dc9e46e1efc5a2353c5604ffbd7bda36b93b81b59"
       },
       "limites": "Render PHP con datos ficticios; integración SQL separada, sin decisiones productivas."
+    },
+    {
+      "id": "prefactura_evidencia_archivo",
+      "ejecutor": "ejecutar_phpunit.py",
+      "comprobaciones_esperadas": 13,
+      "clase_phpunit": "prefactura_evidencia/PrefacturaEvidenciaArchivoTest.php",
+      "casos": [
+        "testNombresInvalidosNoSeConviertenEnRutas",
+        "testUploadRealSeExigeSinAdaptadorExplicito",
+        "testPdfImagenYCorreoValidosGeneranMetadatosReales",
+        "testExtensionYContenidoDebenCorresponder",
+        "testArchivosVaciosParcialesOTamanoDeclaradoFalsoSeRechazan",
+        "testLimiteRealDeArchivoSeCompruebaAntesDeLeerContenido",
+        "testOfficeWordYExcelSinMacrosSeAceptan",
+        "testOfficeConMacrosEmbebidosOTraversalSeRechaza",
+        "testAlmacenGuardaOpacoYCompensaSoloArchivoCreado",
+        "testAlmacenRechazaRutasYClavesOSymlinks",
+        "testConfiguracionHistoricaEsOpcionalYMinimosSeValidan",
+        "testInstruccionesMultilineaSeConservanSinAceptarControles",
+        "testDtoCuentaMinimosSinExponerClavesRutasOHashes"
+      ],
+      "fuentes": {
+        "orm/_prefactura_evidencia_archivo.php": "8237b1ce9f183ecefe37652612312551b16422b639d4b3a7e670f2924096e7ea",
+        "orm/_prefactura_evidencia.php": "f740e3c21a6442d646be04b11a620d08cf8f0718375f3140a7d7ca55d7741c23",
+        "orm/_prefactura_validacion_reglas.php": "4b60124df232de540297be9b72350d176e9749d0a8f868170260dbe6afc96321"
+      },
+      "limites": "Archivos y datos sintéticos locales, sin producción ni operaciones fiscales. SQL y navegador se comprueban por separado."
+    },
+    {
+      "id": "prefactura_evidencia_http",
+      "ejecutor": "ejecutar_phpunit.py",
+      "comprobaciones_esperadas": 5,
+      "clase_phpunit": "prefactura_evidencia_http/EvidenciaHttpTest.php",
+      "casos": [
+        "testMultipartCompletoConservaArchivosSinConfiarEnTipoDelNavegador",
+        "testMultipartTruncadoAnidadoOMayorAlLimiteSeRechaza",
+        "testErroresDeCargaNoSeConfundenConEvidenciasIntegradas",
+        "testDirectorioDebeExistirYQuedarFueraDeLaRaizPublica",
+        "testNombreDeDescargaImpideInyectarCabecerasYConservaUtf8"
+      ],
+      "fuentes": {
+        "orm/_prefactura_evidencia_http.php": "8672fac086c2ec2eacdcc958869256da174f65e9bbf5bd5272c8088779f995a8",
+        "controllers/controlador_fc_prefactura.php": "54bda5d027bb6cd27ce8ba585da9a6d9881ab256beebf90c73074e90e8801779"
+      },
+      "limites": "Archivos y datos sintéticos locales, sin producción ni operaciones fiscales. SQL y navegador se comprueban por separado."
     }
   ],
   "suites_complementarias": [
