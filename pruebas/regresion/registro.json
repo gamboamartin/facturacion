@@ -2173,6 +2173,14 @@
       "ejecutor": "pruebas/calculo_satis/ejecutar.py",
       "obligatoria_antes_commit": true,
       "casos": 36
+    },
+    {
+      "id": "js_base_satis",
+      "tipo": "contrato_integracion_sin_bd_y_navegador",
+      "registro": "pruebas/js_base_satis/registro.json",
+      "ejecutor": "pruebas/js_base_satis/ejecutar.py",
+      "obligatoria_antes_commit": true,
+      "casos": 41
     }
   ]
 }

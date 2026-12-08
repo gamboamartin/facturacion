@@ -4,7 +4,7 @@
         "Read more about it at https://getcomposer.org/doc/01-basic-usage.md#installing-dependencies",
         "This file is @generated automatically"
     ],
-    "content-hash": "c94580da41251e295a0575e085417e3a",
+    "content-hash": "0cad2f5d01cadc8f9ff8ccc612dfe769",
     "packages": [
         {
             "name": "bacon/bacon-qr-code",
@@ -1504,16 +1504,11 @@
         {
             "name": "gamboa.martin/js_base",
             "version": "v5.3.0",
-            "source": {
-                "type": "git",
-                "url": "https://github.com/gamboamartin/js_base.git",
-                "reference": "6c863300d9b900edb35476650a882f97e613db06"
-            },
             "dist": {
                 "type": "zip",
-                "url": "https://api.github.com/repos/gamboamartin/js_base/zipball/6c863300d9b900edb35476650a882f97e613db06",
+                "url": "https://paquetes.ivitec.mx/dist/gamboa-martin/js_base/gamboa-martin-js_base-6c863300d9b900edb35476650a882f97e613db06-zip-3c1098.zip",
                 "reference": "6c863300d9b900edb35476650a882f97e613db06",
-                "shasum": ""
+                "shasum": "938dff15bc43b90fac39bcdecc425c067ab8098b"
             },
             "require": {
                 "gamboa.martin/errores": "^6.0.0",
@@ -1531,7 +1526,6 @@
                     "gamboamartin\\js_base\\eventos\\": "src/eventos"
                 }
             },
-            "notification-url": "https://packagist.org/downloads/",
             "license": [
                 "GPL-3.0-or-later"
             ],
