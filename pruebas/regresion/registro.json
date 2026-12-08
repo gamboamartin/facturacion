@@ -1374,15 +1374,16 @@
     {
       "id": "pdf_controlador_complemento_dispatch",
       "ejecutor": "ejecutar_phpunit.py",
-      "comprobaciones_esperadas": 4,
+      "comprobaciones_esperadas": 5,
       "fuentes": {
-        "controllers/controlador_fc_complemento_pago.php": "4b9f00df85af0712702a37d21546c04c91b040f8c68293a864a4cbdc58a6089e",
-        "orm/_formato_pdf_complemento.php": "e6f98163e4ac1098e003aea45fde5dd153772f41990b2f57889615da79b74ae4"
+        "controllers/controlador_fc_complemento_pago.php": "85ae4dedc37f472177532606677701d9ba5bd302bb95e6b3eb7ce7ce21f09de1",
+        "orm/_formato_pdf_complemento.php": "4fbb52050c692b6377701e9344266b17e71a46631c125afd9f0ff1bd93ba4eda"
       },
       "limites": "Método real del controlador con padre/renderizador simulados; acredita dispatch y banderas, no renderer PDF real, BD ni envío. Estándar se detiene explícitamente al llegar a datos_reporte para impedir exit/Dompdf.",
       "clase_phpunit": "pdf_controlador_cp/GeneraPdfComplementoTest.php",
       "casos": [
         "testFinarqDelegaAlPadreConTodasLasBanderasSinReporteDompdf",
+        "testIvitecDelegaLaDescargaIndividualAlFormatoConfiguradoSinDompdf",
         "testEstandarConservaLaRutaDatosReporteAnterior",
         "testAguabanConservaElRenderizadorPersonalizado",
         "testGuardarSinDescargaConservaLaDelegacionComunParaCadaFormato"
