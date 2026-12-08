@@ -2189,6 +2189,14 @@
       "ejecutor": "pruebas/encripta_satis/ejecutar.py",
       "obligatoria_antes_commit": true,
       "casos": 29
+    },
+    {
+      "id": "where_satis",
+      "tipo": "contrato_integracion_sin_bd",
+      "registro": "pruebas/where_satis/registro.json",
+      "ejecutor": "pruebas/where_satis/ejecutar.py",
+      "obligatoria_antes_commit": true,
+      "casos": 43
     }
   ]
 }

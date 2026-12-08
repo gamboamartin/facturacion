@@ -97,7 +97,8 @@
         "gamboa.martin/validacion",
         "gamboa.martin/calculo",
         "gamboa.martin/js_base",
-        "gamboa.martin/encripta"
+        "gamboa.martin/encripta",
+        "gamboa.martin/where"
       ]
     }
   ]

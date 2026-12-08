@@ -4,7 +4,7 @@
         "Read more about it at https://getcomposer.org/doc/01-basic-usage.md#installing-dependencies",
         "This file is @generated automatically"
     ],
-    "content-hash": "04718422af2c363e894ed4afbde2fc3b",
+    "content-hash": "d0b7163aa03ee67ccb0efa91a04714e7",
     "packages": [
         {
             "name": "bacon/bacon-qr-code",
@@ -2272,16 +2272,11 @@
         {
             "name": "gamboa.martin/where",
             "version": "v3.5.1",
-            "source": {
-                "type": "git",
-                "url": "https://github.com/gamboamartin/where.git",
-                "reference": "2d072cc51fa56d1e79868001abb8f717a0edf03f"
-            },
             "dist": {
                 "type": "zip",
-                "url": "https://api.github.com/repos/gamboamartin/where/zipball/2d072cc51fa56d1e79868001abb8f717a0edf03f",
+                "url": "https://paquetes.ivitec.mx/dist/gamboa-martin/where/gamboa-martin-where-2d072cc51fa56d1e79868001abb8f717a0edf03f-zip-612c0f.zip",
                 "reference": "2d072cc51fa56d1e79868001abb8f717a0edf03f",
-                "shasum": ""
+                "shasum": "608209350738adad8274b72234eda8fbd4cc1adc"
             },
             "require": {
                 "gamboa.martin/sql": "^v1.0.0",
@@ -2300,7 +2295,6 @@
                     "gamboamartin\\where\\": "src"
                 }
             },
-            "notification-url": "https://packagist.org/downloads/",
             "license": [
                 "GPL-3.0-or-later"
             ],
