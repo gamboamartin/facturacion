@@ -13,15 +13,138 @@ use gamboamartin\facturacion\models\adm_usuario;
 
 class controlador_adm_usuario extends \gamboamartin\acl\controllers\controlador_adm_usuario
 {
+    public array $seguridad_usuario = [];
+    public array $seguridad_lista = [];
     public function __construct(\PDO $link, \gamboamartin\template_1\html $html = new \gamboamartin\template_1\html(),
                                 stdClass $paths_conf = new stdClass())
     {
-        parent::__construct(link: $link, html: $html, paths_conf: $paths_conf);
+        $moderna = \gamboamartin\facturacion\models\_seguridad_experiencia::habilitada();
+        $reservados=[];
+        if ($moderna) {
+            \gamboamartin\facturacion\models\_seguridad_usuario_formulario::limpiar_sesion();
+            foreach (['password','csrf','seguridad_formulario'] as $key) {
+                if (array_key_exists($key,$_POST)) { $reservados[$key]=$_POST[$key];unset($_POST[$key]); }
+            }
+        }
+        try { parent::__construct(link: $link, html: $html, paths_conf: $paths_conf); }
+        finally {
+            if ($moderna) { $_POST=array_replace($_POST,$reservados);\gamboamartin\facturacion\models\_seguridad_usuario_formulario::limpiar_sesion(); }
+        }
         if (!errores::$error) {
             $campos_view = $this->modelo->campos_view;
             $this->modelo = new adm_usuario(link: $link);
             $this->modelo->campos_view = $campos_view;
         }
+    }
+
+
+    public function lista(bool $header, bool $ws = false): array
+    {
+        $resultado = parent::lista($header, $ws);
+        if (\gamboamartin\errores\errores::$error || !\gamboamartin\facturacion\models\_seguridad_experiencia::habilitada()) {
+            return $resultado;
+        }
+        $acceso = new \gamboamartin\facturacion\models\_seguridad_experiencia($this->link);
+        $acceso->exigir('adm_usuario', 'lista');
+        $urls = [];
+        foreach (['usuarios' => ['adm_usuario', 'lista'], 'grupos' => ['adm_grupo', 'lista'],
+                  'nuevo_usuario' => ['adm_usuario', 'alta'], 'nuevo_grupo' => ['adm_grupo', 'alta']] as $key => [$seccion, $accion]) {
+            $urls[$key] = $acceso->puede($seccion, $accion) ? $this->url_seguridad($seccion, $accion) : '';
+        }
+        $this->seguridad_lista = ['activo' => true, 'tipo' => 'usuarios', 'urls' => $urls];
+        return $resultado;
+    }
+    public function alta(bool $header, bool $ws = false): array|string
+    {
+        $resultado=parent::alta($header,$ws);
+        if (!errores::$error && \gamboamartin\facturacion\models\_seguridad_experiencia::habilitada()) {
+            $this->preparar_usuario('alta');
+        }
+        return $resultado;
+    }
+
+    private function url_seguridad(string $seccion,string $accion,?int $id=null,array $extra=[]):string
+    {
+        $q=$this->link->prepare('SELECT adm_menu_id FROM adm_seccion WHERE descripcion=? AND status=\'activo\'');$q->execute([$seccion]);$menu=(int)$q->fetchColumn();
+        if($menu<1)return '';
+        return 'index.php?'.http_build_query(['seccion'=>$seccion,'accion'=>$accion,'adm_menu_id'=>$menu,'session_id'=>(string)$this->session_id]+($id?['registro_id'=>$id]:[])+$extra,'','&',PHP_QUERY_RFC3986);
+    }
+    private function preparar_usuario(string $modo):void
+    {
+        $acceso=new \gamboamartin\facturacion\models\_seguridad_experiencia($this->link);$acceso->exigir('adm_usuario',$modo);
+        $data=\gamboamartin\facturacion\models\_seguridad_usuario_formulario::campos($this->inputs,$modo);$data['usuario']['id']=$modo==='modifica'?(int)$this->registro_id:0;
+        $flash=$_SESSION['seguridad_usuario_captura']??null;
+        if(is_array($flash)&&($flash['modo']??'')===$modo&&(int)($flash['id']??0)===$data['usuario']['id']&&(int)($flash['expira']??0)>=time())$data['usuario']=array_replace($data['usuario'],\gamboamartin\facturacion\models\_seguridad_usuario_formulario::sin_secretos($flash['datos']??[]));
+        unset($_SESSION['seguridad_usuario_captura']);
+        $selected=(int)($data['usuario']['adm_grupo_id']??0);
+        if($modo==='alta'&&!$flash&&isset($_GET['grupo_id'])&&is_string($_GET['grupo_id'])&&preg_match('/^[1-9][0-9]*$/D',$_GET['grupo_id']))$selected=(int)$_GET['grupo_id'];
+        $grupos=\gamboamartin\facturacion\models\_seguridad_usuario_formulario::grupos($this->link,$modo==='modifica'?$selected:0);
+        $ids=array_column($grupos,'id');$data['usuario']['adm_grupo_id']=in_array($selected,$ids,true)?(string)$selected:'';$data['usuario']['password']='';
+        $urlUsuarios=$acceso->puede('adm_usuario','lista')?$this->url_seguridad('adm_usuario','lista'):'';
+        $urlGrupos=$acceso->puede('adm_grupo','lista')?$this->url_seguridad('adm_grupo','lista'):'';
+        $this->seguridad_usuario=['habilitado'=>true,'modo'=>$modo,'usuario'=>$data['usuario'],'campos'=>$data['campos'],'grupos'=>$grupos,
+            'csrf'=>\gamboamartin\facturacion\models\_seguridad_usuario_formulario::csrf(),
+            'urls'=>['guardar'=>$this->url_seguridad('adm_usuario',$modo==='alta'?'alta_bd':'modifica_bd',$modo==='modifica'?(int)$this->registro_id:null),
+                'volver'=>$urlUsuarios,'usuarios'=>$urlUsuarios,'grupos'=>$urlGrupos,'permisos_base'=>$acceso->puede('adm_grupo','asigna_permiso')?$this->url_seguridad('adm_grupo','asigna_permiso'):''],
+            'error'=>is_string($_SESSION['seguridad_usuario_error']??null)?$_SESSION['seguridad_usuario_error']:'',
+            'exito'=>is_string($_SESSION['seguridad_usuario_exito']??null)?$_SESSION['seguridad_usuario_exito']:''];
+        unset($_SESSION['seguridad_usuario_error'],$_SESSION['seguridad_usuario_exito']);
+    }
+    public function alta_bd(bool $header,bool $ws=false):array|stdClass
+    {
+        if(!\gamboamartin\facturacion\models\_seguridad_experiencia::habilitada())return parent::alta_bd($header,$ws);
+        return $this->guardar_usuario_seguro('alta',$header,$ws);
+    }
+    public function modifica_bd(bool $header,bool $ws):array|stdClass
+    {
+        if(!\gamboamartin\facturacion\models\_seguridad_experiencia::habilitada())return parent::modifica_bd($header,$ws);
+        return $this->guardar_usuario_seguro('modifica',$header,$ws);
+    }
+    private function guardar_usuario_seguro(string $modo,bool $header,bool $ws):array|stdClass
+    {
+        $post=$_POST;$transaccion=false;$confirmando=false;$destino='';$acceso=new \gamboamartin\facturacion\models\_seguridad_experiencia($this->link);$id=$modo==='modifica'?(int)$this->registro_id:0;
+        try {
+            $acceso->exigir('adm_usuario',$modo==='alta'?'alta_bd':'modifica_bd');
+            if($this->link->inTransaction())throw new \RuntimeException('La operación necesita una transacción propia.');
+            if(!$this->link->beginTransaction())throw new \RuntimeException('No se pudo iniciar la operación.');
+            $transaccion=true;
+            // El controlador nativo detecta esta transacción y no confirma antes de terminar.
+            $_POST=\gamboamartin\facturacion\models\_seguridad_usuario_formulario::validar_post($post,$_SERVER['REQUEST_METHOD']??'GET');
+            \gamboamartin\facturacion\models\_seguridad_usuario_formulario::validar_grupo($this->link,(int)$_POST['adm_grupo_id'],$id);
+            $accionRetorno=$acceso->puede('adm_usuario','modifica')?'modifica':($acceso->puede('adm_usuario','lista')?'lista':$modo);
+            $destino=$this->url_seguridad('adm_usuario',$accionRetorno,$accionRetorno==='modifica'&&$id>0?$id:null);
+            if($destino==='')throw new \RuntimeException('No está disponible la navegación de usuarios. Contacta al administrador.');
+            $resultado=$modo==='alta'?parent::alta_bd(false,false):parent::modifica_bd(false,false);
+            if(errores::$error)throw new \RuntimeException('No se pudo guardar el usuario. Revisa los campos y que el nombre de acceso no esté ocupado.',422);
+            if($modo==='alta')$id=(int)(is_object($resultado)?($resultado->registro_id??0):($resultado['registro_id']??0));
+            if($modo==='alta'&&$id<1)throw new \RuntimeException('No se pudo verificar el identificador del usuario.');
+            if($accionRetorno==='modifica')$destino.=(str_contains($destino,'registro_id=')?'':'&registro_id='.$id);
+            $confirmando=true;
+            if(!$this->link->commit())throw new \RuntimeException('No se pudo confirmar la operación.');
+            $transaccion=false;
+            $seguro=['ok'=>true,'usuario_id'=>$id,'mensaje'=>$modo==='alta'?'Usuario creado. Ya puedes revisar su perfil de acceso.':'Cambios del usuario guardados.'];
+            $_SESSION['seguridad_usuario_exito']=$seguro['mensaje'];unset($_SESSION['seguridad_usuario_captura'],$_SESSION['seguridad_usuario_error']);
+        } catch (\Throwable $e) {
+            $incierto=$confirmando&&!$this->link->inTransaction();
+            if($transaccion&&$this->link->inTransaction())$this->link->rollBack();
+            $code=in_array($e->getCode(),[403,405,409,422],true)?$e->getCode():500;http_response_code($code);
+            $mensaje=$e instanceof \PDOException||$code===500?'No se pudo guardar el usuario. Vuelve a intentarlo.':$e->getMessage();
+            if($incierto)$mensaje='No se pudo verificar la confirmación. Consulta la lista de usuarios antes de repetir esta operación.';
+            $seguro=['ok'=>false,'mensaje'=>$mensaje];
+            $_SESSION['seguridad_usuario_error']=$mensaje.' Vuelve a escribir la contraseña para continuar.';
+            if(!$incierto&&$code!==403&&$code!==405)$_SESSION['seguridad_usuario_captura']=['modo'=>$modo,'id'=>$id,'expira'=>time()+600,'datos'=>\gamboamartin\facturacion\models\_seguridad_usuario_formulario::sin_secretos($post)];
+        } finally {
+            unset($_POST['password']);\gamboamartin\facturacion\models\_seguridad_usuario_formulario::limpiar_sesion();
+            if(isset($this->registro_en_proceso)&&is_array($this->registro_en_proceso))$this->registro_en_proceso=\gamboamartin\facturacion\models\_seguridad_usuario_formulario::sin_secretos($this->registro_en_proceso);
+        }
+        if($ws){header('Content-Type: application/json; charset=utf-8');echo json_encode($seguro);exit;}
+        if($header){
+            // La navegación del éxito se preparó antes del commit: ninguna consulta posterior
+            // puede presentar una creación confirmada como un intento fallido.
+            if(!$seguro['ok'])$destino='index.php?'.http_build_query(['seccion'=>'adm_usuario','accion'=>$modo,'adm_menu_id'=>(int)($_GET['adm_menu_id']??1),'session_id'=>(string)$this->session_id]+($modo==='modifica'?['registro_id'=>$id]:[]),'','&',PHP_QUERY_RFC3986);
+            header('Location: '.$destino,true,303);exit;
+        }
+        return $seguro;
     }
 
     protected function campos_view(): array
@@ -45,6 +168,7 @@ class controlador_adm_usuario extends \gamboamartin\acl\controllers\controlador_
         $label = $this->html_base->div_label(html: $password, label: 'Nueva contraseña (opcional)');
         $this->inputs->password = $this->html_base->div_group(cols: 6, html: $label);
         $this->forms_inputs_modifica .= $this->inputs->password;
+        if (\gamboamartin\facturacion\models\_seguridad_experiencia::habilitada()) { $this->preparar_usuario('modifica'); }
         return $resultado;
     }
 

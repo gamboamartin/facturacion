@@ -1755,6 +1755,107 @@
         "controllers/controlador_fc_prefactura.php": "54bda5d027bb6cd27ce8ba585da9a6d9881ab256beebf90c73074e90e8801779"
       },
       "limites": "Archivos y datos sintéticos locales, sin producción ni operaciones fiscales. SQL y navegador se comprueban por separado."
+    },
+    {
+      "id": "SeguridadPermisosFlujoTest",
+      "ejecutor": "ejecutar_phpunit.py",
+      "comprobaciones_esperadas": 9,
+      "fuentes": {
+        "controllers/controlador_adm_grupo.php": "119d91f0044f31bc494771ebc2599dc609282a9b636e5caefc1559381dc8925f",
+        "orm/_seguridad_permisos.php": "82407d8078edc8868eca942bf9dbfb1115c5d4525bf3783e411b9bda6a43b445",
+        "orm/_seguridad_experiencia.php": "f18677f714c45358b6587a5f44d5ebe16a726faddd3deb2576e0ecefa0cc6f3c",
+        "orm/_seguridad_auditoria.php": "a5aaab25579833608d0b980528c54d7b90063374abbfc4518ab184614dd64536"
+      },
+      "limites": "Contratos aislados con dobles; no certifican SQL, herencia real ni operaciones de producción.",
+      "clase_phpunit": "seguridad_permisos/SeguridadPermisosFlujoTest.php",
+      "casos": [
+        "testCargaEsSoloLecturaYNoExponeMetadatos",
+        "testNoOpNoModificaAuditoriaNiMetadatos",
+        "testRevocacionInactivaMismaFilaConDiario",
+        "testReactivacionNoInsertaDuplicado",
+        "testHuellaViejaRevierteSinEscrituras",
+        "testNoRetiraAccesoCriticoDelPerfilActual",
+        "testFalloAuditoriaRevierteSinCommit",
+        "testNoUsaTransaccionAjena",
+        "testCapacidadRetiroAusenteNoEscribe"
+      ]
+    },
+    {
+      "id": "SeguridadPermisosTest",
+      "ejecutor": "ejecutar_phpunit.py",
+      "comprobaciones_esperadas": 9,
+      "fuentes": {
+        "controllers/controlador_adm_grupo.php": "119d91f0044f31bc494771ebc2599dc609282a9b636e5caefc1559381dc8925f",
+        "orm/_seguridad_permisos.php": "82407d8078edc8868eca942bf9dbfb1115c5d4525bf3783e411b9bda6a43b445",
+        "orm/_seguridad_experiencia.php": "f18677f714c45358b6587a5f44d5ebe16a726faddd3deb2576e0ecefa0cc6f3c",
+        "orm/_seguridad_auditoria.php": "a5aaab25579833608d0b980528c54d7b90063374abbfc4518ab184614dd64536"
+      },
+      "limites": "Contratos aislados con dobles; no certifican SQL, herencia real ni operaciones de producción.",
+      "clase_phpunit": "seguridad_permisos/SeguridadPermisosTest.php",
+      "casos": [
+        "testFlagEsOptativoYBooleanoEstricto",
+        "testDeltaConservaBooleanosYOrdenaIdentificadores",
+        "testRechazaDuplicadosSinConsultarBase",
+        "testRechazaValorAmbiguoSinConsultarBase",
+        "testRechazaCamposInesperados",
+        "testRechazaIdentificadoresNoEnteros",
+        "testUsuarioSesionNoAceptaCoercion",
+        "testAuditoriaMantienePreparadoYConfirmaMismoContenido",
+        "testAuditoriaRechazaDirectorioPublicamenteLegible"
+      ]
+    },
+    {
+      "id": "SeguridadUsuarioControladorTest",
+      "ejecutor": "ejecutar_phpunit.py",
+      "comprobaciones_esperadas": 14,
+      "fuentes": {
+        "controllers/controlador_adm_usuario.php": "8ca8f541209d4ecc0009f2583ad17f2b0fae21b649c3b6ebc39a0068a409dcb6",
+        "orm/_seguridad_usuario_formulario.php": "f5b9ccc0798fa30a21a2a54a4ce0ae4f3f53a7861bdd8130b84b2c2907c3c9b9",
+        "orm/_seguridad_experiencia.php": "f18677f714c45358b6587a5f44d5ebe16a726faddd3deb2576e0ecefa0cc6f3c"
+      },
+      "limites": "Contratos aislados con dobles; no certifican SQL, herencia real ni operaciones de producción.",
+      "clase_phpunit": "seguridad_usuario/SeguridadUsuarioControladorTest.php",
+      "casos": [
+        "testConstructorHeredadoNoRecibePasswordNiCsrfYPostSeRestaura",
+        "testAltaDelegaSoloCamposYRetornaIdSinHash",
+        "testAclRevocadoNoInvocaEscritura",
+        "testCsrfInvalidoNoInvocaEscritura",
+        "testGetConTokenNoInvocaEscritura",
+        "testFlagApagadaConservaDelegacionLegacy",
+        "testFalloModeloSoloRecuperaCamposNoSecretos",
+        "testEdicionGrupoInactivoActualSeConservaPeroOtroRechaza",
+        "testTransaccionAjenaNoSeConfirmaNiRevierte",
+        "testFalloInicioTransaccionNoEscribe",
+        "testFalloModeloRevierteTransaccionPropia",
+        "testCommitInciertoNoOfreceRepetirNiGuardaCaptura",
+        "testNavegacionSePreparaAntesDeEscribir",
+        "testAltaConfirmadaNoConsultaNadaPostCommit"
+      ]
+    },
+    {
+      "id": "SeguridadUsuarioFormularioTest",
+      "ejecutor": "ejecutar_phpunit.py",
+      "comprobaciones_esperadas": 11,
+      "fuentes": {
+        "controllers/controlador_adm_usuario.php": "8ca8f541209d4ecc0009f2583ad17f2b0fae21b649c3b6ebc39a0068a409dcb6",
+        "orm/_seguridad_usuario_formulario.php": "f5b9ccc0798fa30a21a2a54a4ce0ae4f3f53a7861bdd8130b84b2c2907c3c9b9",
+        "orm/_seguridad_experiencia.php": "f18677f714c45358b6587a5f44d5ebe16a726faddd3deb2576e0ecefa0cc6f3c"
+      },
+      "limites": "Contratos aislados con dobles; no certifican SQL, herencia real ni operaciones de producción.",
+      "clase_phpunit": "seguridad_usuario/SeguridadUsuarioFormularioTest.php",
+      "casos": [
+        "testTokenSeGeneraYSeConservaEntreFormularios",
+        "testTokenInvalidoEnSesionSeReemplaza",
+        "testPostConservaPasswordExactaYDescartaColumnasAjena",
+        "testGetNoPermiteEscrituraAunqueTokenValido",
+        "testTokenDistintoRechazaAntesDeCampos",
+        "testMarcadorAusenteRechazaFormularioTruncado",
+        "testCampoAusenteNoSeInterpretaComoVacio",
+        "testCampoArrayNoAlcanzaElModelo",
+        "testGrupoOverflowNoSeConvierteEnOtroIdentificador",
+        "testSesionSoloConservaDatosNoSecretosDeUsuario",
+        "testDtoDomReconoceComillasYEntidadesPeroNuncaHash"
+      ]
     }
   ],
   "suites_complementarias": [
@@ -2048,6 +2149,14 @@
       "ejecutor": "pruebas/pdf_ivitec/verificar.py",
       "obligatoria_antes_commit": true,
       "casos": 27
+    },
+    {
+      "id": "seguridad_integracion",
+      "tipo": "sql_aislado_con_acl_y_modelo_usuario_reales_sin_servicios_externos",
+      "registro": "pruebas/seguridad_integracion/registro.json",
+      "ejecutor": "pruebas/seguridad_integracion/probar.py",
+      "obligatoria_antes_commit": true,
+      "casos": 13
     }
   ]
 }

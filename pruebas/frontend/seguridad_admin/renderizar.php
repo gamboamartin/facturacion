@@ -1,0 +1,14 @@
+<?php
+namespace config { class views { public string $ruta_template_base; public function __construct(){ $this->ruta_template_base=__DIR__.'/nativo/'; } } }
+namespace {
+$root=dirname(__DIR__,3);$mode=$argv[1]??'permisos';$controlador=new stdClass();
+$urls=['guardar'=>'/guardar','usuarios'=>'/usuarios','grupos'=>'/grupos','volver'=>'/volver','permisos_base'=>'/permisos'];
+if(str_starts_with($mode,'lista_')){$tipo=str_contains($mode,'grupos')?'grupos':'usuarios';$controlador->seguridad_lista=['activo'=>!str_contains($mode,'inactiva'),'tipo'=>$tipo,'urls'=>$urls+['nuevo_usuario'=>'/alta-usuario','nuevo_grupo'=>'/alta-grupo']];$view='adm_'.($tipo==='usuarios'?'usuario':'grupo').'/lista';
+}elseif($mode==='permisos'||$mode==='consulta'||$mode==='grande'){
+$acciones=[];foreach([['Crear usuario',false,true,1],['Editar usuario',true,true,1],['Retirar permisos',true,false,1],['Descargar factura',false,true,2],['<img src=x onerror=alert(1)>',false,false,2]]as$i=>$a)$acciones[]=['id'=>$i+1,'menu_id'=>$a[3],'menu'=>$a[3]===1?'Seguridad':'Facturación','seccion_id'=>$a[3],'seccion'=>'seccion','seccion_nombre'=>$a[3]===1?'Usuarios':'Facturas','accion'=>'accion_'.$i,'etiqueta'=>$a[0],'concedida'=>$a[1],'editable'=>$a[2],'critica'=>$i===2,'motivo_bloqueo'=>$a[2]?'':'Acceso protegido'];
+if($mode==='grande'){for($i=6;$i<=3005;$i++){$acciones[]=['id'=>$i,'menu_id'=>3,'menu'=>'Catálogo amplio','seccion_id'=>3+(int)floor($i/100),'seccion'=>'seccion','seccion_nombre'=>'Sección '.(int)floor($i/100),'accion'=>'accion_'.$i,'etiqueta'=>'Permiso sintético '.$i,'concedida'=>false,'editable'=>true,'critica'=>false,'motivo_bloqueo'=>''];}}
+$controlador->seguridad_config=['activo'=>true,'tipo'=>'permisos','grupo'=>['id'=>2,'codigo'=>'ADMIN','nombre'=>'Administración','usuarios_count'=>7,'es_propio'=>true],'acciones'=>$acciones,'urls'=>$urls,'csrf'=>'token-sintetico','huella'=>str_repeat('a',64),'error'=>'','exito'=>'','puede_guardar'=>$mode!=='consulta','permisos'=>['conceder'=>true,'retirar'=>true]];$view='adm_grupo/asigna_permiso';
+}else{
+$controlador->seguridad_usuario=['habilitado'=>true,'modo'=>$mode,'usuario'=>['id'=>1,'user'=>'demo','nombre'=>'Persona ficticia','ap'=>'Ejemplo','am'=>'','email'=>'demo@example.test','telefono'=>'1234567890','adm_grupo_id'=>2,'password'=>'HASH_NUNCA_MOSTRAR'],'grupos'=>[['id'=>2,'nombre'=>'Administración','usuarios_count'=>7,'permisos_count'=>20],['id'=>3,'nombre'=>'Ventas','usuarios_count'=>2,'permisos_count'=>8]],'campos'=>['nombre'=>['required'=>true],'user'=>['required'=>true,'maxlength'=>30],'password'=>['required'=>true,'minlength'=>8],'adm_grupo_id'=>['required'=>true]],'csrf'=>'token-sintetico','urls'=>$urls,'error'=>'','exito'=>''];$view='adm_usuario/'.($mode==='modifica'?'modifica':'alta');}
+?><!doctype html><html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"></head><body><?php require $root.'/views/'.$view.'.php';?></body></html>
+<?php } ?>
