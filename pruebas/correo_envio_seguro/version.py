@@ -22,15 +22,25 @@ try:
  for name in ['orm','controllers','composer.json','pruebas','tools']:
   mounts += ['--ro-bind',str(ROOT/name),'/var/www/html/facturacion/'+name]
  mounts += ['--dir','/fixtures/smtp','--ro-bind',str(ROOT/'pruebas/phpmailer_integracion/ejecutar.py'),'/fixtures/smtp/ejecutar.py']
- resource=Path(os.environ['QA_CORREO_PHPMAILER_612']).resolve(strict=True)
- expected_mail=json.loads((HERE/'phpmailer612-pins.json').read_text())
- for file,digest in expected_mail.items():assert hashlib.sha256((resource/file).read_bytes()).hexdigest()==digest,'PHPMailer6.12 no coincide con pins'
- sources += [resource/file for file in expected_mail]
- hashes={str(x):hashlib.sha256(x.read_bytes()).hexdigest()for x in sources}
- mounts += ['--ro-bind',str(resource),'/mailer612']
+ usar_resuelto=os.environ.get('QA_CORREO_USAR_VENDOR_RESUELTO','0')
+ assert usar_resuelto in ['0','1'],'Selector de fuente de correo inválido'
+ if usar_resuelto=='0':
+  resource=Path(os.environ['QA_CORREO_PHPMAILER_612']).resolve(strict=True)
+  expected_mail=json.loads((HERE/'phpmailer612-pins.json').read_text())
+  for file,digest in expected_mail.items():assert hashlib.sha256((resource/file).read_bytes()).hexdigest()==digest,'PHPMailer6.12 no coincide con pins'
+  sources += [resource/file for file in expected_mail]
+  hashes={str(x):hashlib.sha256(x.read_bytes()).hexdigest()for x in sources}
+  mounts += ['--ro-bind',str(resource),'/mailer612']
+  if os.environ['QA_CORREO_VERSION']=='7.4.1':
+   resource741=Path(os.environ['QA_CORREO_PHPMAILER_741']).resolve(strict=True)
+   pins741=json.loads((HERE/'phpmailer741-pins.json').read_text())
+   for file,digest in pins741.items():assert hashlib.sha256((resource741/file).read_bytes()).hexdigest()==digest,'PHPMailer7.4.1 no coincide con pins'
+   sources += [resource741/file for file in pins741]
+   hashes={str(x):hashlib.sha256(x.read_bytes()).hexdigest()for x in sources}
+   mounts += ['--ro-bind',str(resource741),'/mailer741']
  cmd[at:at]=mounts
  ns=cmd.index('/usr/bin/bwrap');cmd[ns:ns]=['/usr/bin/python3',str(HERE/'arranque_namespace.py')]
- p=subprocess.Popen(cmd,env={'PATH':'/usr/bin:/usr/sbin','HOME':'/tmp','LANG':'C','QA_CORREO_VERSION':os.environ['QA_CORREO_VERSION'],'QA_OUTER_NET':os.readlink('/proc/self/ns/net'),'QA_HOST_NET_NS':os.readlink('/proc/self/ns/net')},stdout=subprocess.PIPE,stderr=subprocess.PIPE,text=True,start_new_session=True)
+ p=subprocess.Popen(cmd,env={'PATH':'/usr/bin:/usr/sbin','HOME':'/tmp','LANG':'C','QA_CORREO_VERSION':os.environ['QA_CORREO_VERSION'],'QA_CORREO_USAR_VENDOR_RESUELTO':usar_resuelto,'QA_OUTER_NET':os.readlink('/proc/self/ns/net'),'QA_HOST_NET_NS':os.readlink('/proc/self/ns/net')},stdout=subprocess.PIPE,stderr=subprocess.PIPE,text=True,start_new_session=True)
  out,err=p.communicate(timeout=180);(evidence/'stdout.json').write_text(out);(evidence/'stderr.log').write_text(err)
  assert not err.strip(),'stderr del laboratorio'
  inner=json.loads(out);r.update(inner);r['fuentes_sha256']=hashes

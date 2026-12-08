@@ -1,0 +1,22 @@
+{
+  "estado_esperado": "PASS_CORREO_ENVIO_RESUELTO",
+  "casos": [
+    "resuelto:validaciones_orm_y_referencias_conservadas",
+    "resuelto:misma_preparacion_segundo_fijo",
+    "resuelto:transaccion_caller_no_smtp_rollback",
+    "resuelto:concurrencia_bloqueada",
+    "resuelto:reenvio_intencional_codigo_unico",
+    "resuelto:preparacion_savepoint_rollback",
+    "resuelto:auth_rechazada_error_escalar_sin_serializar_pdo",
+    "resuelto:auth_retry_misma_alta_sin_duplicar",
+    "resuelto:caida_postdata_revision_durable",
+    "resuelto:retry_incierto_bloqueado_sin_smtp",
+    "resuelto:aceptacion_durable_antes_etapa",
+    "resuelto:reconciliar_etapa_sin_reenviar",
+    "resuelto:reintento_parcial_conserva_enviado_por_destinatario",
+    "resuelto:legacy_alta_sin_evidencia_bloqueado",
+    "resuelto:multiples_pendientes_bloqueados",
+    "resuelto:destinatario_modificado_requiere_revision"
+  ],
+  "limites": "Mismos contratos SQL/SMTP/TLS sintéticos de correo_envio_seguro, sobre versión instalada que debe coincidir con composer.lock. Sin configuración privada, PAC, destinatarios reales o red externa."
+}

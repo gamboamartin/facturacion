@@ -179,9 +179,10 @@ def certificate(directory, name):
     return cert, key
 
 
-def invoke(vendor, cert, smtp, attachments, *, mode='wrapper', starttls=False, **extra):
-    registry = json.loads((HERE / 'registro.json').read_text())
-    data = {'vendor': str(vendor), 'host': ('tls://' if starttls else '') + '127.0.0.1',
+def invoke(vendor, cert, smtp, attachments, *, registry=None, mailer_source=None, mode='wrapper', starttls=False, **extra):
+    registry = registry or json.loads((HERE / 'registro.json').read_text())
+    mailer_source = Path(mailer_source or os.environ['QA_CORREO_PHPMAILER_741']).resolve(strict=True)
+    data = {'vendor': str(vendor), 'mailer_source': str(mailer_source), 'host': ('tls://' if starttls else '') + '127.0.0.1',
             'port': smtp.port, 'user': smtp.user, 'password': smtp.password,
             'mode': mode, 'secure': 'tls' if starttls else 'ssl', 'attachments': attachments,
             'release_source_sha256': registry['release_source_sha256'], 'release': registry['version'], **extra}
@@ -193,6 +194,7 @@ def invoke(vendor, cert, smtp, attachments, *, mode='wrapper', starttls=False, *
     out = json.loads(p.stdout)
     assert out['release'] == registry['version'] and out['version_constant'] == registry['version_constant_upstream']
     assert not out['session_persisted']
+    assert Path(out['runtime_source']).resolve() == mailer_source / 'PHPMailer.php'
     return out
 
 
@@ -218,13 +220,18 @@ def mime(smtp, names=('factura.xml', 'factura.pdf'), recipients=3):
     return message
 
 
-def main():
-    registry = json.loads((HERE / 'registro.json').read_text())
-    vendor = Path(os.environ.get('FUENTE_VENDOR') or os.environ.get('QA_VENDOR') or ROOT / 'vendor').resolve()
+def main(*, registry_path=None, vendor=None, mailer_source=None, output_name='phpmailer_integracion.json', emit_report=True):
+    registry = json.loads(Path(registry_path or HERE / 'registro.json').read_text())
+    vendor = Path(vendor or os.environ.get('FUENTE_VENDOR') or os.environ.get('QA_VENDOR') or ROOT / 'vendor').resolve(strict=True)
+    mailer_source = Path(mailer_source or os.environ['QA_CORREO_PHPMAILER_741']).resolve(strict=True)
+    assert Path(output_name).name == output_name, 'Nombre de informe inválido'
+    def source_path(name):
+        relative = Path(name).relative_to('vendor')
+        return mailer_source / relative.name if relative.parts[:2] == ('phpmailer', 'phpmailer') else vendor / relative
     for name in registry['fuentes']:
-        assert (vendor / Path(name).relative_to('vendor')).is_file(), 'Falta fuente ' + name
+        assert source_path(name).is_file(), 'Falta fuente ' + name
     def source_hashes():
-        return {name: hashlib.sha256((vendor / Path(name).relative_to('vendor')).read_bytes()).hexdigest()
+        return {name: hashlib.sha256(source_path(name).read_bytes()).hexdigest()
                 for name in registry['fuentes']}
     before = source_hashes()
     results = []
@@ -245,7 +252,7 @@ def main():
             if special:
                 files[0]['name'] = 'folio\\"QA.xml'
             with server(implicit=not starttls) as smtp:
-                result = invoke(vendor, cert, smtp, files, mode='api' if direct else 'wrapper', starttls=starttls)
+                result = invoke(vendor, cert, smtp, files, registry=registry, mailer_source=mailer_source, mode='api' if direct else 'wrapper', starttls=starttls)
                 assert result['sent'] and not result['handled_error']
                 mime(smtp, names=(files[0]['name'], 'factura.pdf'), recipients=4 if direct else 3)
                 assert smtp.auth_method == ('PLAIN' if direct else 'LOGIN')
@@ -264,6 +271,7 @@ def main():
             files = attachments if not extra.get('missing') else [{'path': str(directory / 'ausente.xml'), 'name': 'ausente.xml'}]
             with server(**options) as smtp:
                 result = invoke(vendor, other_cert if extra.get('untrusted') else cert, smtp, files,
+                                registry=registry, mailer_source=mailer_source,
                                 **({'to': 'direccion-invalida'} if extra.get('invalid_to') else {}))
                 assert not result['sent'] and result['handled_error']
                 assert not smtp.messages
@@ -272,11 +280,11 @@ def main():
                 results.append(name)
         for index, options in [(8, {'starttls': False}), (9, {'inject': True})]:
             with server(implicit=False, **options) as smtp:
-                result = invoke(vendor, cert, smtp, attachments, mode='api', starttls=True)
+                result = invoke(vendor, cert, smtp, attachments, registry=registry, mailer_source=mailer_source, mode='api', starttls=True)
                 assert not result['sent'] and not smtp.messages and not smtp.auth_attempted
                 results.append(registry['casos'][index])
         with server() as smtp:
-            result = invoke(vendor, cert, smtp, attachments, mode='api', mime_type='application/pdf\r\nX-QA-Inyectado: yes')
+            result = invoke(vendor, cert, smtp, attachments, registry=registry, mailer_source=mailer_source, mode='api', mime_type='application/pdf\r\nX-QA-Inyectado: yes')
             assert result['sent'] and len(smtp.messages) == 1
             message = BytesParser(policy=policy.default).parsebytes(smtp.messages[0])
             assert all(part['X-QA-Inyectado'] is None for part in message.walk())
@@ -285,7 +293,7 @@ def main():
     assert results == registry['casos'] and len(results) == registry['casos_previstos']
     hashes = source_hashes()
     assert hashes == before, 'Una fuente cambió durante las pruebas'
-    report = {'estado': 'PASS_PHPMAILER_SMTP_LOCAL', 'version': registry['version'],
+    report = {'estado': registry.get('estado_esperado', 'PASS_PHPMAILER_SMTP_LOCAL'), 'phpmailer_source': str(mailer_source), 'version': registry['version'],
               'version_constant_upstream': registry['version_constant_upstream'],
               'casos_ejecutados': len(results), 'casos': results, 'fuentes_sha256': hashes,
               'smtp_bind': '127.0.0.1', 'tls_verificado': True, 'correos_externos': 0,
@@ -293,8 +301,10 @@ def main():
               'configuracion_privada_cargada': False, 'operaciones_bd_pac': 0}
     output = ROOT / 'pruebas/resultados'
     output.mkdir(parents=True, exist_ok=True)
-    (output / 'phpmailer_integracion.json').write_text(json.dumps(report, ensure_ascii=False, indent=2) + '\n')
-    print(json.dumps(report, ensure_ascii=False))
+    (output / output_name).write_text(json.dumps(report, ensure_ascii=False, indent=2) + '\n')
+    if emit_report:
+        print(json.dumps(report, ensure_ascii=False))
+    return report
 
 
 if __name__ == '__main__':
