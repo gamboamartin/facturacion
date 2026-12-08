@@ -4,7 +4,7 @@
         "Read more about it at https://getcomposer.org/doc/01-basic-usage.md#installing-dependencies",
         "This file is @generated automatically"
     ],
-    "content-hash": "d0b7163aa03ee67ccb0efa91a04714e7",
+    "content-hash": "80170f65e00612d02c9383c985f4c795",
     "packages": [
         {
             "name": "bacon/bacon-qr-code",
@@ -2315,16 +2315,11 @@
         {
             "name": "gamboa.martin/xml_cfdi_4",
             "version": "v5.3.0",
-            "source": {
-                "type": "git",
-                "url": "https://github.com/gamboamartin/xml_cfdi_4.git",
-                "reference": "72722b06a1674543f27eee979eae9773cc3f7697"
-            },
             "dist": {
                 "type": "zip",
-                "url": "https://api.github.com/repos/gamboamartin/xml_cfdi_4/zipball/72722b06a1674543f27eee979eae9773cc3f7697",
+                "url": "https://paquetes.ivitec.mx/dist/gamboa-martin/xml_cfdi_4/gamboa-martin-xml_cfdi_4-72722b06a1674543f27eee979eae9773cc3f7697-zip-8e5480.zip",
                 "reference": "72722b06a1674543f27eee979eae9773cc3f7697",
-                "shasum": ""
+                "shasum": "51da5c98d5408f7761dc2bec518bee2cfbbdc733"
             },
             "require": {
                 "ext-curl": "*",
@@ -2346,7 +2341,6 @@
                     "gamboamartin\\xml_cfdi_4\\": "src/"
                 }
             },
-            "notification-url": "https://packagist.org/downloads/",
             "license": [
                 "GPL-3.0-or-later"
             ],

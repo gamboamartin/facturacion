@@ -1,0 +1,9 @@
+# XML CFDI 4 mediante Satis privado
+
+Migración del 8 de diciembre de 2026 para `gamboa.martin/xml_cfdi_4`. Conserva **v5.3.0**, referencia `72722b06a1674543f27eee979eae9773cc3f7697`: solo cambia el origen de distribución. No modifica XML, reglas fiscales, certificados, firmas, configuración, datos ni adaptadores PAC.
+
+Satis conserva las 95 versiones estables publicadas y `dev-master`, con las referencias, contratos y archivos originales contrastados con Git y las distribuciones oficiales. Los 96 tags se conservan en Git y un bundle de recuperación; el tag histórico `v.1.31.0`, que no figura como versión Composer publicada, permanece archivado con su nombre original, sin renombrarlo ni normalizarlo. La clave exclusiva de lectura del constructor privado queda fuera de Git. TLS, autenticación y protecciones de Composer siguen habilitadas; Satis canonical limita el paquete por nombre y elimina el fallback a GitHub para su distribución.
+
+La suite `pruebas/xml_cfdi_4_satis/` comprueba documentos sintéticos completos de Factura (I), Nota de crédito (E) y Complemento de pago (P/Pagos 2.0), sus namespaces, atributos, nodos, importes y errores originales, sin BD, configuración privada, certificados reales, red ni PAC. Las expectativas se definen independientemente de la ejecución. Estas pruebas no acreditan XSD, cadena original, firma ni timbrado fiscal. La batería registrada completa, la instalación limpia sin caché, el constructor Git privado y las sondas FPM/HTTP son verificaciones independientes.
+
+El despliegue autorizado se limita a **facturacion.ivitec.mx**. Se conservan usuarios, permisos, configuración y formatos PDF; las demás interfaces deben preparar su consumidor Satis antes de nuevas instalaciones y no se despliegan aquí. La reversa conserva metadatos previos y el catálogo Satis anterior sin requerir volver público el código.

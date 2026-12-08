@@ -2197,6 +2197,14 @@
       "ejecutor": "pruebas/where_satis/ejecutar.py",
       "obligatoria_antes_commit": true,
       "casos": 43
+    },
+    {
+      "id": "xml_cfdi_4_satis",
+      "tipo": "contrato_integracion_sin_bd",
+      "registro": "pruebas/xml_cfdi_4_satis/registro.json",
+      "ejecutor": "pruebas/xml_cfdi_4_satis/ejecutar.py",
+      "obligatoria_antes_commit": true,
+      "casos": 31
     }
   ]
 }
