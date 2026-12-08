@@ -59,11 +59,21 @@ final class fc_prefactura
             }
         }
         $from = ' FROM fc_prefactura p INNER JOIN com_sucursal s ON s.id=p.com_sucursal_id INNER JOIN com_cliente c ON c.id=s.com_cliente_id';
+        // La aprobación no modifica el ciclo comercial (borrador/facturada/anulada).
+        // Proyecta la última revisión en la misma consulta, sin una consulta por fila.
+        $validacion = 'NULL AS validacion_estado';
+        if (_prefactura_validacion::disponible($this->link)) {
+            $from .= ' LEFT JOIN fc_prefactura_validacion_solicitud v ON v.id=(SELECT MAX(vu.id)
+                FROM fc_prefactura_validacion_solicitud vu WHERE vu.prefactura_id=p.id)';
+            $validacion = "CASE WHEN v.id IS NULL THEN NULL
+                WHEN p.estado='borrador' AND (v.revision_prefactura<>p.revision OR v.huella_prefactura<>p.huella) THEN 'invalidada'
+                ELSE v.estado END AS validacion_estado";
+        }
         $where = $where ? ' WHERE '.implode(' AND ', $where) : '';
         $total = (int)$this->sql('SELECT COUNT(*)'.$from.$where, $params)->fetchColumn();
         $paginas = max(1, (int)ceil($total / $limite));$pagina = min($pagina, $paginas);
         $registros = $this->sql('SELECT p.id,p.codigo,p.estado,p.revision,p.fecha,p.total,p.fc_csd_id,p.com_sucursal_id,
-            c.rfc AS receptor_rfc,c.razon_social AS receptor,
+            c.rfc AS receptor_rfc,c.razon_social AS receptor,'.$validacion.',
             (SELECT pf.factura_id FROM fc_prefactura_factura pf WHERE pf.prefactura_id=p.id) AS fc_factura_id'.$from.$where.
             ' ORDER BY p.id DESC LIMIT '.$limite.' OFFSET '.(($pagina - 1) * $limite), $params)->fetchAll(PDO::FETCH_ASSOC);
         return compact('registros','total','pagina','paginas','limite');

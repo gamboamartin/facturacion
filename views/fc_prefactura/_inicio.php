@@ -35,6 +35,8 @@ $pf_unitario = static function(mixed $v) use ($pf_decimal): string {
     return '$'.number_format((int)$entero,0,'.',',').'.'.$decimal;
 };
 $pf_estados = ['borrador' => 'Por revisar', 'facturada' => 'Factura vinculada', 'anulada' => 'Anulada'];
+$pf_estados_validacion = ['en_revision'=>'En revisión', 'aprobada'=>'Aprobada', 'exceptuada'=>'Autorizada por excepción', 'devuelta'=>'Devuelta para corrección', 'invalidada'=>'Requiere nueva revisión'];
+$pf_estado_visible = static fn(string $comercial, mixed $validacion): string => $comercial === 'borrador' && is_string($validacion) && isset($pf_estados_validacion[$validacion]) ? $pf_estados_validacion[$validacion] : ($pf_estados[$comercial] ?? $comercial);
 ?>
 <link rel="stylesheet" href="css/fc_prefactura/prefactura.css?v=1">
 <?php if (isset($pf_config['validacion_resumen']) || isset($pf_config['validacion_admin']) || isset($pf_config['validacion_detalle']) || isset($pf_config['validacion_bandeja'])): ?>

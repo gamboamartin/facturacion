@@ -1694,6 +1694,22 @@
         "testReglaUnoLiberaConUnaFirmaYDevolucionQuedaVisible",
         "testNoPermiteProcesoSinEtapaObligatoria"
       ]
+    },
+    {
+      "id": "prefactura_estado_vista",
+      "ejecutor": "ejecutar_phpunit.py",
+      "comprobaciones_esperadas": 2,
+      "clase_phpunit": "prefactura/PrefacturaEstadoVistaTest.php",
+      "casos": [
+        "testListaMuestraUltimoResultadoSinConfundirElCicloComercial",
+        "testNoOfreceReenviarBorradorAutorizadoOPendiente"
+      ],
+      "fuentes": {
+        "views/fc_prefactura/lista.php": "4bb2cb75c53aab2047787fdc240c96533543370511ccbd99f55bd7eb10e6320d",
+        "views/fc_prefactura/_inicio.php": "ef22a2a61e3dc05a6751bc54cc7b3ee5a8a88d78001545bff3981334623f786b",
+        "views/fc_prefactura/_validacion_resumen.php": "9a7ed92a00f83e91ae7c8a7dc9e46e1efc5a2353c5604ffbd7bda36b93b81b59"
+      },
+      "limites": "Render PHP con datos ficticios; integración SQL separada, sin decisiones productivas."
     }
   ],
   "suites_complementarias": [

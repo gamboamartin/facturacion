@@ -46,6 +46,8 @@
     "validacion_envio_snapshot_y_revisor_sin_acceso_prefactura",
     "validacion_decision_permiso_revocado_y_usuario_inactivo",
     "validacion_aprobacion_conversion_conserva_huella_y_revision",
+    "validacion_lista_proyecta_aprobacion_sin_cambiar_estado_comercial",
+    "validacion_reenvio_aprobada_identica_no_invalida_y_cambio_si_permite",
     "validacion_cambio_factura_invalida_guardia_y_reenvio_captura_actual",
     "validacion_cambio_identidad_catalogo_bloquea",
     "validacion_guardia_retiene_locks_hasta_confirmar",
