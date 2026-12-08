@@ -4,9 +4,9 @@ La configuración privada de cada interfaz permite elegir el formato de cada tip
 
 | Propiedad de `config\generales` | Tipo | Valores |
 | --- | --- | --- |
-| `formato_pdf_factura` | Factura | `gutell`, `finarq`, `aguaban`, `estandar` |
-| `formato_pdf_nota_credito` | Nota de crédito | `finarq`, `aguaban`, `estandar` |
-| `formato_pdf_complemento_pago` | Complemento de pago | `finarq`, `aguaban`, `estandar` |
+| `formato_pdf_factura` | Factura | `ivitec`, `gutell`, `ivitec`, `gutell`, `finarq`, `aguaban`, `estandar` |
+| `formato_pdf_nota_credito` | Nota de crédito | `ivitec`, `gutell`, `finarq`, `aguaban`, `estandar` |
+| `formato_pdf_complemento_pago` | Complemento de pago | `ivitec`, `gutell`, `finarq`, `aguaban`, `estandar` |
 
 Para activar la referencia Guttell solamente en facturas, configura `formato_pdf_factura = 'gutell'`. No agregues esa selección en notas de crédito ni complementos. Para la referencia de complemento FinArq, conserva `formato_pdf_complemento_pago = 'finarq'`; su factura y nota mantienen su formato independiente.
 

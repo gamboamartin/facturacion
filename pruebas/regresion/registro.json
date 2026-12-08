@@ -1962,6 +1962,14 @@
       "ejecutor": "pruebas/prefactura_integracion/ejecutar.py",
       "obligatoria_antes_commit": true,
       "casos": 57
+    },
+    {
+      "id": "pdf_ivitec",
+      "tipo": "render_pdf_real_sintetico_selectores_y_dispatch_estatico",
+      "registro": "pruebas/pdf_ivitec/registro.json",
+      "ejecutor": "pruebas/pdf_ivitec/verificar.py",
+      "obligatoria_antes_commit": true,
+      "casos": 27
     }
   ]
 }

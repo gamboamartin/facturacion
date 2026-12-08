@@ -1,0 +1,43 @@
+{
+  "documentos": [
+    "factura_normal",
+    "factura_extensa",
+    "factura_pendiente",
+    "nota_credito_normal",
+    "nota_credito_extensa",
+    "nota_credito_pendiente",
+    "complemento_multimoneda",
+    "complemento_extenso",
+    "complemento_pendiente"
+  ],
+  "casos": [
+    "factura_normal",
+    "factura_extensa",
+    "factura_pendiente",
+    "nota_credito_normal",
+    "nota_credito_extensa",
+    "nota_credito_pendiente",
+    "complemento_multimoneda",
+    "complemento_extenso",
+    "complemento_pendiente",
+    "selectores_independientes",
+    "dispatch_estatico",
+    "tipo_invalido",
+    "entrega_fc_factura_descarga",
+    "entrega_fc_factura_copia",
+    "entrega_fc_factura_error_carga",
+    "entrega_fc_factura_error_registro",
+    "entrega_fc_factura_misma_ruta",
+    "entrega_fc_nota_credito_descarga",
+    "entrega_fc_nota_credito_copia",
+    "entrega_fc_nota_credito_error_carga",
+    "entrega_fc_nota_credito_error_registro",
+    "entrega_fc_nota_credito_misma_ruta",
+    "entrega_fc_complemento_pago_descarga",
+    "entrega_fc_complemento_pago_copia",
+    "entrega_fc_complemento_pago_error_carga",
+    "entrega_fc_complemento_pago_error_registro",
+    "entrega_fc_complemento_pago_misma_ruta"
+  ],
+  "limites": "Fixtures sintéticos; sin BD, PAC, SMTP ni configuración privada. Inspección visual obligatoria."
+}

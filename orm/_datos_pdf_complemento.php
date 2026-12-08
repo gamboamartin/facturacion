@@ -98,6 +98,8 @@ final class _datos_pdf_complemento
         $datos['total_comprobante'] = $root->getAttribute('Total');
         $datos['moneda_comprobante'] = $root->getAttribute('Moneda');
         $datos['tipo_comprobante'] = $root->getAttribute('TipoDeComprobante');
+        $datos['exportacion'] = $root->getAttribute('Exportacion');
+        $datos['subtotal_comprobante'] = $root->getAttribute('SubTotal');
         foreach ($xp->query('/c:Comprobante/c:Conceptos/c:Concepto') as $concepto) {
             $datos['conceptos'][] = ['cantidad'=>$concepto->getAttribute('Cantidad'),
                 'unidad'=>$concepto->getAttribute('ClaveUnidad'), 'clave'=>$concepto->getAttribute('ClaveProdServ'),
@@ -124,6 +126,7 @@ final class _datos_pdf_complemento
                 $d['impuestos'] = self::impuestosXml($xp, $docto, 'DR');
                 $fila['doctos'][] = $d;
             }
+            $fila['numero_operacion'] = $pago->getAttribute('NumOperacion');
             $fila['impuestos'] = self::impuestosXml($xp, $pago, 'P');
             $datos['pagos'][] = $fila;
         }

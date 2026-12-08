@@ -176,9 +176,9 @@ class _doctos{
             'fc_factura' => 'factura', 'fc_nota_credito' => 'nota-credito', default => 'complemento',
         };
         $formato_propio = $modelo_entidad->tabla === 'fc_complemento_pago'
-            ? in_array(\gamboamartin\facturacion\models\_formato_pdf_complemento::seleccionar($general), ['aguaban', 'finarq', 'gutell'], true)
+            ? in_array(\gamboamartin\facturacion\models\_formato_pdf_complemento::seleccionar($general), ['ivitec', 'aguaban', 'finarq', 'gutell'], true)
             : (in_array($modelo_entidad->tabla, ['fc_factura', 'fc_nota_credito'], true)
-                && in_array(\gamboamartin\facturacion\models\_formato_pdf_comprobante::seleccionar($general,$modelo_entidad->tabla), ['finarq','gutell'],true));
+                && in_array(\gamboamartin\facturacion\models\_formato_pdf_comprobante::seleccionar($general,$modelo_entidad->tabla), ['ivitec','finarq','gutell'],true));
         $intermedio = is_string($pdf) && $guarda && !$descarga && $formato_propio
             && dirname($pdf) === rtrim($general->path_base, '/\\').'/archivos'
             && preg_match('/^'.preg_quote($prefijo_intermedio.'-'.$row_entidad_id, '/').'-[a-f0-9]{32}\.pdf$/D', basename($pdf));

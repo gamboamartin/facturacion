@@ -635,9 +635,12 @@ class _pdf
             $datos = (new _datos_pdf_complemento())->cargar($link, $registro_id, $config->path_base);
             $logo = $formato === 'gutell'
                 ? (new _logo_pdf())->para_rfc($link, (string)($datos['emisor']['rfc'] ?? '')) : null;
-            $contenido = in_array($formato, ['finarq','gutell'], true)
-                ? (new \gamboamartin\facturacion\models\_PDF\finarq\_documento(perfil:$formato, logoEmisor:$logo))->render($datos)
-                : (new \gamboamartin\facturacion\models\_PDF\aguaban\_complemento_pago())->render($datos);
+            $contenido = match ($formato) {
+                'ivitec' => (new \gamboamartin\facturacion\models\_PDF\ivitec\_documento())->render($datos),
+                'finarq', 'gutell' => (new \gamboamartin\facturacion\models\_PDF\finarq\_documento(
+                    perfil: $formato, logoEmisor: $logo))->render($datos),
+                default => (new \gamboamartin\facturacion\models\_PDF\aguaban\_complemento_pago())->render($datos),
+            };
             return $this->entregar_pdf_personalizado($datos, $contenido, $descarga, $guarda, $registro_id, 'complemento');
         } catch (Throwable $error) {
             $mensaje = $error instanceof \PDOException ? 'No se pudo leer el complemento para imprimir.'
@@ -722,7 +725,7 @@ class _pdf
                 if ($formato === 'aguaban') {
                     return $this->pdf_complemento_pago_aguaban($descarga, $guarda, $link, $registro_id);
                 }
-                if (in_array($formato, ['finarq','gutell'], true)) {
+                if (in_array($formato, ['ivitec','finarq','gutell'], true)) {
                     return $this->pdf_complemento_personalizado($descarga, $guarda, $link, $registro_id, $formato);
                 }
             } catch (\InvalidArgumentException $error) {
@@ -802,13 +805,23 @@ class _pdf
         // Opt-in privado de la instalación: los formatos de las demás interfaces permanecen intactos.
         try { $formato_comprobante = _formato_pdf_comprobante::seleccionar($generales,$modelo_entidad->tabla); }
         catch (\InvalidArgumentException $error) { return $this->error->error(mensaje:$error->getMessage(),data:[]); }
-        if (in_array($formato_comprobante, ['finarq','gutell'], true)
+        if (in_array($formato_comprobante, ['ivitec','finarq','gutell'], true)
             && in_array($modelo_entidad->tabla, ['fc_factura', 'fc_nota_credito'], true)) {
             try {
                 $datos = _datos_pdf_finarq::desde_factura($factura, $modelo_entidad->tabla, $modelo_partida->tabla,
                     $data, $relacionadas, $rf_emisor, $rf_receptor, (string)$cod_postal_receptor, (string)$ruta_qr);
-                $contenido = (new \gamboamartin\facturacion\models\_PDF\finarq\_documento(
-                    perfil:$formato_comprobante, logoEmisor:$formato_comprobante === 'gutell' ? $logo_pdf : null))->render($datos);
+                if ($formato_comprobante === 'ivitec') {
+                    foreach ($datos['conceptos'] as $indice => &$concepto) {
+                        $partida = $factura['partidas'][$indice] ?? [];
+                        $concepto['identificacion'] = (string)($partida[$modelo_partida->tabla.'_no_identificacion']
+                            ?? $partida['com_producto_codigo'] ?? '');
+                    }
+                    unset($concepto);
+                    $contenido = (new \gamboamartin\facturacion\models\_PDF\ivitec\_documento())->render($datos);
+                } else {
+                    $contenido = (new \gamboamartin\facturacion\models\_PDF\finarq\_documento(
+                        perfil:$formato_comprobante, logoEmisor:$formato_comprobante === 'gutell' ? $logo_pdf : null))->render($datos);
+                }
                 return $this->entregar_pdf_personalizado($datos, $contenido, $descarga, $guarda, $registro_id,
                     $modelo_entidad->tabla === 'fc_factura' ? 'factura' : 'nota-credito');
             } catch (Throwable $error) {

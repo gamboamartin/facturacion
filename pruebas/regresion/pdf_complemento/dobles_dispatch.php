@@ -8,13 +8,15 @@ namespace config {
         public static bool $titulo = false;
         public static string $formatoFactura = '';
         public static string $formatoFacturaExplicito = '';
+        public static string $formatoNotaExplicito = '';
+        public string $formato_pdf_nota_credito;
         public string $formato_pdf_factura;
         public string $formato_pdf_factura_nota;
         public string $path_base;
         public mixed $formato_pdf_complemento_pago;
         public string $proyecto_custom_pdf;
         public bool $cambios_titulo_pdf;
-        public function __construct() {$this->formato_pdf_factura=self::$formatoFacturaExplicito;$this->formato_pdf_factura_nota=self::$formatoFactura;$this->path_base=self::$base;$this->formato_pdf_complemento_pago=self::$formato;$this->proyecto_custom_pdf=self::$proyecto;$this->cambios_titulo_pdf=self::$titulo;}
+        public function __construct() {$this->formato_pdf_factura=self::$formatoFacturaExplicito;$this->formato_pdf_nota_credito=self::$formatoNotaExplicito;$this->formato_pdf_factura_nota=self::$formatoFactura;$this->path_base=self::$base;$this->formato_pdf_complemento_pago=self::$formato;$this->proyecto_custom_pdf=self::$proyecto;$this->cambios_titulo_pdf=self::$titulo;}
     }
 }
 namespace gamboamartin\errores {
