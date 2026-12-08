@@ -4,7 +4,7 @@
         "Read more about it at https://getcomposer.org/doc/01-basic-usage.md#installing-dependencies",
         "This file is @generated automatically"
     ],
-    "content-hash": "0a917f8f03ced47f6c1d6106558b3a67",
+    "content-hash": "e05c7dd2bf6bb1df69b0f502e2b60109",
     "packages": [
         {
             "name": "bacon/bacon-qr-code",
@@ -2215,16 +2215,11 @@
         {
             "name": "gamboa.martin/validacion",
             "version": "5.43.0",
-            "source": {
-                "type": "git",
-                "url": "https://github.com/gamboamartin/validacion.git",
-                "reference": "47c851beb19e0d7c957be5e498722b0704efff55"
-            },
             "dist": {
                 "type": "zip",
-                "url": "https://api.github.com/repos/gamboamartin/validacion/zipball/47c851beb19e0d7c957be5e498722b0704efff55",
+                "url": "https://paquetes.ivitec.mx/dist/gamboa-martin/validacion/gamboa-martin-validacion-47c851beb19e0d7c957be5e498722b0704efff55-zip-1173a8.zip",
                 "reference": "47c851beb19e0d7c957be5e498722b0704efff55",
-                "shasum": ""
+                "shasum": "7179c0ffa60e79432455f5dd0790d705bbf76f06"
             },
             "require": {
                 "gamboa.martin/errores": "^6.0.0",
@@ -2235,12 +2230,11 @@
             "type": "library",
             "autoload": {
                 "psr-4": {
-                    "config\\": "config/",
+                    "gamboamartin\\validacion\\": "src/",
                     "gamboamartin\\test\\": "tests/",
-                    "gamboamartin\\validacion\\": "src/"
+                    "config\\": "config/"
                 }
             },
-            "notification-url": "https://packagist.org/downloads/",
             "license": [
                 "GPL-3.0-or-later"
             ],
@@ -2251,12 +2245,7 @@
                 }
             ],
             "description": "Clase para validacion general de datos",
-            "support": {
-                "issues": "https://github.com/gamboamartin/validacion/issues",
-                "source": "https://github.com/gamboamartin/validacion/tree/5.43.0"
-            },
-            "time": "2025-03-15T20:11:25+00:00",
-            "published-time": "2025-03-15T20:11:52+00:00"
+            "published-time": "2026-12-08T00:24:45+00:00"
         },
         {
             "name": "gamboa.martin/validaciones",

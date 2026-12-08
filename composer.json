@@ -93,7 +93,8 @@
         "gamboa.martin/sql",
         "gamboa.martin/validaciones",
         "gamboa.martin/base_modelos",
-                "gamboa.martin/compresor"
+        "gamboa.martin/compresor",
+        "gamboa.martin/validacion"
       ]
     }
   ]
