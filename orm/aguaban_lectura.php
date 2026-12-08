@@ -21,6 +21,7 @@ class aguaban_lectura extends modelo
             'adm_usuario_id',
             'periodo_anio',
             'periodo_mes',
+            'turno',
             'lectura_anterior',
             'metodo_captura',
             'fecha_lectura_campo'

@@ -322,12 +322,18 @@ class sincronizacion
             $metodo_captura = self::METODO_CAPTURA_DEFAULT;
         }
 
+       $turno = 'manana';
+        if (isset($item['turno']) && trim((string)$item['turno']) === 'tarde') {
+            $turno = 'tarde';
+        }
+
         $registro = array(
             'uuid' => $validado['uuid'],
             'aguaban_toma_id' => $validado['aguaban_toma_id'],
             'adm_usuario_id' => $usuario_id,
             'periodo_anio' => (int)$periodo_anio,
             'periodo_mes' => (int)$periodo_mes,
+            'turno' => $turno,
             'lectura_anterior' => $lectura_anterior,
             'lectura_actual' => $validado['lectura_actual'],
             'metodo_captura' => $metodo_captura,
