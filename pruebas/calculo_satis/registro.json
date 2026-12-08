@@ -1,0 +1,77 @@
+{
+  "id": "calculo_satis",
+  "tipo": "contrato_integracion_sin_bd",
+  "paquete": "gamboa.martin/calculo",
+  "version": "v5.0.0",
+  "referencia": "fa910c793b040fa9af0c038a0f80d33e2cd89bf4",
+  "casos_previstos": 34,
+  "casos": [
+    "superficie_publica_y_tipos",
+    "constructor_dependencias_reales_formatos",
+    "resta_cero_identidad",
+    "resta_cruce_anio",
+    "resta_bisiesto",
+    "resta_fecha_hora_preserva_hora",
+    "resta_formato_t_zona_historica",
+    "resta_fecha_vacia_error",
+    "resta_dias_negativos_error",
+    "resta_tipo_invalido_error",
+    "resta_hora_invalida_error",
+    "resta_con_error_previo_no_limpia",
+    "meses_doce_en_espaniol",
+    "mes_fecha_invalida_error",
+    "mes_fecha_regex_normaliza_calendario",
+    "rangos_fecha_relativos_hoy",
+    "rangos_tipo_con_espacios",
+    "rangos_tipo_vacio_error",
+    "rangos_tipo_desconocido_error",
+    "rangos_primer_dia_negativo_error",
+    "rangos_segundo_dia_negativo_error",
+    "rangos_t_error_formato_historico",
+    "dias_iguales_incluye_ambos",
+    "dias_bisiesto_inclusivo",
+    "dias_orden_inverso_absoluto",
+    "dias_inicio_invalido_error",
+    "dias_fin_invalido_error",
+    "edad_hoy_cero",
+    "edad_pasada_y_futura_absoluta",
+    "edad_fecha_invalida_error",
+    "edad_normaliza_calendario",
+    "edad_exito_conserva_error_previo",
+    "microtime_entero_segundos",
+    "fuentes_reales_sin_configuracion"
+  ],
+  "superficie_publica": [
+    "__construct",
+    "edad_hoy",
+    "microtime_float",
+    "n_dias_entre_fechas",
+    "obten_fecha_resta",
+    "obten_mes_espaniol",
+    "rangos_fechas"
+  ],
+  "fuentes_sha256": {
+    "gamboa.martin/calculo/src/calculo.php": "2ef86b0a4bc4d39ecce7586f9cd6e4023a71f47f20b5f82cebf44414e6512747",
+    "gamboa.martin/validacion/src/validacion.php": "8d9d0e656e3f6b4f2e120dce52b5814bb4d7fcb1e81f9d285173942e7f25df0f",
+    "gamboa.martin/validacion/src/_codigos.php": "c23c4bac9433b2d577f0dcceebfa802b9bdbf0a874b81873e858870ec5ad1db0",
+    "gamboa.martin/errores/src/errores.php": "4e307a08c4bea98be8a52a3789cb8f9a18e76c725b4112fc07ba84b2aa4911ad"
+  },
+  "limites": "Caracterización PHP8.3 de cuatro fuentes reales. Sin BD/red/config/PAC; no ejecuta consumidores services/adm_session que inicializan locks/ORM. No certifica calendario fiscal ni arregla normalización o zona horaria históricas.",
+  "constructor_casos": [
+    {
+      "id": "constructor_aislado_limpio_completa_instancia_real",
+      "entrada": {
+        "errores_previo": false
+      },
+      "esperado": "Completa calculo real sin configuración ni servicios."
+    },
+    {
+      "id": "constructor_aislado_error_previo_exit_legado_acreditado",
+      "entrada": {
+        "errores_previo": true
+      },
+      "esperado": "Constructor validacion dentro calculo termina con dump original Error al inicializar regex; nunca completa calculo."
+    }
+  ],
+  "casos_totales_previstos": 36
+}

@@ -1,0 +1,25 @@
+{
+  "suite": "seguridad_integracion",
+  "estado_esperado": "PASS_SEGURIDAD_INTEGRACION",
+  "casos": [
+    "cargar_es_solo_lectura",
+    "alta_real_y_diario_privado",
+    "no_op_conserva_todos_los_metadatos",
+    "retiro_y_reactivacion_conservan_pk",
+    "huella_obsoleta_no_sobrescribe",
+    "auditoria_fallida_revierte_sql",
+    "transaccion_ajena_se_conserva",
+    "acl_revocada_impide_mutacion",
+    "catalogo_inactivo_no_se_reactiva",
+    "usuario_y_grupo_inactivos_no_acceden",
+    "bloqueo_propio_conserva_acceso_minimo",
+    "usuario_orm_alta_y_password_vacia_conserva_hash",
+    "conserva_usuarios_perfiles_y_catalogos"
+  ],
+  "fuentes": [
+    "orm/_seguridad_permisos.php",
+    "orm/_seguridad_experiencia.php",
+    "orm/_seguridad_auditoria.php",
+    "orm/adm_usuario.php"
+  ]
+}

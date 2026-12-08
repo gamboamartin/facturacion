@@ -4,7 +4,7 @@
         "Read more about it at https://getcomposer.org/doc/01-basic-usage.md#installing-dependencies",
         "This file is @generated automatically"
     ],
-    "content-hash": "0a917f8f03ced47f6c1d6106558b3a67",
+    "content-hash": "0cad2f5d01cadc8f9ff8ccc612dfe769",
     "packages": [
         {
             "name": "bacon/bacon-qr-code",
@@ -984,16 +984,11 @@
         {
             "name": "gamboa.martin/calculo",
             "version": "v5.0.0",
-            "source": {
-                "type": "git",
-                "url": "https://github.com/gamboamartin/calculo.git",
-                "reference": "fa910c793b040fa9af0c038a0f80d33e2cd89bf4"
-            },
             "dist": {
                 "type": "zip",
-                "url": "https://api.github.com/repos/gamboamartin/calculo/zipball/fa910c793b040fa9af0c038a0f80d33e2cd89bf4",
+                "url": "https://paquetes.ivitec.mx/dist/gamboa-martin/calculo/gamboa-martin-calculo-fa910c793b040fa9af0c038a0f80d33e2cd89bf4-zip-caa2e9.zip",
                 "reference": "fa910c793b040fa9af0c038a0f80d33e2cd89bf4",
-                "shasum": ""
+                "shasum": "c46eb2660c889841d1b92b43f00f543214b19c52"
             },
             "require": {
                 "gamboa.martin/errores": "^6.0.0",
@@ -1010,7 +1005,6 @@
                     "gamboamartin\\calculo\\": "src/"
                 }
             },
-            "notification-url": "https://packagist.org/downloads/",
             "license": [
                 "GPL-3.0-or-later"
             ],
@@ -1510,16 +1504,11 @@
         {
             "name": "gamboa.martin/js_base",
             "version": "v5.3.0",
-            "source": {
-                "type": "git",
-                "url": "https://github.com/gamboamartin/js_base.git",
-                "reference": "6c863300d9b900edb35476650a882f97e613db06"
-            },
             "dist": {
                 "type": "zip",
-                "url": "https://api.github.com/repos/gamboamartin/js_base/zipball/6c863300d9b900edb35476650a882f97e613db06",
+                "url": "https://paquetes.ivitec.mx/dist/gamboa-martin/js_base/gamboa-martin-js_base-6c863300d9b900edb35476650a882f97e613db06-zip-3c1098.zip",
                 "reference": "6c863300d9b900edb35476650a882f97e613db06",
-                "shasum": ""
+                "shasum": "938dff15bc43b90fac39bcdecc425c067ab8098b"
             },
             "require": {
                 "gamboa.martin/errores": "^6.0.0",
@@ -1537,7 +1526,6 @@
                     "gamboamartin\\js_base\\eventos\\": "src/eventos"
                 }
             },
-            "notification-url": "https://packagist.org/downloads/",
             "license": [
                 "GPL-3.0-or-later"
             ],
@@ -2215,16 +2203,11 @@
         {
             "name": "gamboa.martin/validacion",
             "version": "5.43.0",
-            "source": {
-                "type": "git",
-                "url": "https://github.com/gamboamartin/validacion.git",
-                "reference": "47c851beb19e0d7c957be5e498722b0704efff55"
-            },
             "dist": {
                 "type": "zip",
-                "url": "https://api.github.com/repos/gamboamartin/validacion/zipball/47c851beb19e0d7c957be5e498722b0704efff55",
+                "url": "https://paquetes.ivitec.mx/dist/gamboa-martin/validacion/gamboa-martin-validacion-47c851beb19e0d7c957be5e498722b0704efff55-zip-1173a8.zip",
                 "reference": "47c851beb19e0d7c957be5e498722b0704efff55",
-                "shasum": ""
+                "shasum": "7179c0ffa60e79432455f5dd0790d705bbf76f06"
             },
             "require": {
                 "gamboa.martin/errores": "^6.0.0",
@@ -2235,12 +2218,11 @@
             "type": "library",
             "autoload": {
                 "psr-4": {
-                    "config\\": "config/",
+                    "gamboamartin\\validacion\\": "src/",
                     "gamboamartin\\test\\": "tests/",
-                    "gamboamartin\\validacion\\": "src/"
+                    "config\\": "config/"
                 }
             },
-            "notification-url": "https://packagist.org/downloads/",
             "license": [
                 "GPL-3.0-or-later"
             ],
@@ -2251,12 +2233,7 @@
                 }
             ],
             "description": "Clase para validacion general de datos",
-            "support": {
-                "issues": "https://github.com/gamboamartin/validacion/issues",
-                "source": "https://github.com/gamboamartin/validacion/tree/5.43.0"
-            },
-            "time": "2025-03-15T20:11:25+00:00",
-            "published-time": "2025-03-15T20:11:52+00:00"
+            "published-time": "2026-12-08T00:24:45+00:00"
         },
         {
             "name": "gamboa.martin/validaciones",

@@ -1,0 +1,80 @@
+{
+  "id": "js_base_satis",
+  "tipo": "contrato_integracion_sin_bd_y_navegador",
+  "paquete": "gamboa.martin/js_base",
+  "version": "v5.3.0",
+  "referencia": "6c863300d9b900edb35476650a882f97e613db06",
+  "casos_previstos": 31,
+  "casos": [
+    "superficie_publica_siete_clases",
+    "constructor_real_sin_configuracion",
+    "sesion_ausente_menos_uno",
+    "sesion_texto_entero_cast",
+    "sesion_texto_no_numerico_cero",
+    "parametros_vacios_cadena_vacia",
+    "parametro_expresion_js_preservada",
+    "parametros_varios_orden_original",
+    "parametro_key_numerico_error",
+    "parametro_key_vacio_error",
+    "parametro_val_vacio_error",
+    "valida_herencia_real_y_true",
+    "valida_no_muta_entrada",
+    "valida_con_error_previo_conserva_estado",
+    "url_ws_parametro_expresion",
+    "url_sin_ws_cadena_abierta_historica",
+    "ajax_type_y_url",
+    "ajax_error_guardia_texto_original",
+    "ajax_fail_callback_original",
+    "select_limpia_y_refresca_identificador",
+    "select_default_sin_value_historico",
+    "select_descripcion_dos_campos",
+    "select_no_integra_guardia_historica",
+    "select_error_previo_array",
+    "done_infiere_selector_entidad",
+    "base_change_select_encadena_callbacks",
+    "evento_seccion_usa_menu_y_claves",
+    "evento_accion_usa_seccion_y_claves",
+    "base_evento_change_tags_y_selector",
+    "base_debug_opcional",
+    "fuentes_reales_sin_configuracion"
+  ],
+  "navegador_casos": [
+    "evento_seccion_url_y_opciones",
+    "evento_accion_url_y_opciones",
+    "change_dispara_evento_y_refresca",
+    "fail_genera_aviso_sintetico",
+    "base_js_parametro_y_url",
+    "base_js_options_datos",
+    "base_js_check_column_sin_mutar",
+    "sin_red_real"
+  ],
+  "constructor_casos": [
+    {
+      "id": "constructor_aislado_limpio_completa_instancia_real"
+    },
+    {
+      "id": "constructor_aislado_error_previo_exit_legado_acreditado"
+    }
+  ],
+  "casos_totales_previstos": 41,
+  "fuentes_sha256": {
+    "gamboa.martin/js_base/src/funciones.js": "836a67ef4724ee0313168e194de3d46df9d7bf97f45f7f64d97507a5efb5210f",
+    "gamboa.martin/js_base/src/valida.php": "9c2ccaabf9c62bdc6285d7e41ae8b8a953c6eccfe69bac08a2082b1f3ca7b3bf",
+    "gamboa.martin/js_base/src/ajax.php": "d908507b81a7ea8ec4adef9c7a78ef8e50a753c34e69e7479f3a6e8f2ae94de8",
+    "gamboa.martin/js_base/src/select.php": "ec0b26e4a57010e6cd3b60c3a5d8daee241674512e2ad797e3808e397b52774a",
+    "gamboa.martin/js_base/src/direcciones.js": "d0428c0de65f59ec19f21fca54a7211d0e20e079378cf9ceb6c9baa257def5dd",
+    "gamboa.martin/js_base/src/menu_barras.js": "2eff8368a83bbf83ab7f2a265ba8b3ecb98a8c142b14bbd70b4c808545ead0c7",
+    "gamboa.martin/js_base/src/base.php": "65400a0a3671f3ec047d3ded82e513fc1013e564b0ed89ddbffff493f9515005",
+    "gamboa.martin/js_base/src/params_get.php": "1832c80defb168d2028082540a4e89a6a5e47d9c64d82e6a15d9e8f9c9886469",
+    "gamboa.martin/js_base/src/loader.js": "450aeb514d2b11dfd96791bcba53493dd2398c93036086e0a5f60a9707bf4237",
+    "gamboa.martin/js_base/src/base.js": "a8833160ab01c7dc4fc48744138c00748758d19581b46f21eb4b9712b17e7624",
+    "gamboa.martin/js_base/src/qr.js": "8e75ed40cf69937b942b7513926aded5bddff6ccc103018405a683a8d1186c41",
+    "gamboa.martin/js_base/src/eventos/adm_accion.php": "f771c480308807f015e57b8f9720e25c03fe6affd576e3a602c94e58b8cd047c",
+    "gamboa.martin/js_base/src/eventos/adm_seccion.php": "ede33754b1eb7c3cb79d319ebde2494b6d1df6b52e8c707cce2524dfbad1d7d9",
+    "gamboa.martin/errores/src/errores.php": "4e307a08c4bea98be8a52a3789cb8f9a18e76c725b4112fc07ba84b2aa4911ad",
+    "gamboa.martin/validacion/src/validacion.php": "8d9d0e656e3f6b4f2e120dce52b5814bb4d7fcb1e81f9d285173942e7f25df0f",
+    "gamboa.martin/validacion/src/_codigos.php": "c23c4bac9433b2d577f0dcceebfa802b9bdbf0a874b81873e858870ec5ad1db0",
+    "gamboa.martin/template_1/node_modules/jquery/dist/jquery.min.js": "f7f6a5894f1d19ddad6fa392b2ece2c5e578cbf7da4ea805b6885eb6985b6e3d"
+  },
+  "limites": "Caracterización de siete clases PHP reales y helpers JavaScript en Chromium con jQuery real. AJAX interceptado en memoria: no BD, red real, PAC ni configuración privada. No certifica seguridad XSS, endpoints, Bootstrap Select ni integración de todas las interfaces."
+}
