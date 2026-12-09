@@ -1762,11 +1762,6 @@
         {
             "name": "gamboa.martin/plugins",
             "version": "v6.22.11",
-            "source": {
-                "type": "git",
-                "url": "https://github.com/gamboamartin/plugins.git",
-                "reference": "491c8067ff20cd37ac452a00e7c073ef7c58da8e"
-            },
             "dist": {
                 "type": "zip",
                 "url": "https://paquetes.ivitec.mx/dist/gamboa-martin/plugins/gamboa-martin-plugins-491c8067ff20cd37ac452a00e7c073ef7c58da8e-zip-2fd04e.zip",
