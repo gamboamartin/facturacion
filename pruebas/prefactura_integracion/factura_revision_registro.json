@@ -1,0 +1,28 @@
+{
+  "suite": "factura_revision_integracion",
+  "estado_esperado": "PASS_FACTURA_REVISION_INTEGRACION",
+  "casos": [
+    "factura_revision_ausente_conserva_instalacion_anterior",
+    "factura_revision_instalacion_aditiva_y_default_seguro",
+    "factura_revision_config_solo_administrador_y_optimista",
+    "factura_revision_aprobacion_informativa_protege_conversion",
+    "factura_revision_cambio_importe_bloquea_y_no_toca_prefactura",
+    "factura_revision_motivo_obligatorio_y_aprobar_nueva_captura",
+    "factura_revision_cambios_administrativos_no_invalidan_cobro",
+    "factura_revision_origen_sin_huella_economica_exige_cotejo_unico",
+    "factura_revision_importe_calculado_partida_no_elude_firma",
+    "factura_revision_datos_fiscales_y_cambio_efectivo_bloquean",
+    "factura_revision_captura_obsoleta_no_admite_decision",
+    "factura_revision_origen_coincidir_no_acepta_adenda_ni_diferencias",
+    "factura_revision_adenda_auditada_no_equivale_aprobacion",
+    "factura_revision_evidencia_origen_no_satisface_minimo_nuevo",
+    "factura_revision_expediente_revisor_sin_edicion_e_idor_denegado",
+    "factura_revision_integridad_archivo_sigue_exigida",
+    "factura_revision_locks_hasta_preparar_xml",
+    "factura_revision_guardia_revalida_y_revierte_antes_del_pac",
+    "factura_revision_politica_nueva_no_relaja_restriccion_anterior",
+    "factura_revision_instalacion_parcial_falla_cerrada",
+    "prefactura_orientacion_sin_solicitud_csd_inactivo_conserva_consulta"
+  ],
+  "limites": "SQL y clases reales en motor efímero sin red/PAC; baseline anterior se verifica completo sin cambiar expectativas."
+}

@@ -1856,6 +1856,93 @@
         "testSesionSoloConservaDatosNoSecretosDeUsuario",
         "testDtoDomReconoceComillasYEntidadesPeroNuncaHash"
       ]
+    },
+    {
+      "id": "factura_revision_reglas",
+      "ejecutor": "ejecutar_phpunit.py",
+      "comprobaciones_esperadas": 15,
+      "fuentes": {
+        "orm/_factura_revision_reglas.php": "e178ed0bc4b9f7c73c568e38525084b6136051bed55c2dde8ec832238212e702",
+        "orm/_prefactura.php": "847b1bc5e175a781b2c39dbf4511a6f871094ceb9e02d215079336d225e15d44"
+      },
+      "limites": "Contratos puros con datos ficticios. Persistencia, permisos y concurrencia se comprueban por separado en SQL aislado; no emite comprobantes ni envía correos.",
+      "clase_phpunit": "factura_revision/FacturaRevisionReglasTest.php",
+      "casos": [
+        "testCorreoObservacionesEstadoYFolioNoAlteranCobro",
+        "testCantidadInvalidaAprobacionAunqueTotalNoRecalculado",
+        "testPrecioDescuentoYFormaPagoCambianHuella",
+        "testTipoCambioCatalogadoYUuidExternoCambianHuella",
+        "testImportesEquivalentesYAuditoriaDePartidaNoInvalidan",
+        "testDerivadosMonetariosYBaseImpuestoAlteranCobroSinCambiarCabecera",
+        "testFechaDeFacturaCambiaHuella",
+        "testComparacionOrigenToleraFechaDeConversionYCertificadoMismaIdentidad",
+        "testTipoProductoNoSeleccionadoEquivaleAlDefaultNativo",
+        "testAliasesYAuditoriaDeCatalogosNoAlteranCobro",
+        "testDiferenciasExplicanCambiosSinPublicarExpedienteEntero",
+        "testPoliticasAdmitidasSonTres",
+        "testPoliticaDesconocidaSeRechaza",
+        "testAdendaExigeMotivoCompleto",
+        "testMotivoExplicitoSeConserva"
+      ]
+    },
+    {
+      "id": "factura_revision_presentacion",
+      "ejecutor": "ejecutar_phpunit.py",
+      "comprobaciones_esperadas": 27,
+      "fuentes": {
+        "controllers/_revision_factura.php": "a1b16b4dd33bc87cc365ae9ef24a1f277785618dacb3c7545e0e0ab277b23d69",
+        "orm/_prefactura_evidencia_http.php": "6390645e652c8ed2d98c0cdb9c33cfad244ef95363f48379150fff71368f73c8"
+      },
+      "limites": "Contratos puros con datos ficticios. Persistencia, permisos y concurrencia se comprueban por separado en SQL aislado; no emite comprobantes ni envía correos.",
+      "clase_phpunit": "factura_revision/FacturaRevisionPresentacionTest.php",
+      "casos": [
+        "testRutaConservaFacturaSolicitudYAdjuntoSinPermitirCambiarSeccion",
+        "testAccionNoPermitidaNoGeneraEnlace",
+        "testSolicitudCeroNoGeneraEnlace",
+        "testGaleriaNoGeneraVistaActivaParaOfficeOCorreos",
+        "testGaleriaConservaOrigenHistoricoYReemplazaUrlsNoConfiables",
+        "testIdsIncompletosNoCreanAccesosAAdjuntos",
+        "testRespuestaInlineSoloParaMimePasivoYConSolicitudExplicita",
+        "testRespuestaNoEjecutaDocumentosActivosNiPermiteInyectarCabeceras",
+        "testOrientacionSinDatosNoPrometePermisoDeEmision",
+        "testRevisionInformativaNoImponeBloqueoPorEstadoOCambio",
+        "testPoliticaGlobalExigeRevisionAunqueProcesoSeaInformativo",
+        "testModalidadesRestrictivasExigenAprobacionSinPoliticaGlobal",
+        "testProteccionConfiguradaExigeNuevaRevisionTrasCambio",
+        "testAprobacionVigenteNoPrometeTimbradoNiIgnoraOrigenHistorico",
+        "testCoincidenciaConfiguradaPideCorregirOrigenAntesDeRevisar",
+        "testRectificacionExigeRespaldoSegunPermisosYNuevaRevision",
+        "testExcepcionSoloSeExplicaComoAutorizacionSiPoliticaLaPermite",
+        "testOrientacionSinPermisoNoOfreceCompletarAccionAjena",
+        "testPoliticaSinProcesoAplicableDistingueAccesoAdministrador",
+        "testPanelConservaRutaUnificadaYDatosDeFacturaSinConcederPermisos",
+        "testPrefacturaDistingueRevisionInformativaDeRestriccionesConfiguradas",
+        "testPrefacturaAprobacionYExcepcionExigenCapturaVigente",
+        "testPrefacturaSoloCuentaEvidenciaDeEtapasDisponiblesParaElUsuario",
+        "testPrefacturaSinProcesoOSinPermisosOrientaSinConcederAcceso",
+        "testPrefacturaFacturadaConservaOrigenYAnuladaNoOfreceEnvio",
+        "testPanelInformativoConCambiosDistingueAprobacionHistoricaSinInventarBloqueo",
+        "testPrefacturaConOrientacionDesconocidaConservaConsultaSinInferirPermisos"
+      ]
+    },
+    {
+      "id": "listados_configuracion",
+      "ejecutor": "ejecutar_phpunit.py",
+      "comprobaciones_esperadas": 7,
+      "fuentes": {
+        "templates/listados/_experiencia.php": "58847677420113c4ccb1e126ac1d37801041b666fc7ce34344544807c9040179"
+      },
+      "limites": "Política pura de presentación por configuración; no concede acciones ni certifica permisos de servidor. Navegador y ACL se verifican en las suites complementarias.",
+      "clase_phpunit": "listados/ListadosConfiguracionTest.php",
+      "casos": [
+        "testLoginConservaPresentacionAunqueSeActiveLaExperiencia",
+        "testApagadoExplicitoNoSeAnulaPorOpcionesDeFamilia",
+        "testValorNoBooleanoNoActivaLaOpcionGeneral",
+        "testListadoGenericoRespetaLaOpcionDeVistaClasica",
+        "testVistaPropiaConservaSuConfiguracionIndependiente",
+        "testAgentesRespetaLaPresentacionSeleccionada",
+        "testSeguridadRequiereSuMarcaBooleanaExplicita"
+      ]
     }
   ],
   "suites_complementarias": [
@@ -2181,6 +2268,38 @@
       "ejecutor": "pruebas/js_base_satis/ejecutar.py",
       "obligatoria_antes_commit": true,
       "casos": 41
+    },
+    {
+      "id": "encripta_satis",
+      "tipo": "contrato_integracion_sin_bd",
+      "registro": "pruebas/encripta_satis/registro.json",
+      "ejecutor": "pruebas/encripta_satis/ejecutar.py",
+      "obligatoria_antes_commit": true,
+      "casos": 29
+    },
+    {
+      "id": "where_satis",
+      "tipo": "contrato_integracion_sin_bd",
+      "registro": "pruebas/where_satis/registro.json",
+      "ejecutor": "pruebas/where_satis/ejecutar.py",
+      "obligatoria_antes_commit": true,
+      "casos": 43
+    },
+    {
+      "id": "xml_cfdi_4_satis",
+      "tipo": "contrato_integracion_sin_bd",
+      "registro": "pruebas/xml_cfdi_4_satis/registro.json",
+      "ejecutor": "pruebas/xml_cfdi_4_satis/ejecutar.py",
+      "obligatoria_antes_commit": true,
+      "casos": 31
+    },
+    {
+      "id": "factura_revision_integracion",
+      "tipo": "sql_aislado_versiones_cobro_evidencia_acl_y_adenda_sin_pac",
+      "registro": "pruebas/prefactura_integracion/factura_revision_registro.json",
+      "ejecutor": "pruebas/prefactura_integracion/pruebarevision_factura.py",
+      "obligatoria_antes_commit": true,
+      "casos": 21
     }
   ]
 }

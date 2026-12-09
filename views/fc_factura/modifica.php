@@ -24,6 +24,7 @@ $fcEditorEscape = static fn ($valor): string => htmlspecialchars((string)$valor,
         <div class="fc-editor-overview-total"><span class="fc-editor-eyebrow">TOTAL DE LA FACTURA</span><strong id="fc-summary-total">—</strong>
             <span id="fc-summary-count" class="fc-editor-muted">Conceptos de la factura</span></div>
     </section>
+    <?php include __DIR__ . '/../../templates/fc_factura/revision_documental.php'; ?>
     <p id="fc-editor-status" class="fc-editor-feedback" role="status" aria-live="polite" hidden></p>
     <div id="fc-header-dirty" class="fc-editor-notice" role="status" hidden>
         <strong>Tienes cambios en los datos de la factura.</strong> Guárdalos antes de continuar.

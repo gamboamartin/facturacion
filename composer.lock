@@ -4,7 +4,7 @@
         "Read more about it at https://getcomposer.org/doc/01-basic-usage.md#installing-dependencies",
         "This file is @generated automatically"
     ],
-    "content-hash": "0cad2f5d01cadc8f9ff8ccc612dfe769",
+    "content-hash": "80170f65e00612d02c9383c985f4c795",
     "packages": [
         {
             "name": "bacon/bacon-qr-code",
@@ -633,16 +633,16 @@
         },
         {
             "name": "firebase/php-jwt",
-            "version": "v7.2.3",
+            "version": "v7.3.0",
             "source": {
                 "type": "git",
                 "url": "https://github.com/googleapis/php-jwt.git",
-                "reference": "ecdd27ef66427d8c2e9f143d034a0cb8618e4612"
+                "reference": "80013d089d8de1b69c8cf4b495d44c11738d8ef3"
             },
             "dist": {
                 "type": "zip",
-                "url": "https://api.github.com/repos/googleapis/php-jwt/zipball/ecdd27ef66427d8c2e9f143d034a0cb8618e4612",
-                "reference": "ecdd27ef66427d8c2e9f143d034a0cb8618e4612",
+                "url": "https://api.github.com/repos/googleapis/php-jwt/zipball/80013d089d8de1b69c8cf4b495d44c11738d8ef3",
+                "reference": "80013d089d8de1b69c8cf4b495d44c11738d8ef3",
                 "shasum": ""
             },
             "require": {
@@ -651,7 +651,7 @@
             "require-dev": {
                 "guzzlehttp/guzzle": "^7.4||^8.0",
                 "phpfastcache/phpfastcache": "^9.2",
-                "phpseclib/phpseclib": "~3.0",
+                "phpseclib/phpseclib": "^3.0||^4.0.1",
                 "phpspec/prophecy-phpunit": "^2.2",
                 "phpunit/phpunit": "^9.5",
                 "psr/cache": "^2.0||^3.0",
@@ -701,10 +701,10 @@
             ],
             "support": {
                 "issues": "https://github.com/googleapis/php-jwt/issues",
-                "source": "https://github.com/googleapis/php-jwt/tree/v7.2.3"
+                "source": "https://github.com/googleapis/php-jwt/tree/v7.3.0"
             },
-            "time": "2026-12-07T23:48:04+00:00",
-            "published-time": "2026-12-08T00:02:18+00:00"
+            "time": "2026-12-09T00:57:42+00:00",
+            "published-time": "2026-12-09T01:22:25+00:00"
         },
         {
             "name": "gamboa.martin/acl",
@@ -790,11 +790,6 @@
         {
             "name": "gamboa.martin/administrador",
             "version": "v22.44.7",
-            "source": {
-                "type": "git",
-                "url": "https://github.com/gamboamartin/administrador.git",
-                "reference": "7855ef462804acfb6593576c83dc0e7f28345266"
-            },
             "dist": {
                 "type": "zip",
                 "url": "https://paquetes.ivitec.mx/dist/gamboa-martin/administrador/administrador-22.44.7-7855ef462804acfb6593576c83dc0e7f28345266.zip",
@@ -1417,16 +1412,11 @@
         {
             "name": "gamboa.martin/encripta",
             "version": "v6.8.0",
-            "source": {
-                "type": "git",
-                "url": "https://github.com/gamboamartin/encripta.git",
-                "reference": "7521e894206fb55b8bd651e80ccebb2ad80bb740"
-            },
             "dist": {
                 "type": "zip",
-                "url": "https://api.github.com/repos/gamboamartin/encripta/zipball/7521e894206fb55b8bd651e80ccebb2ad80bb740",
+                "url": "https://paquetes.ivitec.mx/dist/gamboa-martin/encripta/gamboa-martin-encripta-7521e894206fb55b8bd651e80ccebb2ad80bb740-zip-117098.zip",
                 "reference": "7521e894206fb55b8bd651e80ccebb2ad80bb740",
-                "shasum": ""
+                "shasum": "80464494e08f30b69ff93c4db782d4f0f13052ce"
             },
             "require": {
                 "ext-openssl": "*",
@@ -1445,7 +1435,6 @@
                     "gamboamartin\\encripta\\": "src/"
                 }
             },
-            "notification-url": "https://packagist.org/downloads/",
             "license": [
                 "GPL-3.0-or-later"
             ],
@@ -1768,11 +1757,6 @@
         {
             "name": "gamboa.martin/plugins",
             "version": "v6.22.11",
-            "source": {
-                "type": "git",
-                "url": "https://github.com/gamboamartin/plugins.git",
-                "reference": "491c8067ff20cd37ac452a00e7c073ef7c58da8e"
-            },
             "dist": {
                 "type": "zip",
                 "url": "https://paquetes.ivitec.mx/dist/gamboa-martin/plugins/gamboa-martin-plugins-491c8067ff20cd37ac452a00e7c073ef7c58da8e-zip-2fd04e.zip",
@@ -1799,9 +1783,9 @@
             "type": "library",
             "autoload": {
                 "psr-4": {
+                    "config\\": "config/",
                     "gamboamartin\\plugins\\": "src/",
-                    "gamboamartin\\test\\": "tests/",
-                    "config\\": "config/"
+                    "gamboamartin\\test\\": "tests/"
                 }
             },
             "license": [
@@ -1809,8 +1793,8 @@
             ],
             "authors": [
                 {
-                    "name": "Martin Gamboa",
-                    "email": "gamboa.martin@gmail.com"
+                    "email": "gamboa.martin@gmail.com",
+                    "name": "Martin Gamboa"
                 }
             ],
             "description": "Frontend",
@@ -2278,16 +2262,11 @@
         {
             "name": "gamboa.martin/where",
             "version": "v3.5.1",
-            "source": {
-                "type": "git",
-                "url": "https://github.com/gamboamartin/where.git",
-                "reference": "2d072cc51fa56d1e79868001abb8f717a0edf03f"
-            },
             "dist": {
                 "type": "zip",
-                "url": "https://api.github.com/repos/gamboamartin/where/zipball/2d072cc51fa56d1e79868001abb8f717a0edf03f",
+                "url": "https://paquetes.ivitec.mx/dist/gamboa-martin/where/gamboa-martin-where-2d072cc51fa56d1e79868001abb8f717a0edf03f-zip-612c0f.zip",
                 "reference": "2d072cc51fa56d1e79868001abb8f717a0edf03f",
-                "shasum": ""
+                "shasum": "608209350738adad8274b72234eda8fbd4cc1adc"
             },
             "require": {
                 "gamboa.martin/sql": "^v1.0.0",
@@ -2306,7 +2285,6 @@
                     "gamboamartin\\where\\": "src"
                 }
             },
-            "notification-url": "https://packagist.org/downloads/",
             "license": [
                 "GPL-3.0-or-later"
             ],
@@ -2327,16 +2305,11 @@
         {
             "name": "gamboa.martin/xml_cfdi_4",
             "version": "v5.3.0",
-            "source": {
-                "type": "git",
-                "url": "https://github.com/gamboamartin/xml_cfdi_4.git",
-                "reference": "72722b06a1674543f27eee979eae9773cc3f7697"
-            },
             "dist": {
                 "type": "zip",
-                "url": "https://api.github.com/repos/gamboamartin/xml_cfdi_4/zipball/72722b06a1674543f27eee979eae9773cc3f7697",
+                "url": "https://paquetes.ivitec.mx/dist/gamboa-martin/xml_cfdi_4/gamboa-martin-xml_cfdi_4-72722b06a1674543f27eee979eae9773cc3f7697-zip-8e5480.zip",
                 "reference": "72722b06a1674543f27eee979eae9773cc3f7697",
-                "shasum": ""
+                "shasum": "51da5c98d5408f7761dc2bec518bee2cfbbdc733"
             },
             "require": {
                 "ext-curl": "*",
@@ -2358,7 +2331,6 @@
                     "gamboamartin\\xml_cfdi_4\\": "src/"
                 }
             },
-            "notification-url": "https://packagist.org/downloads/",
             "license": [
                 "GPL-3.0-or-later"
             ],
@@ -2444,16 +2416,16 @@
         },
         {
             "name": "guzzlehttp/guzzle",
-            "version": "7.17.4",
+            "version": "7.17.5",
             "source": {
                 "type": "git",
                 "url": "https://github.com/guzzle/guzzle.git",
-                "reference": "12219cc5a3dbfa40f1795d1aefc8a610c2be2dc3"
+                "reference": "e69909f90dfeee0bd3e170057b18e0e82df030dc"
             },
             "dist": {
                 "type": "zip",
-                "url": "https://api.github.com/repos/guzzle/guzzle/zipball/12219cc5a3dbfa40f1795d1aefc8a610c2be2dc3",
-                "reference": "12219cc5a3dbfa40f1795d1aefc8a610c2be2dc3",
+                "url": "https://api.github.com/repos/guzzle/guzzle/zipball/e69909f90dfeee0bd3e170057b18e0e82df030dc",
+                "reference": "e69909f90dfeee0bd3e170057b18e0e82df030dc",
                 "shasum": ""
             },
             "require": {
@@ -2552,7 +2524,7 @@
             ],
             "support": {
                 "issues": "https://github.com/guzzle/guzzle/issues",
-                "source": "https://github.com/guzzle/guzzle/tree/7.17.4"
+                "source": "https://github.com/guzzle/guzzle/tree/7.17.5"
             },
             "funding": [
                 {
@@ -2568,8 +2540,8 @@
                     "type": "tidelift"
                 }
             ],
-            "time": "2026-12-07T03:06:33+00:00",
-            "published-time": "2026-12-07T03:08:09+00:00"
+            "time": "2026-12-09T17:49:47+00:00",
+            "published-time": "2026-12-09T17:58:02+00:00"
         },
         {
             "name": "guzzlehttp/promises",
@@ -2966,16 +2938,16 @@
         },
         {
             "name": "masterminds/html5",
-            "version": "2.12.0",
+            "version": "2.13.0",
             "source": {
                 "type": "git",
                 "url": "https://github.com/Masterminds/html5-php.git",
-                "reference": "15e16663bd6f512352209d0e3a789c0a691c0d9b"
+                "reference": "a0d4fa584963d60c6abef6606e1f11ad91df07fd"
             },
             "dist": {
                 "type": "zip",
-                "url": "https://api.github.com/repos/Masterminds/html5-php/zipball/15e16663bd6f512352209d0e3a789c0a691c0d9b",
-                "reference": "15e16663bd6f512352209d0e3a789c0a691c0d9b",
+                "url": "https://api.github.com/repos/Masterminds/html5-php/zipball/a0d4fa584963d60c6abef6606e1f11ad91df07fd",
+                "reference": "a0d4fa584963d60c6abef6606e1f11ad91df07fd",
                 "shasum": ""
             },
             "require": {
@@ -3028,10 +3000,10 @@
             ],
             "support": {
                 "issues": "https://github.com/Masterminds/html5-php/issues",
-                "source": "https://github.com/Masterminds/html5-php/tree/2.12.0"
+                "source": "https://github.com/Masterminds/html5-php/tree/2.13.0"
             },
-            "time": "2026-10-25T08:57:58+00:00",
-            "published-time": "2026-10-25T08:58:48+00:00"
+            "time": "2026-12-08T21:56:46+00:00",
+            "published-time": "2026-12-08T21:57:45+00:00"
         },
         {
             "name": "mpdf/mpdf",

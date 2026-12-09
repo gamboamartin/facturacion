@@ -1,0 +1,32 @@
+{
+  "responsive-2.3.0.min.js": {
+    "origen": "https://cdn.datatables.net/responsive/2.3.0/js/dataTables.responsive.min.js",
+    "sha256": "40c9d9b178ac37c2e0790dc45ad4d72f4b8fff0270c3ccef9fced110b062ccd3",
+    "licencia": "MIT",
+    "uso": "Fixture QA de versiones existentes en producción, sin carga en la aplicación."
+  },
+  "responsive-2.3.0.min.css": {
+    "origen": "https://cdn.datatables.net/responsive/2.3.0/css/responsive.dataTables.min.css",
+    "sha256": "63f01d056d6786fccfa30b93d65bc5e0f918e9047e9ea63305c6e6903086df46",
+    "licencia": "MIT",
+    "uso": "Fixture QA de versiones existentes en producción, sin carga en la aplicación."
+  },
+  "select-1.6.0.min.js": {
+    "origen": "https://cdn.datatables.net/select/1.6.0/js/dataTables.select.min.js",
+    "sha256": "4173c8c09cad699123f22adb7a7edeaa02e98daa28b6712456e9597f33fdb08d",
+    "licencia": "MIT",
+    "uso": "Fixture QA de versiones existentes en producción, sin carga en la aplicación."
+  },
+  "select-1.6.0.min.css": {
+    "origen": "https://cdn.datatables.net/select/1.6.0/css/select.dataTables.min.css",
+    "sha256": "bbca98bcb6c6fc6c89ac373ef05425cdbc69c3924d4201b2648a1c4d12aec044",
+    "licencia": "MIT",
+    "uso": "Fixture QA de versiones existentes en producción, sin carga en la aplicación."
+  },
+  "checkboxes-1.2.10.min.js": {
+    "origen": "https://gyrocode.github.io/jquery-datatables-checkboxes/1.2.10/js/dataTables.checkboxes.min.js",
+    "sha256": "b283496b490e5dfa09a618093139c955c40b7ee366496dc56a2f0fd0615c65be",
+    "licencia": "MIT",
+    "uso": "Fixture QA de la versión existente en producción; no se carga en la aplicación."
+  }
+}

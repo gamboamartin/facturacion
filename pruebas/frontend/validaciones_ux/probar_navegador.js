@@ -1,0 +1,80 @@
+'use strict';
+const fs=require('fs'),path=require('path'),assert=require('assert');
+const {chromium}=require('/home/em3/.cache/codex-runtimes/codex-primary-runtime/dependencies/node/node_modules/playwright');
+(async()=>{
+ const [root,out]=process.argv.slice(2),browser=await chromium.launch({executablePath:'/opt/google/chrome/chrome',headless:true,args:['--no-sandbox']});
+ const cases=[],errors=[];let external=0;
+ const configure=async page=>{
+  page.on('pageerror',error=>errors.push(error.message));
+  await page.route('**/*',route=>{
+   const url=new URL(route.request().url());
+   if(url.hostname!=='validaciones.test'){external++;return route.abort();}
+   const mode=url.searchParams.get('fixture')||(url.searchParams.get('accion')==='procesos_validacion'?'admin':null);
+   const file=url.pathname==='/index.php'?path.join(out,(mode||'missing')+'.html'):path.join(root,url.pathname);
+   if(!fs.existsSync(file))return route.abort();
+   return route.fulfill({body:fs.readFileSync(file),contentType:file.endsWith('.js')?'application/javascript':file.endsWith('.css')?'text/css':'text/html'});
+  });
+ };
+ const page=await browser.newPage({viewport:{width:1440,height:1000}});await configure(page);
+ const open=async(mode,hash='')=>{await page.goto('http://validaciones.test/index.php?fixture='+mode+hash);await page.waitForFunction(()=>document.querySelector('#fc-prefactura')?.dataset.pvReady==='1');assert.equal(await page.evaluate(()=>window.__pwned),undefined);};
+ const pass=name=>cases.push(name), nav=id=>page.locator('[data-pv-workspace-link][href="#'+id+'"]');
+ await open('admin');assert.equal(await page.locator('[data-pv-workspace-panel]:visible').count(),1);assert(await page.locator('#pv-config-editor').isVisible());assert.equal(await nav('pv-config-editor').getAttribute('aria-current'),'page');pass('area_unica_con_indicador_accesible');
+ await nav('pv-config-catalogo').click();assert(await page.locator('#pv-config-catalogo').isVisible());await page.getByRole('link',{name:'Editar nueva versión',exact:true}).click();assert.equal(new URL(page.url()).searchParams.get('registro_id'),'1');assert(await page.locator('#pv-config-editor').isVisible());pass('editar_version_abre_disenador');
+ const name=page.locator('[name="proceso[config][nombre]"]');await name.fill('Revisión preparada sin perder datos');const before=await page.locator('[data-pv-editor]').evaluate(form=>[...new FormData(form)]);
+ for(const id of ['pv-config-politica','pv-config-revisores','pv-config-catalogo','pv-config-editor']){await nav(id).click();assert.equal(new URL(page.url()).hash,'#'+id);assert.equal(await page.locator('[data-pv-workspace-panel]:visible').count(),1);}
+ assert.deepEqual(await page.locator('[data-pv-editor]').evaluate(form=>[...new FormData(form)]),before);pass('navegacion_hash_conserva_captura');
+ await open('admin','#pv-config-politica');assert(await page.locator('#pv-config-politica').isVisible());assert.equal(await nav('pv-config-politica').getAttribute('aria-current'),'page');pass('enlace_directo_abre_area_solicitada');
+ await open('admin','#pv-config-etapas');assert(await page.locator('#pv-config-editor').isVisible());assert(await page.locator('#pv-config-etapas').isVisible());pass('enlace_a_etapas_abre_sus_contenedores');
+ const minimum=page.locator('[name="proceso[config][importe_min]"]');await minimum.evaluate(field=>{field.value='abc';field.closest('details').open=false;});
+ await page.locator('[data-pv-editor]').evaluate(form=>form.requestSubmit());await page.waitForFunction(()=>document.activeElement?.name==='proceso[config][importe_min]');assert(await minimum.isVisible());assert.equal(await minimum.evaluate(field=>field.closest('details').open),true);await minimum.fill('');pass('error_en_condiciones_avanzadas_abre_detalle_y_enfoca');
+ const stage=page.locator('[data-pv-stage]').nth(1),stageName=stage.locator('input[name$="[nombre]"]');await stageName.fill('');await stage.locator('[data-pv-toggle-stage]').click();assert.equal(await stageName.isVisible(),false);await nav('pv-config-catalogo').click();
+ await page.locator('[data-pv-editor]').evaluate(form=>form.requestSubmit());await page.waitForFunction(()=>document.activeElement?.name==='proceso[config][etapas][1][nombre]');assert(await page.locator('#pv-config-editor').isVisible());assert(await stageName.isVisible());assert.equal(await stage.locator('[data-pv-toggle-stage]').getAttribute('aria-expanded'),'true');pass('error_oculto_abre_area_etapa_y_enfoca_campo');
+ await page.evaluate(()=>{window.__submitted=[];document.addEventListener('submit',event=>{event.preventDefault();window.__submitted.push(new FormData(event.target).get('op'));},true);});
+ await nav('pv-config-politica').click();await page.locator('#pv-config-politica').getByRole('button',{name:'Guardar política',exact:true}).click();assert.deepEqual(await page.evaluate(()=>window.__submitted),['guardar_politica']);assert.equal(await stageName.inputValue(),'');pass('politica_se_guarda_sin_enviar_editor_incompleto');
+ await nav('pv-config-revisores').click();await page.locator('#pv-config-revisores [name=usuario_id]').selectOption('11');await page.locator('#pv-config-revisores').getByRole('button',{name:'Habilitar perfil para revisión',exact:true}).click();assert.deepEqual(await page.evaluate(()=>window.__submitted),['guardar_politica','habilitar_revisor']);pass('habilitar_revisor_es_formulario_independiente');
+ const noJS=await browser.newContext({javaScriptEnabled:false,viewport:{width:1440,height:1000}}),fallback=await noJS.newPage();await configure(fallback);await fallback.goto('http://validaciones.test/index.php?fixture=admin');assert.equal(await fallback.locator('[data-pv-workspace-panel]:visible').count(),4);assert(await fallback.locator('#pv-config-editor [name="proceso[config][nombre]"]').isVisible());assert(await fallback.locator('#pv-config-politica [name=exigir_prefactura]').isVisible());assert(await fallback.locator('#pv-config-revisores [name=usuario_id]').isVisible());await noJS.close();pass('sin_javascript_todas_las_areas_accesibles');
+ await open('versions');const active=page.locator('.pv-process-card').filter({has:page.locator('input[name=proceso_id][value="1"]')}),latest=page.locator('.pv-process-card').filter({has:page.locator('input[name=proceso_id][value="2"]')});assert.equal(await active.getByRole('button',{name:'Desactivar',exact:true}).count(),1);assert.equal(await active.getByRole('button',{name:'Activar',exact:true}).count(),0);assert.equal(await latest.getByRole('button',{name:'Activar',exact:true}).count(),1);assert.equal(await page.locator('.pv-process-card').filter({hasText:'OTRO'}).getByRole('button',{name:'Activar',exact:true}).count(),0);pass('version_activa_anterior_conserva_desactivar_y_solo_ultima_activar');
+ await open('review');assert((await page.locator('#pv-next-title').innerText()).includes('Revisión comercial'));await page.getByRole('link',{name:'Ir a mi etapa',exact:true}).click();assert.equal(new URL(page.url()).hash,'#pv-stage-review-0');const blocked=page.locator('#pv-stage-review-1');assert((await blocked.innerText()).includes('Espera otra etapa'));assert((await blocked.innerText()).includes('Revisión comercial'));assert.equal(await blocked.locator('[data-pv-decision],[data-pv-upload]').count(),0);pass('siguiente_paso_y_dependencia_bloqueada_sin_acciones');
+ await page.getByRole('link',{name:'Historial',exact:true}).click();assert.equal(await page.locator('#pv-review-history').evaluate(details=>details.open),true);await page.locator('#pv-review-document > summary').click();assert.equal(await page.locator('#pv-review-document').evaluate(details=>details.open),false);await page.getByRole('link',{name:'1 · Datos del documento',exact:true}).click();assert.equal(await page.locator('#pv-review-document').evaluate(details=>details.open),true);pass('enlaces_abren_documento_e_historial');
+ await open('readonly');assert.equal(await page.locator('[data-pv-decision],[data-pv-upload],input[value=retirar_evidencia]').count(),0);assert.equal(await page.getByRole('link',{name:'Ir a mi etapa',exact:true}).count(),0);assert((await page.locator('#pv-next-title').innerText()).includes('Consulta el avance'));pass('consulta_sin_decisiones_ni_siguiente_paso_autorizado');
+ // Approved UX change: show the captured document before any decision form.
+ await open('review');assert(await page.locator('#pv-review-document').evaluate(documentPanel=>!!(documentPanel.compareDocumentPosition(document.querySelector('[data-pv-decision]'))&Node.DOCUMENT_POSITION_FOLLOWING)));assert(await page.locator('#pv-review-document').isVisible());pass('copia_visible_antes_de_decidir');
+ await open('admin','#pv-config-editor');
+ const check=key=>page.locator('[data-pv-check="'+key+'"]');
+ const firstStage=page.locator('[data-pv-stage]').first(),evidenceMin=firstStage.locator('[data-pv-evidence-min]');
+ assert.equal(await check('datos').getAttribute('data-pv-check-state'),'ok');
+ await page.locator('[name="proceso[config][nombre]"]').fill('');assert.equal(await check('datos').getAttribute('data-pv-check-state'),'attention');
+ await page.locator('[name="proceso[config][nombre]"]').fill('Proceso legible de laboratorio');assert.equal(await check('datos').getAttribute('data-pv-check-state'),'ok');
+ await firstStage.locator('[data-pv-deps]').evaluate(select=>{select.options[0].selected=true;select.dispatchEvent(new Event('change',{bubbles:true}));});assert.equal(await check('dependencias').getAttribute('data-pv-check-state'),'attention');assert((await check('dependencias').innerText()).includes('ciclo'));
+ await firstStage.locator('[data-pv-deps]').evaluate(select=>{for(const option of select.options)option.selected=false;select.dispatchEvent(new Event('change',{bubbles:true}));});assert.equal(await check('dependencias').getAttribute('data-pv-check-state'),'ok');
+ await evidenceMin.fill('21');assert.equal(await check('evidencia').getAttribute('data-pv-check-state'),'attention');await evidenceMin.fill('1');assert.equal(await check('evidencia').getAttribute('data-pv-check-state'),'ok');
+ assert.equal(await check('alcance').getAttribute('data-pv-check-state'),'attention');assert((await check('alcance').innerText()).includes('Revisión manual'));pass('checklist_detecta_incompletos_y_recupera_estado');
+ assert.equal(await check('responsables').getAttribute('data-pv-check-state'),'attention');assert((await check('responsables').innerText()).includes('sin acceso'));
+ await page.locator('[data-pv-stage]').nth(1).locator('select[data-pv-picker="responsables"]').evaluate(select=>{for(const option of select.options)option.selected=option.value==='11';select.dispatchEvent(new Event('change',{bubbles:true}));});assert.equal(await check('responsables').getAttribute('data-pv-check-state'),'ok');
+ const activeFlag=page.locator('[name="proceso[activo]"]'),saveButton=page.locator('[data-pv-save]');
+ assert.equal(await saveButton.innerText(),'Guardar inactivo');await activeFlag.check();assert.equal(await saveButton.innerText(),'Guardar y activar');await activeFlag.uncheck();assert.equal(await saveButton.innerText(),'Guardar inactivo');pass('checklist_responsables_sin_permiso_y_guardado_explicito');
+ await open('versions','#pv-config-politica');
+ const originOptions=page.locator('[name=politica_origen]'),originForm=page.locator('form').filter({has:originOptions.first()});
+ assert.equal(await originOptions.count(),3);
+ for(const width of [1440,390]){
+  await page.setViewportSize({width,height:900});
+  for(const rootFont of ['10px','16px']){
+   await page.evaluate(font=>document.documentElement.style.fontSize=font,rootFont);
+   for(const radio of await originOptions.all()){
+    const box=await radio.boundingBox();assert(box.width>=14&&box.width<=24,'Radio con anchura de campo de texto: '+box.width);assert(box.height<=24);
+    const text=await radio.locator('xpath=..').locator('strong').boundingBox();assert(text.x>=box.x+box.width&&text.x-box.x-box.width<=24,'Etiqueta separada del radio');assert(text.x+text.width<=width+1,'Etiqueta fuera de pantalla');
+   }
+   assert(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1),'Desbordamiento en política con raíz '+rootFont);
+   assert(await page.locator('.pv-setting-hint').last().evaluate(el=>parseFloat(getComputedStyle(el).fontSize)>=12),'Ayuda demasiado pequeña');
+  }
+  await page.screenshot({path:path.join(out,'politica-'+width+'.png'),fullPage:true});
+ }
+ for(const value of ['coincidir','adenda','conservar']){await page.locator('[name=politica_origen][value='+value+']').check();assert.equal(await originForm.evaluate(form=>new FormData(form).get('politica_origen')),value);}
+ assert.equal(await originForm.locator('[name=revisar_cambios]').isChecked(),false);assert.equal(await originForm.locator('[name=revision_configuracion]').inputValue(),'7');
+ await page.locator('[name=politica_origen][value=conservar]').focus();await page.keyboard.press('ArrowDown');assert.equal(await page.locator('[name=politica_origen][value=coincidir]').isChecked(),true);
+ pass('politica_origen_radios_compactos_sin_desbordamiento_y_configuracion_conservada');
+ await page.evaluate(()=>document.documentElement.style.fontSize='');
+ await page.setViewportSize({width:390,height:844});for(const id of ['pv-config-catalogo','pv-config-editor','pv-config-politica','pv-config-revisores']){await open('admin','#'+id);assert(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1),id);}
+ for(const mode of ['review','readonly','inbox']){await open(mode);assert(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1),mode);}pass('configuracion_y_revision_operables_a_390_pixeles');
+ assert.deepEqual(errors,[]);assert.equal(external,0);const report={estado:'PASS_VALIDACIONES_UX',casos:cases,solicitudes_externas:external,errores_javascript:errors};fs.writeFileSync(path.join(out,'resultado.json'),JSON.stringify(report,null,2));console.log(JSON.stringify(report));await browser.close();
+})().catch(error=>{console.error(error);process.exit(1);});

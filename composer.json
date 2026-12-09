@@ -96,7 +96,10 @@
         "gamboa.martin/compresor",
         "gamboa.martin/validacion",
         "gamboa.martin/calculo",
-        "gamboa.martin/js_base"
+        "gamboa.martin/js_base",
+        "gamboa.martin/encripta",
+        "gamboa.martin/where",
+        "gamboa.martin/xml_cfdi_4"
       ]
     }
   ]

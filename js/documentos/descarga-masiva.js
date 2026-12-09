@@ -72,6 +72,10 @@
                 if (!row.node) return;
                 const cell = Array.from(row.node.querySelectorAll('td')).find(item=>item.getClientRects().length);
                 if (!cell) return;
+                row.node.querySelectorAll('td.iv-list-selection').forEach(previous=>{
+                    if (previous !== cell) previous.classList.remove('iv-list-selection');
+                });
+                cell.classList.add('iv-list-selection');
                 const wrappers = Array.from(row.node.querySelectorAll('.fc-bulk-check'));
                 let wrapper = wrappers.shift();
                 wrappers.forEach(duplicate=>duplicate.remove());
@@ -86,11 +90,13 @@
                     label.textContent = 'Seleccionar ' + row.folio;
                     wrapper.append(checkbox, label);
                 }
-                if (wrapper.parentElement !== cell) cell.prepend(wrapper);
+                if (wrapper.closest('td') !== cell) cell.prepend(wrapper);
                 const checkbox = wrapper.querySelector('input');
                 checkbox.checked = all || selected.has(row.id);
                 checkbox.disabled = all || running || requesting;
             });
+            // La capa común separa selección y detalle sin añadir columnas ni alterar índices.
+            table.dispatchEvent(new CustomEvent('iv:list-selection', {bubbles:true}));
         }
         function snapshot() { return Object.assign({}, appliedFilters); }
         function captureFilters() {

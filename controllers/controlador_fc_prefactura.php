@@ -18,9 +18,12 @@ use stdClass;
 use Throwable;
 
 /** Flujo comercial opcional. No hereda métodos de emisión, cancelación ni timbrado. */
+require_once __DIR__.'/_revision_factura.php';
+
 final class controlador_fc_prefactura extends controler
 {
     public array $prefactura_config = [];
+    public array $revision_factura_config = [];
     public array $menu_permitido = [];
     public int $adm_menu_id = -1;
     public string $menu_header = '';
@@ -67,7 +70,7 @@ final class controlador_fc_prefactura extends controler
         if ($id !== null) {
             $query['registro_id'] = $id;
         }
-        foreach (['q', 'estado', 'desde', 'hasta', 'pagina', 'limite', 'factura_q', 'evidencia_id'] as $key) {
+        foreach (['q', 'estado', 'desde', 'hasta', 'pagina', 'limite', 'factura_q', 'evidencia_id', 'factura_id', 'vista_previa'] as $key) {
             if (isset($extra[$key]) && is_scalar($extra[$key])) {
                 $query[$key] = (string)$extra[$key];
             }
@@ -144,6 +147,12 @@ final class controlador_fc_prefactura extends controler
                     $servicio->guardar_politica(['exigir_prefactura'=>($_POST['exigir_prefactura'] ?? '') === '1',
                         'permitir_excepciones'=>($_POST['permitir_excepciones'] ?? '') === '1',
                         'revision'=>$this->entero($_POST['revision'] ?? null, 'La revisión')]);
+                } elseif ($op === 'guardar_revision_factura') {
+                    (new \gamboamartin\facturacion\models\_factura_revision($this->link,_prefactura_acceso::usuario_sesion()))->guardar_configuracion([
+                        'politica_origen'=>$_POST['politica_origen'] ?? '',
+                        'revisar_cambios'=>($_POST['revisar_cambios'] ?? '')==='1',
+                        'revision'=>$this->entero($_POST['revision_configuracion'] ?? null,'La revisión de la configuración')]);
+                    $mensaje='Política de cambios de factura guardada. No se otorgaron aprobaciones.';
                 } elseif ($op === 'habilitar_revisor') {
                     $habilitacion = $servicio->habilitar_revisor($this->entero($_POST['usuario_id'] ?? null, 'El usuario'));
                     $mensaje = 'Perfil revisado. Los accesos se aplican al perfil; cada usuario ve únicamente sus asignaciones.';
@@ -154,6 +163,7 @@ final class controlador_fc_prefactura extends controler
             }
             if (($_SERVER['REQUEST_METHOD'] ?? 'GET') !== 'GET') { throw new RuntimeException('Usa el formulario para esta operación.',405); }
             $this->prefactura_config['validacion_admin'] = $servicio->administracion();
+            $this->prefactura_config['revision_factura_politica'] = (new \gamboamartin\facturacion\models\_factura_revision($this->link,_prefactura_acceso::usuario_sesion()))->configuracion();
         } catch (Throwable $e) {
             $this->error($e);
             // Nunca recuperar datos enviados sin POST y CSRF válidos.
@@ -185,11 +195,54 @@ final class controlador_fc_prefactura extends controler
             // El identificador corresponde a una solicitud; no se consulta la prefactura original.
             $id = $this->entero($_GET['registro_id'] ?? null, 'La solicitud');
             $this->prefactura_config['validacion_detalle'] = $this->validaciones()->detalle($id);
+            $fid=(int)($this->prefactura_config['validacion_detalle']['solicitud']['factura_id'] ?? 0);
+            $revisionFactura=new \gamboamartin\facturacion\models\_factura_revision($this->link,_prefactura_acceso::usuario_sesion());
+            if ($fid>0 && \gamboamartin\facturacion\models\_factura_revision::disponible($this->link)) {
+                try {
+                    $resumen=$revisionFactura->resumen($fid);
+                    $historica=(bool)($resumen['verificacion_origen_pendiente'] ?? false);
+                    $this->prefactura_config['factura_revision_estado']=[
+                        'estado'=>$resumen['estado'],'cambio_cobro'=>(bool)($resumen['cambio_cobro'] ?? false),
+                        'requiere_revision'=>$resumen['estado']==='requiere_revision'
+                            || (($resumen['cambio_cobro'] ?? false) && $resumen['estado']==='en_revision'),
+                        'mensaje'=>$historica?'Esta revisión histórica necesita verificarse de nuevo para confirmar la factura actual.'
+                            :'La factura cambió después de esta captura. Solicita una nueva revisión antes de aprobar.'];
+                    if ($resumen['puede_ver_expediente'] ?? false) {
+                        $expediente=$revisionFactura->expediente($fid);
+                        $this->prefactura_config['factura_expediente']=['factura_id'=>$fid,
+                            'evidencias'=>_revision_factura_presentacion::archivos($expediente['archivos'] ?? [],$fid,(string)$this->session_id)];
+                    }
+                } catch (RuntimeException $error) {
+                    // El responsable de una solicitud histórica conserva su consulta original,
+                    // pero no hereda acceso al expediente de los nuevos responsables.
+                    if ((int)$error->getCode()!==403) { throw $error; }
+                }
+            }
         });
     }
 
     public function enviar_validacion(bool $header = true, bool $ws = false): array
-    { return $this->escribir_validacion('enviar_validacion'); }
+    {
+        if (($_SERVER['REQUEST_METHOD'] ?? 'GET') === 'GET') {
+            return $this->leer('enviar_validacion', function (): void {
+                $fid = $this->entero($_GET['factura_id'] ?? null, 'La factura');
+                $servicio = new \gamboamartin\facturacion\models\_factura_revision($this->link, _prefactura_acceso::usuario_sesion());
+                if (!\gamboamartin\facturacion\models\_factura_revision::disponible($this->link)) {
+                    throw new RuntimeException('La revisión de facturas no está habilitada. Usa la revisión de la prefactura.');
+                }
+                $resumen = $servicio->resumen($fid);
+                if ((int)($resumen['prefactura']['id'] ?? 0) !== $this->id()) {
+                    throw new RuntimeException('La factura no corresponde a esta prefactura.', 409);
+                }
+                $expediente = !empty($resumen['puede_ver_expediente']) ? $servicio->expediente($fid) : ['archivos'=>[]];
+                $this->revision_factura_config = _revision_factura_presentacion::panel(
+                    $resumen, $this->prefactura_config['permisos'], (string)$this->session_id,
+                    $this->prefactura_config['csrf'], $expediente['archivos'] ?? []);
+                $this->prefactura_config['solicitud_factura'] = true;
+            });
+        }
+        return $this->escribir_validacion('enviar_validacion');
+    }
     public function validar_prefactura(bool $header = true, bool $ws = false): array
     { return $this->escribir_validacion('validar_prefactura'); }
     public function validacion_excepcion(bool $header = true, bool $ws = false): array
@@ -219,7 +272,27 @@ final class controlador_fc_prefactura extends controler
         try {
             $this->validacion_post($accion);
             if ($accion === 'enviar_validacion') {
-                $resultado = $this->validaciones()->enviar($this->entero($_GET['registro_id'] ?? $_POST['registro_id'] ?? null, 'La prefactura'), $this->revision());
+                if (isset($_POST['factura_id'])) {
+                    $fid=$this->entero($_POST['factura_id'],'La factura');
+                    $motivo=$_POST['motivo'] ?? '';
+                    if (!is_string($motivo)) { throw new InvalidArgumentException('Explica el motivo de la revisión.'); }
+                    $revisionFactura=new \gamboamartin\facturacion\models\_factura_revision($this->link,_prefactura_acceso::usuario_sesion());
+                    $revisionPf=$this->entero($_POST['revision_prefactura'] ?? null,'La versión de la prefactura');
+                    $contexto=$revisionFactura->resumen($fid);
+                    if ((int)($contexto['prefactura']['id'] ?? 0)!==$this->entero($_GET['registro_id'] ?? null,'La prefactura')) {
+                        throw new RuntimeException('La factura no corresponde a esta prefactura.',409);
+                    }
+                    $op=$_POST['op'] ?? 'enviar';
+                    if ($op==='adenda') {
+                        $revisionFactura->autorizar_adenda($fid,$revisionPf,$motivo);
+                        $_SESSION['fc_prefactura_exito']='Rectificación registrada con evidencia. Aún se necesita solicitar y aprobar la revisión de esta factura.';
+                        header('Location: '.($this->url_factura_vinculada($fid) ?: $this->url_prefactura('mis_validaciones')),true,303); exit;
+                    }
+                    if ($op!=='enviar') { throw new InvalidArgumentException('Selecciona una operación válida.'); }
+                    $resultado=$revisionFactura->enviar($fid,$revisionPf,$motivo);
+                } else {
+                    $resultado = $this->validaciones()->enviar($this->entero($_GET['registro_id'] ?? $_POST['registro_id'] ?? null, 'La prefactura'), $this->revision());
+                }
                 $id = (int)($resultado['solicitud']['id'] ?? 0);
             } else {
                 $id = $this->entero($_POST['solicitud_id'] ?? null, 'La solicitud');
@@ -269,18 +342,24 @@ final class controlador_fc_prefactura extends controler
     private function descargar_evidencia(): never
     {
         try {
-            $archivo = $this->validaciones()->descargar_evidencia(
-                $this->entero($_GET['registro_id'] ?? null,'La solicitud'),
-                $this->entero($_GET['evidencia_id'] ?? null,'El adjunto'), $this->directorio_evidencias());
+            $sid=$this->entero($_GET['registro_id'] ?? null,'La solicitud');
+            $eid=$this->entero($_GET['evidencia_id'] ?? null,'El adjunto');
+            $archivo=isset($_GET['factura_id'])
+                ?(new \gamboamartin\facturacion\models\_factura_revision($this->link,_prefactura_acceso::usuario_sesion()))->descargar(
+                    $this->entero($_GET['factura_id'],'La factura'),$sid,$eid,$this->directorio_evidencias())
+                :$this->validaciones()->descargar_evidencia($sid,$eid,$this->directorio_evidencias());
+            $respuesta=\gamboamartin\facturacion\models\_prefactura_evidencia_http::respuesta($archivo,($_GET['vista_previa'] ?? '')==='1');
             $stream = fopen($archivo['ruta'],'rb');
             if ($stream === false) { throw new RuntimeException('El archivo no está disponible.',404); }
             while (ob_get_level() > 0) { ob_end_clean(); }
-            header('Content-Type: application/octet-stream');
-            header('Content-Disposition: '.\gamboamartin\facturacion\models\_prefactura_evidencia_http::disposicion($archivo['nombre']));
+            header('Content-Type: '.$respuesta['content_type']);
+            header('Content-Disposition: '.$respuesta['content_disposition']);
             header('Content-Length: '.(string)$archivo['tamano']);
             header('Cache-Control: private, no-store');
             header('X-Content-Type-Options: nosniff');
-            header('Content-Security-Policy: sandbox');
+            header("Content-Security-Policy: sandbox; default-src 'none'; frame-ancestors 'self'");
+            header('Referrer-Policy: no-referrer');
+            header('X-Frame-Options: SAMEORIGIN');
             fpassthru($stream);fclose($stream);exit;
         } catch (Throwable $error) {
             $code=(int)$error->getCode();while (ob_get_level() > 0) { ob_end_clean(); }http_response_code(in_array($code,[403,404,409,422],true)?$code:500);
@@ -494,6 +573,10 @@ final class controlador_fc_prefactura extends controler
             $this->prefactura_config['factura_q'] = $busqueda;
             $this->prefactura_config['registro'] = $this->prefacturas->obtener($this->id(), $accion);
             $this->prefactura_config['validacion_resumen'] = $this->validaciones()->resumen($this->id());
+            $this->prefactura_config['validacion_resumen']['orientacion'] = _revision_factura_presentacion::orientacion_prefactura(
+                $this->prefactura_config['validacion_resumen'], $this->prefactura_config['registro'], $this->prefactura_config['permisos']);
+            $this->prefactura_config['revision_factura_habilitada'] =
+                \gamboamartin\facturacion\models\_factura_revision::disponible($this->link);
             if ($catalogos) {
                 $this->prefactura_config['catalogos'] = $this->prefacturas->catalogos($busqueda);
             }

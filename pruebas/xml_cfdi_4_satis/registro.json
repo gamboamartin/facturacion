@@ -1,0 +1,183 @@
+{
+  "id": "xml_cfdi_4_satis",
+  "tipo": "contrato_xml_sintetico_sin_bd",
+  "paquete": "gamboa.martin/xml_cfdi_4",
+  "version": "v5.3.0",
+  "referencia": "72722b06a1674543f27eee979eae9773cc3f7697",
+  "casos_previstos": 29,
+  "casos": [
+    "superficie_publica_generadores",
+    "constructor_xml_real",
+    "factura_i_arbol_completo",
+    "nota_e_arbol_completo",
+    "pago_p_arbol_completo",
+    "factura_i_iva_concepto_y_total",
+    "nota_e_relacion_tipo_uuid",
+    "pago_p_totales_y_moneda",
+    "pago_p_documento_saldos_equivalencia",
+    "pago_p_impuestos_dr_p",
+    "texto_especial_roundtrip_dom",
+    "documentos_sin_firma_ni_timbre",
+    "xml_estable_misma_entrada",
+    "fecha_espacio_a_t",
+    "fecha_iso_se_conserva",
+    "comprobante_sin_folio_error",
+    "emisor_sin_rfc_error",
+    "receptor_sin_uso_error",
+    "conceptos_vacios_error",
+    "concepto_no_numerico_error",
+    "pago_no_objeto_error",
+    "documento_sin_uuid_error",
+    "traslado_p_no_numerico_error",
+    "pago_total_no_cero_error",
+    "pago_moneda_distinta_error",
+    "parser_redondeo_cuatro_decimales",
+    "montos_pago_dos_seis_decimales",
+    "global_error_no_se_borra",
+    "fuentes_reales_aislamiento"
+  ],
+  "constructor_casos": [
+    {
+      "id": "constructor_aislado_limpio_completa_instancia_real"
+    },
+    {
+      "id": "constructor_aislado_error_previo_exit_legado_acreditado"
+    }
+  ],
+  "casos_totales_previstos": 31,
+  "clases_generadoras": [
+    "cfdis",
+    "xml",
+    "dom_xml",
+    "validacion",
+    "init",
+    "parser",
+    "fechas",
+    "complementos",
+    "pago"
+  ],
+  "superficie_publica": {
+    "cfdis": [
+      "__construct",
+      "complemento_a_cuenta_terceros",
+      "complemento_nomina",
+      "complemento_nomina_haberes",
+      "complemento_nomina_v33",
+      "complemento_pago",
+      "completo_nota_credito",
+      "ingreso",
+      "ingreso_json"
+    ],
+    "xml": [
+      "__construct",
+      "cfdi_comprobante",
+      "cfdi_comprobante_json",
+      "cfdi_comprobante_v33",
+      "cfdi_conceptos",
+      "cfdi_conceptos_json",
+      "cfdi_conceptos_v33",
+      "cfdi_emisor",
+      "cfdi_emisor_json",
+      "cfdi_impuestos",
+      "cfdi_impuestos_json",
+      "cfdi_receptor",
+      "cfdi_receptor_json",
+      "cfdi_receptor_v33",
+      "cfdi_relacionados",
+      "cfdi_relacionados_json",
+      "get_datos_xml"
+    ],
+    "dom_xml": [
+      "__construct",
+      "anexa_impuestos",
+      "anexa_impuestos_json",
+      "carga_conceptos",
+      "carga_conceptos_json",
+      "carga_conceptos_v33",
+      "comprobante",
+      "comprobante_json",
+      "comprobante_pago",
+      "comprobante_v33",
+      "nodo",
+      "nodo_json",
+      "relacionados_json"
+    ],
+    "validacion": [
+      "complemento_pago_comprobante",
+      "valida_concepto",
+      "valida_data_concepto",
+      "valida_data_concepto_v33",
+      "valida_data_importe_concepto",
+      "valida_data_impuestos",
+      "valida_data_pago",
+      "valida_docto_relacionado",
+      "valida_nodo_impuesto",
+      "valida_tipo_dato_pago",
+      "valida_traslado",
+      "valida_traslado_p"
+    ],
+    "init": [
+      "__construct",
+      "ajusta_montos_doc_rel",
+      "ajusta_montos_traslado",
+      "ajusta_traslado_p",
+      "asigna_datos_para_nodo",
+      "inicializa_valores_comprobante",
+      "inicializa_valores_comprobante_v33",
+      "montos_dos_decimals",
+      "montos_enteros",
+      "montos_seis_decimals"
+    ],
+    "parser": [
+      "concepto_importe",
+      "concepto_valor_unitario"
+    ],
+    "fechas": [
+      "__construct",
+      "fecha_cfdi",
+      "fecha_cfdi_con_datos",
+      "fecha_hora_min_sec_t"
+    ],
+    "complementos": [
+      "__construct",
+      "aplica_complemento_cfdi_comprobante",
+      "comprobante_a_cuenta_terceros",
+      "comprobante_complemento_nomina",
+      "comprobante_complemento_pago",
+      "comprobante_nota_credito",
+      "conceptos_complemento_nomina_dom",
+      "conceptos_complemento_nomina_dom_haberes",
+      "conceptos_complemento_nomina_dom_v33",
+      "conceptos_complemento_pago_dom",
+      "nodo_complemento"
+    ],
+    "pago": [
+      "__construct",
+      "nodo_doctos_rel",
+      "nodo_impuestos_p",
+      "nodo_pago",
+      "nodo_pagos",
+      "nodo_totales"
+    ]
+  },
+  "fuentes_sha256": {
+    "gamboa.martin/xml_cfdi_4/src/percepcion.php": "ac76cf5f774844aae722c3247f43f269ae1f75ed3b9aaf85a949dd9f1821bf79",
+    "gamboa.martin/xml_cfdi_4/src/fechas.php": "b15b0dcc73230257579ddc28000ef6509acacc0324b64d4152d9aaa4d8237f2b",
+    "gamboa.martin/xml_cfdi_4/src/otro_pago.php": "512f8d124a728404803bd13cb62e574358c29245ab7f991d462b33a59ea01677",
+    "gamboa.martin/xml_cfdi_4/src/complementos.php": "31e4804e1ed8ec560480885355270e68f3831aa39e4048997901d782a0217dd9",
+    "gamboa.martin/xml_cfdi_4/src/deduccion.php": "021c69668991131495f881e9da3726157460a14deccd2086270cf4f53d1eaea5",
+    "gamboa.martin/xml_cfdi_4/src/parser.php": "65592d1442ab96dc9c92ab622eb1b7da3028ddaedc25727d6422cc15ef32f5b5",
+    "gamboa.martin/xml_cfdi_4/src/xml.php": "d4bc7420cce1d2d80a1f61bddf7d61f3081c011b2f2780be6f8e7d7e492f0db5",
+    "gamboa.martin/xml_cfdi_4/src/dom_xml.php": "c642a2af9c47573f1e041e2ffa7d7cc9e2469b9ef1c5277d970530bfe24b562a",
+    "gamboa.martin/xml_cfdi_4/src/timbra.php": "455faf7cd4d4e8b0138bc438a568bef55ba239fc1beaad21a44809ce24418de6",
+    "gamboa.martin/xml_cfdi_4/src/nomina.php": "0ccc0ccba01f5a3ded6694a9f95879bdce35db89b6d0895814b0d03dd14822bc",
+    "gamboa.martin/xml_cfdi_4/src/pago.php": "7f3bfc91411d321efe2318f407fbf2cc444e524858a7b70cfce83e3dac65ba53",
+    "gamboa.martin/xml_cfdi_4/src/validacion.php": "9a3e09bba7da214ca2bae7e637166258f2832d469ba385fb20fe451da64b83ef",
+    "gamboa.martin/xml_cfdi_4/src/init.php": "a683b418aa39b812459b84f393e0b685011628394908c14fee739cefa61afee2",
+    "gamboa.martin/xml_cfdi_4/src/cfdis.php": "296d85353f8a33aeec521610e57e941e174db88953157e27edae6e8e915c0dda",
+    "gamboa.martin/errores/src/errores.php": "4e307a08c4bea98be8a52a3789cb8f9a18e76c725b4112fc07ba84b2aa4911ad",
+    "gamboa.martin/validacion/src/validacion.php": "8d9d0e656e3f6b4f2e120dce52b5814bb4d7fcb1e81f9d285173942e7f25df0f",
+    "gamboa.martin/validacion/src/_codigos.php": "c23c4bac9433b2d577f0dcceebfa802b9bdbf0a874b81873e858870ec5ad1db0"
+  },
+  "limites": "Documentos XML completos I/E/P sin sellos ni timbre: árboles independientes de todos los nodos/atributos/namespaces. No XSD/cadenaoriginal/firma/certificados/PAC/BD/configprivada/red ni nómina. 14fuentes paquete hash;9clases generadoras ejercidas y3dependencias reales."
+}

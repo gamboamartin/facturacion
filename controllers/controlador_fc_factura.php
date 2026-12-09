@@ -43,12 +43,14 @@ use Throwable;
 require_once __DIR__.'/_timbrado_masivo.php';
 require_once __DIR__.'/_recuperacion_timbrado.php';
 require_once __DIR__.'/_complemento_desde_factura.php';
+require_once __DIR__.'/_revision_factura.php';
 
 class controlador_fc_factura extends _base_system_fc
 {
     use _timbrado_masivo;
     use _recuperacion_timbrado;
     use _complemento_desde_factura;
+    use _revision_factura;
 
     private ?\gamboamartin\facturacion\models\_prefactura_navegacion $prefacturaNavegacion = null;
 

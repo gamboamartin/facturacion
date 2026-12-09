@@ -1,0 +1,329 @@
+/* Presentación común de listados. Las clases se asignan a tablas reconocidas;
+   no cambian consultas, selección, permisos ni el motor de cada listado. */
+.iv-list-page,
+.iv-list-region {
+    --iv-list-ink: #342c42;
+    --iv-list-muted: #655b70;
+    --iv-list-border: #e4ddec;
+    --iv-list-accent: #6732ad;
+    --iv-list-selected: #eee5fb;
+    --iv-list-selected-ink: #34204e;
+    min-width: 0;
+    font-family: system-ui, -apple-system, "Segoe UI", Arial, sans-serif;
+}
+
+.iv-list-region {
+    max-width: 100%;
+    overflow-x: auto;
+    overscroll-behavior-x: contain;
+    border: 1px solid var(--iv-list-border);
+    border-radius: 10px;
+    background: #fff;
+    font-size: 14px;
+    line-height: 1.45;
+    scrollbar-width: auto;
+}
+
+/* Algunos temas fijan 10px en html y tamaños locales en cada celda.
+   Esta escala está anclada al listado, sin alterar rem del resto del sitio. */
+table.iv-list-table {
+    width: 100%;
+    max-width: none;
+    margin: 0;
+    border-spacing: 0;
+    font-family: system-ui, -apple-system, "Segoe UI", Arial, sans-serif;
+    font-size: 14px !important;
+    font-weight: 400;
+    line-height: 1.45;
+    color: var(--iv-list-ink, #342c42);
+    white-space: normal;
+}
+
+table.iv-list-table > thead > tr > th,
+table.iv-list-table > thead > tr > td {
+    padding: 12px 14px !important;
+    background: #f5f1fa !important;
+    color: #4e3c61 !important;
+    border-bottom: 1px solid var(--iv-list-border, #e4ddec);
+    font-size: 13px !important;
+    font-weight: 600;
+    line-height: 1.5;
+    vertical-align: middle;
+    white-space: normal !important;
+}
+
+table.iv-list-table > tbody > tr > td,
+table.iv-list-table > tbody > tr > th {
+    padding: 10px 14px !important;
+    border-bottom: 1px solid #ece6f1;
+    background-color: #fff;
+    box-shadow: none !important;
+    color: var(--iv-list-ink, #342c42) !important;
+    font-size: 1em !important;
+    font-weight: 400;
+    line-height: 1.45;
+    vertical-align: middle;
+    white-space: normal;
+}
+
+table.iv-list-table > tbody > tr:nth-child(odd):not(.child) > td,
+table.iv-list-table > tbody > tr:nth-child(odd):not(.child) > th {
+    background-color: #fcfaff;
+}
+
+table.iv-list-table > tbody > tr:not(.child):hover > td,
+table.iv-list-table > tbody > tr:not(.child):hover > th {
+    background-color: #f7f3fc;
+}
+
+table.iv-list-table :is(td, th) small {
+    font-size: .9em;
+    line-height: 1.5;
+}
+
+table.iv-list-table :is(td, th).iv-list-number {
+    text-align: right !important;
+    font-variant-numeric: tabular-nums;
+    white-space: nowrap;
+}
+
+/* Los identificadores conservan sus guiones; nombres y descripciones pueden
+   ocupar varias líneas. Las clases siguen al campo, no a su posición visible. */
+table.iv-list-table :is(td, th):is(.iv-list-folio, .iv-list-date, .iv-list-identifier, .iv-list-status, .iv-list-id) {
+    white-space: nowrap !important;
+    overflow-wrap: normal;
+    word-break: normal;
+}
+
+table.iv-list-table :is(td, th):is(.iv-list-date, .iv-list-identifier, .iv-list-id) {
+    font-variant-numeric: tabular-nums;
+}
+
+table.iv-list-table > tbody > tr > .iv-list-folio {
+    font-weight: 600;
+}
+
+table.iv-list-table > tbody > tr > .iv-list-identifier {
+    font-size: 13px !important;
+}
+
+table.iv-list-table :is(td, th).iv-list-client {
+    min-width: 210px;
+    white-space: normal !important;
+    overflow-wrap: anywhere;
+}
+
+/* DataTables pinta la selección con una sombra interior de 9999px.
+   Fondo y texto se sustituyen juntos, incluidas las celdas sticky. */
+table.iv-list-table > tbody > tr.selected > td,
+table.iv-list-table > tbody > tr.selected > th,
+table.iv-list-table > tbody > tr[aria-selected="true"] > td,
+table.iv-list-table > tbody > tr[aria-selected="true"] > th {
+    background: var(--iv-list-selected, #eee5fb) !important;
+    color: var(--iv-list-selected-ink, #34204e) !important;
+    box-shadow: none !important;
+}
+
+table.iv-list-table > tbody > tr.selected small,
+table.iv-list-table > tbody > tr[aria-selected="true"] small {
+    color: #4d277e !important;
+}
+
+table.iv-list-table > tbody > tr.selected a:not(.btn):not(.iv-btn):not(.pf-button):not(.fc-list-quick):not(.fc-list-more),
+table.iv-list-table > tbody > tr[aria-selected="true"] a:not(.btn):not(.iv-btn):not(.pf-button):not(.fc-list-quick):not(.fc-list-more) {
+    color: #4d277e !important;
+    text-decoration: underline;
+    text-underline-offset: 3px;
+}
+
+/* Los botones conservan su semántica de acción sobre cualquier fondo de fila. */
+table.iv-list-table :is(a, button):is(.btn, .iv-btn, .pf-button, .fc-list-quick, .fc-list-more, .com-cliente-button) {
+    min-height: 40px !important;
+    padding: 8px 12px;
+    font-family: inherit;
+    font-size: 13px !important;
+    font-weight: 600;
+    line-height: 1.5;
+}
+
+table.iv-list-table > tbody > tr.selected :is(.btn-primary, .iv-btn-primary, .pf-primary, .fc-list-more),
+table.iv-list-table > tbody > tr[aria-selected="true"] :is(.btn-primary, .iv-btn-primary, .pf-primary, .fc-list-more) {
+    color: #fff !important;
+}
+
+.iv-list-control:not([type="checkbox"]):not([type="radio"]) {
+    min-height: 40px !important;
+    font-family: inherit;
+    font-size: 14px !important;
+    line-height: 1.5;
+    box-sizing: border-box;
+}
+
+.iv-list-page :is(.dataTables_length, .dataTables_filter, .dataTables_info, .dataTables_paginate),
+.iv-list-page :is(.dataTables_length, .dataTables_filter) label {
+    font-size: 14px !important;
+    line-height: 1.6;
+    color: var(--iv-list-muted);
+}
+
+.iv-list-page .dataTables_paginate .paginate_button,
+.iv-list-page .pagination :is(a, button) {
+    min-width: 40px;
+    min-height: 40px;
+    font-size: 14px !important;
+    line-height: 1.5;
+}
+
+.iv-list-table .iv-list-actions {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 8px;
+}
+
+.iv-list-table .iv-list-selection {
+    min-width: 44px;
+    white-space: nowrap;
+}
+
+.iv-list-table .iv-list-selection label {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-width: 40px;
+    min-height: 40px;
+    margin: 0;
+    cursor: pointer;
+}
+
+.iv-list-table input[type="checkbox"] {
+    width: 18px;
+    height: 18px;
+    margin: 0;
+    vertical-align: middle;
+    accent-color: var(--iv-list-accent, #6732ad);
+}
+
+.iv-list-region:focus-visible,
+.iv-list-control:focus-visible,
+.iv-list-table :is(a, button, input, select, summary, [tabindex]):focus-visible,
+.iv-list-page .dataTables_paginate .paginate_button:focus-visible {
+    outline: 3px solid #8655c5 !important;
+    outline-offset: 3px;
+}
+
+.iv-list-table :is(a, button)[aria-disabled="true"],
+.iv-list-control:disabled {
+    opacity: .6;
+    cursor: not-allowed;
+}
+
+@media (max-width: 700px) {
+    table.iv-list-table > thead > tr > th,
+    table.iv-list-table > thead > tr > td,
+    table.iv-list-table > tbody > tr > td,
+    table.iv-list-table > tbody > tr > th {
+        padding: 11px 12px !important;
+    }
+
+    .iv-list-control:not([type="checkbox"]):not([type="radio"]) {
+        min-height: 44px !important;
+    }
+
+    table.iv-list-table :is(a, button):is(.btn, .iv-btn, .pf-button, .fc-list-quick, .fc-list-more, .com-cliente-button) {
+        min-height: 44px !important;
+    }
+
+    .iv-list-page .dataTables_paginate .paginate_button,
+    .iv-list-page .pagination :is(a, button) {
+        min-width: 44px;
+        min-height: 44px;
+    }
+}
+
+/* Selección y expansión comparten celda sin superponer áreas interactivas.
+   El botón explícito conserva la acción Responsive; solo sustituye su dibujo. */
+.iv-list-table .iv-list-row-control {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    margin-right: 10px;
+    vertical-align: middle;
+}
+
+.iv-list-table .iv-list-responsive-control {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-width: 40px;
+    min-height: 40px;
+    padding: 4px;
+    border: 1px solid #d4c4e6;
+    border-radius: 8px;
+    background: #f6f0fd;
+    color: #583183;
+    font-family: inherit;
+    font-size: 22px;
+    line-height: 1;
+    cursor: pointer;
+}
+
+.iv-list-table .iv-list-selection.dtr-control[data-iv-separated-control]::before {
+    display: none !important;
+}
+
+@media (max-width: 700px) {
+    .iv-list-table .iv-list-responsive-control,
+    .iv-list-table .iv-list-selection label {
+        min-width: 44px;
+        min-height: 44px;
+    }
+}
+
+.iv-list-table [hidden],
+.iv-list-control[hidden] {
+    display: none !important;
+}
+
+/* Avisos fuera de la tabla: visibles también con la escala heredada del tema. */
+.iv-list-state {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    flex-wrap: wrap;
+    gap: 12px;
+    margin: 12px 0;
+    padding: 12px 16px;
+    border: 1px solid #ded2ed;
+    border-radius: 10px;
+    background: #f7f3fc;
+    color: #49375e;
+    font-size: 14px;
+    line-height: 1.6;
+}
+.iv-list-state[data-iv-list-error="1"] {
+    border-color: #d4aa69;
+    background: #fff8eb;
+    color: #69461d;
+}
+.iv-list-state[hidden],
+.iv-list-retry[hidden] {
+    display: none !important;
+}
+.iv-list-retry {
+    min-height: 40px;
+    padding: 8px 12px;
+    border: 1px solid #b59bcf;
+    border-radius: 8px;
+    background: #fff;
+    color: #59327d;
+    font: inherit;
+    cursor: pointer;
+}
+.iv-list-retry:focus-visible {
+    outline: 3px solid #8655c5;
+    outline-offset: 3px;
+}
+@media (max-width: 700px) {
+    .iv-list-retry { min-height: 44px; }
+}

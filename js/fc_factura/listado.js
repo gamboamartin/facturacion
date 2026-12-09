@@ -41,6 +41,10 @@
                 input.setAttribute('placeholder', 'Buscar en la lista…');
             });
             root.querySelectorAll('.dataTables_length select').forEach(function (select) { select.setAttribute('aria-label', 'Comprobantes por página'); });
+            // Reutiliza la región común: una tabla necesita un solo desplazamiento y foco.
+            if (table.parentElement.classList.contains('iv-list-region')) {
+                table.parentElement.classList.add('fc-list-scroll-region');
+            }
             // El contenedor original también recibe controles DataTables. Desplaza solo la tabla.
             if (!table.parentElement.classList.contains('fc-list-scroll-region')) {
                 const scroll = document.createElement('div');

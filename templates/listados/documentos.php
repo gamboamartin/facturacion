@@ -12,7 +12,7 @@ $fcListadoConfiguraciones = [
 ];
 $fcListadoConfig = $fcListadoConfiguraciones[$fcListadoSeccion];
 ?>
-<link rel="stylesheet" href="css/fc_factura/listado.css?v=1">
+<link rel="stylesheet" href="css/fc_factura/listado.css?v=2">
 <div class="agentes-page fc-invoice-list" id="fc-invoice-list" data-fc-document-section="<?php echo $fcListadoSeccion; ?>" data-fc-document-title="<?php echo $fcListadoConfig['titulo']; ?>" data-fc-document-singular="<?php echo $fcListadoConfig['singular']; ?>" data-fc-document-plural="<?php echo $fcListadoConfig['plural']; ?>" data-fc-document-new="<?php echo $fcListadoConfig['nuevo']; ?>">
     <?php include (new views())->ruta_templates . "mensajes.php"; ?>
     <header class="agentes-header fc-list-heading">
@@ -71,4 +71,4 @@ $fcListadoConfig = $fcListadoConfiguraciones[$fcListadoSeccion];
     </section>
 </div>
 <script src="js/fc_factura/listado.js?v=<?php echo (int)filemtime(dirname(__DIR__, 2) . '/js/fc_factura/listado.js'); ?>" defer></script>
-<script src="js/fc_factura/acciones-lista.js?v=2" defer></script>
+<script src="js/fc_factura/acciones-lista.js?v=3" defer></script>

@@ -7,7 +7,7 @@ const cases=[], failures=[];
 let external=0,financial=0,syntheticDownloads=0;
 const esc=value=>String(value).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const actionTitles={modifica:'Modificar factura',descargar_por_separado:'Descargar por separado (XML y PDF)',descarga_archivos:'Descargar ZIP',genera_pdf:'Descargar PDF',descarga_xml:'Descargar XML',asigna_relacion:'Asignar relación',agrega_correo:'Agregar correos',envia_correo:'Enviar por correo',adjunta_docs:'Adjuntar documentos',cancela:'Cancelar factura',timbra_xml:'Timbrar factura',elimina_bd:'Eliminar factura',ver_detalles:'Ver detalles',observaciones:'Revisión <img src=x onerror="window.__inyectado=1"> & "especial"'};
-const keys=Object.keys(actionTitles).concat(['unsafe']);
+const keys=Object.keys(actionTitles).concat(['unsafe','consulta']);
 function row(id){
  const data={fc_factura_id:id,fc_factura_folio:'A-'+String(id).padStart(6,'0'),com_cliente_razon_social:'Cliente QA '+id,com_cliente_rfc:'QA'+String(id).padStart(10,'0'),fc_factura_fecha:'2026-12-02',fc_factura_total:'116.00',fc_factura_pagos:'0',fc_factura_saldo:'116.00',fc_factura_uuid:'SIN UUID',fc_factura_estatus:'ALTA'};
  for(const[key,title]of Object.entries(actionTitles)){
@@ -23,6 +23,12 @@ const initialUrl='http://listado.test/index.php?seccion=fc_factura&accion=lista&
 async function fixture(browser,opts={}){
  const section=opts.section||'fc_factura';
  const sectionRows=rows.map(original=>{const copy={};for(const[key,value]of Object.entries(original))copy[key.replace(/^fc_factura_/,section+'_')]=typeof value==='string'?value.replaceAll('seccion=fc_factura','seccion='+section):value;return copy;});
+ if(opts.consulta){
+  if(opts.consulta==='solo')for(const key of keys)delete sectionRows[0][key];
+  sectionRows[0].consulta='<a href="index.php?seccion='+section+'&amp;accion=consulta&amp;registro_id=1&amp;session_id=QA" aria-label="Consultar datos autorizados" data-origen="servidor">Consultar</a>';
+ }
+ if(opts.atributos)sectionRows[0].modifica=sectionRows[0].modifica.replace('<a ', '<a data-confirm="Confirmación del servidor" data-origen="servidor" aria-describedby="ayuda-original" referrerpolicy="same-origin" ');
+ if(opts.abrirDeshabilitado)sectionRows[0].modifica=sectionRows[0].modifica.replace('<a ', '<a aria-disabled="true" tabindex="-1" ');
  if(opts.prefactura)sectionRows[0].prefactura_consulta='<a href="index.php?seccion=fc_prefactura&amp;accion=consulta&amp;registro_id=901&amp;session_id=QA&amp;adm_menu_id=44">Ver prefactura</a>';
  const context=await browser.newContext({viewport:{width:opts.width||1280,height:900},javaScriptEnabled:opts.js!==false});
  const page=await context.newPage();page.setDefaultTimeout(7000);const errors=[],requests=[],downloads=[];
@@ -38,6 +44,7 @@ async function fixture(browser,opts={}){
   if(u.pathname==='/index.php'&&u.searchParams.get('accion')==='get_data'){
    requests.push(Object.fromEntries(u.searchParams.entries()));
    if(opts.delay)await new Promise(resolve=>setTimeout(resolve,opts.delay));
+   if(opts.accesoRevocado)return route.fulfill({status:403,contentType:'application/json',body:JSON.stringify({error:1,mensaje:'Permiso sintético revocado'})});
    if(opts.invalidMode==='application')return route.fulfill({contentType:'application/json',body:JSON.stringify({error:1,mensaje:'Fallo sintético de aplicación'})});
    if(opts.invalidMode==='nullRow'||opts.invalidMode==='arrayRow')return route.fulfill({contentType:'application/json',body:JSON.stringify({draw:Number(u.searchParams.get('draw')||1),data:opts.invalidMode==='nullRow'?[null]:[[]],recordsTotal:24,recordsFiltered:24})});
    if(opts.invalidMode==='malformedCounts')return route.fulfill({contentType:'application/json',body:JSON.stringify({draw:Number(u.searchParams.get('draw')||1),data:[],recordsTotal:'desconocido',recordsFiltered:'NaN'})});
@@ -66,12 +73,12 @@ async function fixture(browser,opts={}){
  await page.addScriptTag({content:input.resources['js/descargas/acciones_lista.js']});
  await page.addScriptTag({content:input.resources['js/fc_factura/acciones-lista.js']});
  await page.evaluate(({keys,section})=>{
-  window.__alerts=[];window.alert=m=>window.__alerts.push(String(m));window.__failureCount=0;window.__validXhr=0;$(document).on('xhr.dt.qaCounter',(_event,_settings,json)=>{if(json&&Array.isArray(json.data))window.__validXhr++;});document.addEventListener('fc:list-error',()=>window.__failureCount++);
+  window.__alerts=[];window.alert=m=>window.__alerts.push(String(m));window.__failureCount=0;window.__failureMessages=[];window.__validXhr=0;$(document).on('xhr.dt.qaCounter',(_event,_settings,json)=>{if(json&&Array.isArray(json.data))window.__validXhr++;});document.addEventListener('fc:list-error',event=>{window.__failureCount++;window.__failureMessages.push(event.detail?.message||'');});
   const columns=[['fc_factura_id','Id'],['fc_factura_folio','Folio'],['com_cliente_razon_social','Cliente'],['com_cliente_rfc','RFC'],['fc_factura_fecha','Fecha'],['fc_factura_total','Total'],['fc_factura_pagos','Pagos'],['fc_factura_saldo','Saldo'],['fc_factura_uuid','UUID'],['fc_factura_estatus','Estatus']].map(([data,title])=>({data:data.replace(/^fc_factura_/,section+'_'),title}));
   columns.push({data:null,title:'Acciones',defaultContent:'',orderable:false,searchable:false});
   datatable('.datatable',columns,[{targets:10,type:'menu',rendered:keys}],{},{});
  },{keys,section});
- if(!opts.failure&&!opts.failOnce)await page.waitForFunction(()=>$('.datatable').DataTable().rows().count()>0||$('.datatable').DataTable().ajax.json()?.recordsFiltered===0);
+ if(!opts.failure&&!opts.failOnce&&!opts.accesoRevocado)await page.waitForFunction(()=>$('.datatable').DataTable().rows().count()>0||$('.datatable').DataTable().ajax.json()?.recordsFiltered===0);
  await page.addScriptTag({content:input.resources['js/documentos/filtros-lista.js']});
  await page.addScriptTag({content:input.resources['js/'+section+'/lista.js']});
  if(opts.measureLayout)await page.evaluate(()=>{
@@ -224,6 +231,65 @@ async function menu(f,index=0){await f.page.locator('tbody [data-fc-list-actions
      await menu(f);const href=await f.page.locator('#fc-list-actions-dialog a[data-fc-action=descargar_por_separado]').getAttribute('href');assert.equal(new URL(href,initialUrl).searchParams.get('registro_id'),'11');assert.equal(new URL(href,initialUrl).searchParams.get('seccion'),section);assert.deepEqual(f.errors,[]);
     }finally{await f.context.close();}
    }
+  });
+  await test(browser,'consulta_autorizada_sin_modifica_no_inventa_edicion',{consulta:'solo'},async f=>{
+   const row=f.page.locator('tbody tr').first();
+   assert.equal(await row.locator('a[data-fc-action=consulta]').count(),1);assert.equal(await row.locator('a[data-fc-action=modifica]').count(),0);
+   const link=row.locator('a[data-fc-action=consulta]');assert.equal(await link.innerText(),'Consultar');assert.equal(new URL(await link.getAttribute('href'),initialUrl).searchParams.get('accion'),'consulta');
+   await menu(f);assert.equal(await f.page.locator('#fc-list-actions-dialog a[data-fc-action]').count(),1);
+  });
+  await test(browser,'consulta_y_edicion_se_conservan_sin_duplicar_acceso_principal',{consulta:'ambas'},async f=>{
+   const row=f.page.locator('tbody tr').first();assert.equal(await row.locator('a.fc-list-quick[data-fc-action=consulta]').count(),1);assert.equal(await row.locator('a.fc-list-quick[data-fc-action=modifica]').count(),0);
+   await menu(f);assert.equal(await f.page.locator('#fc-list-actions-dialog a[data-fc-action=modifica]').count(),1);assert.equal(await f.page.locator('#fc-list-actions-dialog a[data-fc-action=consulta]').count(),1);
+  });
+  await test(browser,'atributos_autorizados_se_conservan_en_acceso_y_dialogo',{atributos:true},async f=>{
+   for(const link of [f.page.locator('tbody tr').first().locator('a.fc-list-quick[data-fc-action=modifica]')]){
+    assert.equal(await link.getAttribute('data-confirm'),'Confirmación del servidor');assert.equal(await link.getAttribute('data-origen'),'servidor');assert.equal(await link.getAttribute('aria-describedby'),'ayuda-original');
+   }
+   await menu(f);const modal=f.page.locator('#fc-list-actions-dialog a[data-fc-action=modifica]');assert.equal(await modal.getAttribute('data-confirm'),'Confirmación del servidor');assert.equal(await modal.getAttribute('aria-describedby'),'ayuda-original');assert.equal(await modal.getAttribute('referrerpolicy'),'same-origin');
+  });
+  await test(browser,'acceso_rapido_respeta_inhabilitacion_del_servidor',{abrirDeshabilitado:true},async f=>{
+   const link=f.page.locator('tbody tr').first().locator('a.fc-list-quick[data-fc-action=modifica]');assert.equal(await link.getAttribute('aria-disabled'),'true');await link.dispatchEvent('click');assert.equal(f.page.url(),initialUrl);
+  });
+  await test(browser,'acciones_fiscales_separadas_de_consulta_y_eliminacion',{consulta:'ambas'},async f=>{
+   await menu(f);const fiscales=f.page.locator('[data-fc-action-group=fiscales]');assert.equal(await fiscales.locator('a[data-fc-action=timbra_xml]').count(),1);assert.equal(await fiscales.locator('a[data-fc-action=cancela]').count(),1);assert.equal(await fiscales.locator('a[data-fc-action=consulta],a[data-fc-action=elimina_bd]').count(),0);assert.match(await fiscales.innerText(),/comprobante fiscal/);
+   assert.equal(await f.page.locator('[data-fc-action-group=eliminar] a[data-fc-action=elimina_bd]').count(),1);
+  });
+  await test(browser,'permiso_revocado_ajax_muestra_recuperacion_sin_datos_falsos',{accesoRevocado:true},async f=>{
+   await f.page.waitForFunction(()=>window.__failureCount===1);assert.match((await f.page.evaluate(()=>window.__failureMessages))[0],/sesión o tus permisos cambiaron/);assert.equal(await f.page.locator('tbody a[data-fc-action]').count(),0);
+  });
+  for(const modo of ['denegado','permitido']){
+   const nombre='dispositivos_vista_real_'+modo;const contexto=await browser.newContext();
+   try{
+    const page=await contexto.newPage();await page.setContent(input.pages['device_'+modo]);
+    assert.equal(await page.locator('a[href*="accion=alta"]').count(),modo==='permitido'?1:0);
+    assert.equal(await page.locator('[data-qa-autorizada]').count(),modo==='permitido'?1:0);
+    assert.equal(await page.locator('.datatable').count(),1);cases.push(nombre);
+   }catch(error){failures.push({caso:nombre,error:error.message});}finally{await contexto.close();}
+  }
+  async function probarLegacy(nombre,opciones,comprobar){
+   const context=await browser.newContext();const page=await context.newPage();let salidas=0;
+   try{
+    await context.route('**/*',route=>{const u=new URL(route.request().url());if(u.pathname==='/legacy')return route.fulfill({contentType:'text/html',body:'<!doctype html><body data-iv-listados="'+(opciones.habilitado===false?'0':'1')+'"><form method="post" action="index.php?seccion='+opciones.seccion+'&amp;accion='+opciones.operacion+'"><input type="checkbox" name="fc_facturas_id[]" value="101" '+(opciones.seleccion?'checked':'')+'><input type="checkbox" name="fc_facturas_id[]" value="102"><input type="checkbox" name="fc_facturas_id[]" value="103" checked disabled><button type="submit">Acción existente</button></form></body>'});salidas++;return route.abort();});
+    await page.goto('http://listado.test/legacy?seccion='+opciones.seccion+'&accion=facturas');
+    await page.evaluate(aceptar=>{window.__confirmaciones=[];window.__enviosSinteticos=0;window.confirm=texto=>{window.__confirmaciones.push(texto);return aceptar;};document.addEventListener('submit',evento=>{evento.preventDefault();window.__enviosSinteticos++;});},Boolean(opciones.aceptar));
+    await page.addScriptTag({content:input.resources['js/documentos/acciones-masivas-legacy.js']});
+    const antes=await page.locator('form').evaluate(form=>({action:form.action,datos:Array.from(new FormData(form).entries())}));
+    await page.locator('button').click();await comprobar(page);
+    assert.deepEqual(await page.locator('form').evaluate(form=>({action:form.action,datos:Array.from(new FormData(form).entries())})),antes,'No modifica contrato ni selección');assert.equal(salidas,0,'No envía al endpoint');cases.push(nombre);
+   }catch(error){failures.push({caso:nombre,error:error.message});}finally{await context.close();}
+  }
+  await probarLegacy('legacy_cero_seleccion_confirma_todas_sin_enviar',{seccion:'fc_ejecucion_aut_plantilla',operacion:'timbra'},async page=>{
+   const mensajes=await page.evaluate(()=>window.__confirmaciones);assert.equal(mensajes.length,1);assert.match(mensajes[0],/TODAS/);assert.match(mensajes[0],/En pantalla aparecen 3/);assert.match(mensajes[0],/comprobantes fiscales/);assert.equal(await page.evaluate(()=>window.__enviosSinteticos),0);
+  });
+  await probarLegacy('legacy_seleccion_explicita_conserva_ids_sin_incluir_disabled',{seccion:'fc_ejecucion_aut_plantilla',operacion:'envia_cfdi',seleccion:true,aceptar:true},async page=>{
+   const mensajes=await page.evaluate(()=>window.__confirmaciones);assert.equal(mensajes.length,1);assert.match(mensajes[0],/las 1 factura/);assert.doesNotMatch(mensajes[0],/TODAS/);assert.match(mensajes[0],/correos configurados/);assert.equal(await page.evaluate(()=>window.__enviosSinteticos),1);
+  });
+  await probarLegacy('legacy_automaticos_confirmacion_descarga_con_alcance',{seccion:'fc_ejecucion_automatica',operacion:'descarga'},async page=>{
+   const mensajes=await page.evaluate(()=>window.__confirmaciones);assert.equal(mensajes.length,1);assert.match(mensajes[0],/descargar/);assert.match(mensajes[0],/TODAS/);assert.equal(await page.evaluate(()=>window.__enviosSinteticos),0);
+  });
+  await probarLegacy('legacy_optout_no_interfiere_con_flujo_existente',{seccion:'fc_ejecucion_automatica',operacion:'timbra',habilitado:false},async page=>{
+   assert.deepEqual(await page.evaluate(()=>window.__confirmaciones),[]);assert.equal(await page.evaluate(()=>window.__enviosSinteticos),1);
   });
   for(const width of [1280,390])await test(browser,'acciones_accesibles_con_tabla_scroll_'+width,{width},async f=>{
    assert.ok(await f.page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+2));

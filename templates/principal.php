@@ -21,6 +21,15 @@ if($es_login && $login_nuevo){
     return;
 }
 
+$flags_listados = array_flip(['listados_experiencia', 'lista_v2', 'com_agente_v2', 'seguridad_experiencia']);
+$configuracion_listados = array_intersect_key(
+    array_replace(get_class_vars(generales::class), get_object_vars(new generales())), $flags_listados);
+$seccion_listados = (string)$controlador->seccion;
+$vista_lista_local = preg_match('/^[a-zA-Z0-9_]+$/D', $seccion_listados)
+    && is_file(__DIR__.'/../views/'.$seccion_listados.'/lista.php');
+$listados_experiencia = (require __DIR__.'/listados/_experiencia.php')(
+    $configuracion_listados, $seccion_listados, (string)$controlador->accion, (bool)$vista_lista_local);
+
 $path_base_template = (new views())->ruta_templates;
 $links_menu = (new links_menu(link:$controlador->link, registro_id: -1))->links;
 
@@ -42,10 +51,13 @@ if($es_login){
     <meta http-equiv="x-ua-compatible" content="ie=edge" />
    <?php include (new \config\views())->template_path('css.php'); ?>
     <?php echo $data->css_custom->css; ?>
+    <?php if ($listados_experiencia): ?>
+    <link rel="stylesheet" href="css/listados/comun.css?v=<?= (int)filemtime(__DIR__.'/../css/listados/comun.css') ?>">
+    <?php endif; ?>
 
 </head>
 
-<body class="">
+<body class="" data-iv-listados="<?= $listados_experiencia ? '1' : '0' ?>" data-iv-listados-accion="<?= htmlspecialchars((string)$controlador->accion, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8') ?>">
 <div id="fb-root"></div>
 <div class="container container-wrapper<?php echo $footer_nuevo ? ' iv-system-page' : ''; ?>">
     <header class="header">
@@ -82,9 +94,13 @@ if($es_login){
 
     <script src="js/lib/imask-6.4.3.min.js?v=6.4.3" integrity="sha512-yJ3vm1HmQtcgeMtbUYCp7PuTLyjU+ffCnVNTuE1Uccv1BmkoaJIXt1EjBVGnscjCILc62hTJJJ2rJJBTcw8RjQ=="></script>
     <?php include $path_base_template.'java.php'; ?>
+    <?php if ($listados_experiencia): ?>
+    <script src="js/listados/comun.js?v=<?= (int)filemtime(__DIR__.'/../js/listados/comun.js') ?>"></script>
+    <script src="js/documentos/acciones-masivas-legacy.js?v=<?= (int)filemtime(__DIR__.'/../js/documentos/acciones-masivas-legacy.js') ?>"></script>
+    <?php endif; ?>
     <?php if ($controlador->accion === 'lista' && in_array($controlador->seccion,
         ['fc_factura', 'fc_nota_credito', 'fc_complemento_pago'], true)): ?>
-        <script src="js/descargas/acciones_lista.js?v=4"></script>
+        <script src="js/descargas/acciones_lista.js?v=5"></script>
         <script src="js/documentos/filtros-lista.js?v=1"></script>
     <?php endif; ?>
     <?php

@@ -136,3 +136,13 @@
 
 /* El cierre sigue accesible cuando la factura tiene muchas acciones. */
 dialog.fc-list-actions-dialog .fc-list-dialog-heading { position: sticky; top: 0; z-index: 2; }
+
+/* En pantallas estrechas, la acción fija puede cubrir los importes.
+   Solo el listado mejorado permite que esa columna se desplace con la tabla. */
+@media (max-width: 700px) {
+    #fc-invoice-list .agents-table.iv-list-table thead th:last-child,
+    #fc-invoice-list .agents-table.iv-list-table tbody tr:not(.child) > td:last-child {
+        position: static;
+        box-shadow: none;
+    }
+}

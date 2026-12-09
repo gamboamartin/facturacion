@@ -1,0 +1,46 @@
+<?php
+declare(strict_types=1);
+use gamboamartin\xml_cfdi_4\{xml,cfdis,pago,parser,init,fechas,validacion};
+use gamboamartin\errores\errores;
+set_error_handler(static function(int $n,string $m,string $f,int $l):never{throw new ErrorException($m,0,$n,$f,$l);});
+if($argc!==2||!is_dir($argv[1]))throw new RuntimeException('Vendor QA explícito requerido.');
+$vendor=realpath($argv[1]);$registro=json_decode(file_get_contents(__DIR__.'/registro.json'),true,512,JSON_THROW_ON_ERROR);require __DIR__.'/fixtures.php';require __DIR__.'/expectativas.php';
+$fuentes=[];foreach($registro['clases_generadoras']as$c)$fuentes['gamboamartin\\xml_cfdi_4\\'.$c]='gamboa.martin/xml_cfdi_4/src/'.$c.'.php';
+$fuentes+=['gamboamartin\\errores\\errores'=>'gamboa.martin/errores/src/errores.php','gamboamartin\\validacion\\validacion'=>'gamboa.martin/validacion/src/validacion.php','gamboamartin\\validacion\\_codigos'=>'gamboa.martin/validacion/src/_codigos.php'];
+require $vendor.'/composer/ClassLoader.php';$map=require $vendor.'/composer/autoload_psr4.php';$loader=new Composer\Autoload\ClassLoader();foreach(['gamboamartin\\xml_cfdi_4\\','gamboamartin\\errores\\','gamboamartin\\validacion\\']as$p){if(!isset($map[$p]))throw new RuntimeException('Namespace ausente.');$loader->addPsr4($p,$map[$p]);}
+spl_autoload_register(static function(string $c)use($fuentes,$loader,$vendor):void{if(!isset($fuentes[$c]))throw new RuntimeException('Clase fuera de aislamiento: '.$c);$f=$loader->findFile($c);if(!$f||realpath($f)!==realpath($vendor.'/'.$fuentes[$c]))throw new RuntimeException('Fuente inesperada.');require $f;});
+$n=0;$casos=[];
+function exigir(bool $ok,string $m='Contrato no satisfecho'):void{global$n;$n++;if(!$ok)throw new RuntimeException($m);}
+function caso(string $id,callable $fn):void{global$n,$casos;errores::$error=false;errores::$out=[];$_SESSION=[];$antes=$n;$fn();$casos[]=$id;echo 'PASS: '.$id.' ('.($n-$antes)." assertions)\n";}
+function errorActual(mixed $r,string $m):void{exigir(is_array($r)&&($r['error']??null)===1);exigir(($r['mensaje_limpio']??null)===$m);exigir(errores::$error);}
+function xp(string $tipo):DOMXPath{$d=qaXmlDoc(qaXmlGenerar($tipo));$x=new DOMXPath($d);$x->registerNamespace('c','http://www.sat.gob.mx/cfd/4');$x->registerNamespace('p','http://www.sat.gob.mx/Pagos20');return$x;}
+caso('superficie_publica_generadores',static function()use($registro){foreach($registro['superficie_publica']as$c=>$esperado){$r=new ReflectionClass('gamboamartin\\xml_cfdi_4\\'.$c);$m=[];foreach($r->getMethods(ReflectionMethod::IS_PUBLIC)as$v)if($v->getDeclaringClass()->getName()===$r->getName())$m[]=$v->name;sort($m);exigir($m===$esperado);}});
+caso('constructor_xml_real',static function(){$x=new xml();exigir($x->dom instanceof DOMDocument);exigir($x->cfdi->comprobante->version==='4.0');exigir(!errores::$error);});
+caso('factura_i_arbol_completo',static function(){$s=qaXmlGenerar('I');exigir(qaXmlArbol(qaXmlDoc($s)->documentElement)===qaXmlEsperado('I'),'Árbol completo I diferente');});
+caso('nota_e_arbol_completo',static function(){$s=qaXmlGenerar('E');exigir(qaXmlArbol(qaXmlDoc($s)->documentElement)===qaXmlEsperado('E'),'Árbol completo E diferente');});
+caso('pago_p_arbol_completo',static function(){$s=qaXmlGenerar('P');exigir(qaXmlArbol(qaXmlDoc($s)->documentElement)===qaXmlEsperado('P'),'Árbol completo P diferente');});
+caso('factura_i_iva_concepto_y_total',static function(){$x=xp('I');exigir($x->evaluate('string(/c:Comprobante/@Total)')==='116.00');exigir($x->evaluate('string(//c:Concepto/c:Impuestos/c:Traslados/c:Traslado/@Importe)')==='16.00');exigir($x->query('/c:Comprobante/c:Impuestos/c:Traslados/c:Traslado')->length===1);});
+caso('nota_e_relacion_tipo_uuid',static function(){$x=xp('E');exigir($x->evaluate('string(/c:Comprobante/c:CfdiRelacionados/@TipoRelacion)')==='01');exigir($x->evaluate('string(//c:CfdiRelacionado/@UUID)')==='11111111-1111-4111-8111-111111111111');});
+caso('pago_p_totales_y_moneda',static function(){$x=xp('P');exigir($x->evaluate('string(/c:Comprobante/@Moneda)')==='XXX');exigir($x->evaluate('string(//p:Pagos/@Version)')==='2.0');exigir($x->evaluate('string(//p:Totales/@MontoTotalPagos)')==='116.00');});
+caso('pago_p_documento_saldos_equivalencia',static function(){$x=xp('P');exigir($x->evaluate('string(//p:DoctoRelacionado/@EquivalenciaDR)')==='1');exigir($x->evaluate('string(//p:DoctoRelacionado/@ImpSaldoInsoluto)')==='0.00');exigir($x->evaluate('string(//p:DoctoRelacionado/@ImpPagado)')==='116.00');});
+caso('pago_p_impuestos_dr_p',static function(){$x=xp('P');exigir($x->evaluate('string(//p:TrasladoDR/@TasaOCuotaDR)')==='0.160000');exigir($x->evaluate('string(//p:TrasladoP/@ImporteP)')==='16.00');});
+caso('texto_especial_roundtrip_dom',static function(){$x=xp('I');exigir($x->evaluate('string(//c:Concepto/@Descripcion)')==='Servicio QA á & "especial"');});
+caso('documentos_sin_firma_ni_timbre',static function(){foreach(['I','E','P']as$t){$d=qaXmlDoc(qaXmlGenerar($t));exigir(!$d->documentElement->hasAttribute('Sello')&&!$d->documentElement->hasAttribute('Certificado'));exigir($d->getElementsByTagNameNS('http://www.sat.gob.mx/TimbreFiscalDigital','TimbreFiscalDigital')->length===0);}});
+caso('xml_estable_misma_entrada',static function(){foreach(['I','E','P']as$t)exigir(qaXmlDoc(qaXmlGenerar($t))->C14N()===qaXmlDoc(qaXmlGenerar($t))->C14N());});
+caso('fecha_espacio_a_t',static function(){exigir((new fechas())->fecha_cfdi_con_datos('2026-12-08 12:00:00','11:00:00')==='2026-12-08T12:00:00');});
+caso('fecha_iso_se_conserva',static function(){exigir((new fechas())->fecha_hora_min_sec_t('2026-12-08T12:00:00')==='2026-12-08T12:00:00');});
+caso('comprobante_sin_folio_error',static function(){$d=qaXmlDatos('I');unset($d['base']->folio);errorActual((new xml())->cfdi_comprobante($d['base']),'Error al validar comprobante');});
+caso('emisor_sin_rfc_error',static function(){errorActual((new xml())->cfdi_emisor((object)['nombre'=>'QA','regimen_fiscal'=>'601']),'Error al validar $emisor');});
+caso('receptor_sin_uso_error',static function(){$d=qaXmlDatos('I');unset($d['receptor']->uso_cfdi);errorActual((new xml())->cfdi_receptor($d['receptor']),'Error al validar $receptor');});
+caso('conceptos_vacios_error',static function(){$d=qaXmlDatos('I');$x=new xml();$x->cfdi_comprobante($d['base']);errorActual($x->cfdi_conceptos([]),'Error los conceptos no pueden ir vacios');});
+caso('concepto_no_numerico_error',static function(){$d=qaXmlDatos('I');$d['concepto']->cantidad='texto';errorActual((new validacion())->valida_data_concepto($d['concepto']),'Error al validar $concepto');});
+caso('pago_no_objeto_error',static function(){errorActual((new validacion())->valida_data_pago([]),'Error  el pago debe se run objeto');});
+caso('documento_sin_uuid_error',static function(){$d=qaXmlDatos('P');$dr=$d['pagos']->pagos[0]->docto_relacionado[0];unset($dr->id_documento);errorActual((new validacion())->valida_docto_relacionado($dr),'Error al validar $docto_relacionado');});
+caso('traslado_p_no_numerico_error',static function(){errorActual((new validacion())->valida_traslado_p((object)['base_p'=>'x','impuesto_p'=>'002','tipo_factor_p'=>'Tasa','tasa_o_cuota_p'=>'0.16','importe_p'=>'16']),'Error al validar $traslado_p');});
+caso('pago_total_no_cero_error',static function(){$x=new xml();$x->cfdi->comprobante->total='1';errorActual((new validacion())->complemento_pago_comprobante((object)[],$x),'Error cuando tipo_de_comprobante sea P el total debe ser 0');});
+caso('pago_moneda_distinta_error',static function(){$x=new xml();$x->cfdi->comprobante->moneda='MXN';errorActual((new validacion())->complemento_pago_comprobante((object)[],$x),'Error cuando tipo_de_comprobante sea P la moneda  debe ser XXX');});
+caso('parser_redondeo_cuatro_decimales',static function(){exigir((new parser())->concepto_importe(1.23456)===1.2346);exigir((new parser())->concepto_valor_unitario(0)===0.0);});
+caso('montos_pago_dos_seis_decimales',static function(){$i=new init();$r=$i->ajusta_traslado_p((object)['base_p'=>100,'importe_p'=>16,'tasa_o_cuota_p'=>0.16]);exigir($r->base_p==='100.00');exigir($r->tasa_o_cuota_p==='0.160000');});
+caso('global_error_no_se_borra',static function(){$p=new parser();errores::$error=true;exigir($p->concepto_importe(1)===1.0);exigir(errores::$error);});
+caso('fuentes_reales_aislamiento',static function()use($fuentes,$vendor){foreach($fuentes as$c=>$p){exigir(class_exists($c));exigir(realpath((new ReflectionClass($c))->getFileName())===realpath($vendor.'/'.$p));}exigir(!class_exists('config\\generales',false)&&!class_exists('config\\database',false)&&!class_exists('config\\pac',false));exigir(!class_exists('gamboamartin\\xml_cfdi_4\\timbra',false));exigir(session_status()===PHP_SESSION_NONE);exigir(!extension_loaded('pdo')&&!extension_loaded('mysqli')&&!extension_loaded('soap')&&!extension_loaded('curl'));$allowed=[realpath(__FILE__),realpath(__DIR__.'/fixtures.php'),realpath(__DIR__.'/expectativas.php'),realpath($vendor.'/composer/ClassLoader.php'),realpath($vendor.'/composer/autoload_psr4.php')];foreach($fuentes as$p)$allowed[]=realpath($vendor.'/'.$p);exigir(array_diff(array_map('realpath',get_included_files()),$allowed)===[]);});
+exigir($casos===$registro['casos']);exigir(count($casos)===$registro['casos_previstos']);echo 'PASS xml_cfdi_4_satis: '.count($casos).' casos, '.$n." assertions.\n";

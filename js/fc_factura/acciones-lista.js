@@ -22,15 +22,17 @@
         const empty = dialog.querySelector('#fc-list-actions-empty');
         const groups = [
             ['gestion', 'Trabajar con el comprobante'], ['documentos', 'Archivos y descargas'],
-            ['correos', 'Correos y envío'], ['otros', 'Otras opciones'], ['eliminar', 'Eliminar comprobante']
+            ['correos', 'Correos y envío'], ['otros', 'Otras opciones'],
+            ['fiscales', 'Emisión y cancelación fiscal'], ['eliminar', 'Eliminar comprobante']
         ];
         let opener = null;
         let folio = '';
         function categoria(action) {
             if (/^elimina(?:_|$)/.test(action)) return 'eliminar';
+            if (/^(?:timbra|cancela)(?:_|$)/.test(action)) return 'fiscales';
             if (/descarg|export|document|adjunta|pdf|xml|zip/.test(action) && !/timbra/.test(action)) return 'documentos';
             if (/correo|envia|email/.test(action)) return 'correos';
-            if (/modifica|timbra|cancela|partida|relacion|complemento|prefactura/.test(action)) return 'gestion';
+            if (/consulta|modifica|partida|relacion|complemento|prefactura|ver_detalles/.test(action)) return 'gestion';
             return 'otros';
         }
         function normalizar(texto) { return texto.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase(); }
@@ -60,7 +62,13 @@
         root.addEventListener('click', function (event) {
             const button = event.target.closest('[data-fc-list-actions]');
             if (!button) {
-                if (event.target.closest('.fc-list-row-actions a[href]')) event.stopPropagation();
+                const enlace = event.target.closest('.fc-list-row-actions a[href]');
+                if (enlace) {
+                    event.stopPropagation();
+                    if (enlace.hasAttribute('disabled') || enlace.getAttribute('aria-disabled') === 'true' || enlace.classList.contains('disabled')) {
+                        event.preventDefault();
+                    }
+                }
                 return;
             }
             event.stopPropagation();
@@ -77,7 +85,8 @@
                 const actions = authorized.filter(function (link) { return categoria(link.dataset.fcAction || '') === group[0]; });
                 if (!actions.length) return;
                 const section = document.createElement('section');
-                section.className = 'fc-list-action-group' + (group[0] === 'eliminar' ? ' fc-list-danger-group' : '');
+                section.className = 'fc-list-action-group' + (['fiscales', 'eliminar'].includes(group[0]) ? ' fc-list-danger-group' : '');
+                section.dataset.fcActionGroup = group[0];
                 const heading = document.createElement('h3');
                 heading.textContent = group[1];
                 const list = document.createElement('div');
@@ -92,7 +101,16 @@
                     item.appendChild(link);
                     list.appendChild(item);
                 });
-                section.append(heading, list);
+                section.appendChild(heading);
+                if (group[0] === 'fiscales' || group[0] === 'eliminar') {
+                    const aviso = document.createElement('p');
+                    aviso.className = 'fc-list-action-warning';
+                    aviso.textContent = group[0] === 'fiscales'
+                        ? 'Estas acciones pueden iniciar la emisión o cancelación de un comprobante fiscal. Revisa el documento y sus requisitos antes de continuar.'
+                        : 'Eliminar retira el registro cuando su estado y tus permisos lo permiten. Comprueba el folio antes de continuar.';
+                    section.appendChild(aviso);
+                }
+                section.appendChild(list);
                 content.appendChild(section);
             });
             search.value = '';
