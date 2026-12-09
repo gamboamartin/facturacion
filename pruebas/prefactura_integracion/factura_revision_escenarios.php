@@ -1,0 +1,213 @@
+<?php
+declare(strict_types=1);
+use gamboamartin\facturacion\models\_factura_revision;
+use gamboamartin\facturacion\models\_factura_revision_reglas;
+
+// Se ejecuta primero la batería anterior completa: ninguna expectativa histórica se sustituye.
+ob_start();
+try { require '/tests/escenario.php'; $baseline=json_decode((string)ob_get_contents(),true,512,JSON_THROW_ON_ERROR); }
+finally { ob_end_clean(); }
+$registroAnterior=json_decode(file_get_contents('/tests/registro.json'),true,512,JSON_THROW_ON_ERROR);
+if(($baseline['estado']??'')!=='PASS_PREFACTURA_SQL_CASOS'||$baseline['casos']!==$registroAnterior['casos'])throw new RuntimeException('El baseline SQL anterior no fue completado exactamente.');
+$casos=[];$aserciones=0;
+function revision_qa(int $usuario=1):_factura_revision{return new _factura_revision($GLOBALS['p'],$usuario);}
+function configurar_revision_qa(string $politica='conservar',bool $revisar=true):array
+{
+    $c=revision_qa()->configuracion();
+    return revision_qa()->guardar_configuracion(['revision'=>$c['revision'],'politica_origen'=>$politica,'revisar_cambios'=>$revisar]);
+}
+function nueva_factura_revision_qa(int $minimo=0,string $modo='informativa'):array
+{
+    static $n=0;$n++;
+    $d=proceso_validacion_pf(['modo'=>$modo]);$d['codigo']='FRQA'.$n;$d['prioridad']=100000;
+    $d['config']['etapas'][0]['evidencia']=['minimo'=>$minimo,'instrucciones'=>'Documento de soporte del cobro'];
+    validacion_pf()->guardar_proceso($d);
+    $pf=nuevo_pf()->crear(datos_validacion_pf());$s=validacion_pf()->enviar($pf['id'],$pf['revision']);
+    if($minimo){$files=[];for($i=0;$i<$minimo;$i++)$files[]=archivo_evidencia_qa('Soporte'.$i.'.pdf');$s=subir_evidencia_qa($s,$files);}
+    $s=aprobar_evidencia_qa($s);
+    $f=convertir_pf($pf['id'],$pf['revision'],'2026-12-07');$pf=nuevo_pf()->obtener($pf['id']);
+    return ['prefactura'=>$pf,'factura_id'=>$f['fc_factura_id'],'solicitud'=>$s];
+}
+function importe_factura_revision_qa(int $id,string $importe):void
+{
+    $p=$GLOBALS['p'];$p->beginTransaction();
+    try {
+        q_pf('UPDATE fc_partida SET valor_unitario=?,sub_total_base=?,sub_total=?,total=? WHERE fc_factura_id=?',[$importe,$importe,$importe,$importe,$id]);
+        q_pf('UPDATE fc_factura SET sub_total_base=?,sub_total=?,total=?,saldo=? WHERE id=?',[$importe,$importe,$importe,$importe,$id]);
+        $p->commit();
+    }catch(Throwable $e){if($p->inTransaction())$p->rollBack();throw $e;}
+}
+
+caso_pf('factura_revision_ausente_conserva_instalacion_anterior',function()use($p){
+    check_pf(!_factura_revision::disponible($p),'Activó la revisión sin migración');
+    check_pf(revision_qa()->configuracion()['habilitado']===false,'La configuración ausente simula activación');
+});
+caso_pf('factura_revision_instalacion_aditiva_y_default_seguro',function()use($p){
+    require_once '/var/www/html/facturacion/tools/migrations/_factura_revision.php';
+    $antes=fiscal_pf();$acl=q_pf('SELECT * FROM adm_accion_grupo ORDER BY id')->fetchAll(PDO::FETCH_ASSOC);
+    $plan=FacturaRevisionMigracion::preparar($p);check_pf($plan['estado']==='PLAN_SOLO_LECTURA'&&count($plan['tablas_por_crear'])===2,'El plan escribió o no detectó las tablas nuevas');
+    $journal=[];$instalado=FacturaRevisionMigracion::preparar($p,true,static function(array $j)use(&$journal):void{$journal[]=$j;});
+    check_pf($instalado['estado']==='APLICADO'&&count($instalado['tablas_creadas'])===2&&count($journal)>=3,'La instalación no verificó sus DDL e intención');
+    $otra=FacturaRevisionMigracion::preparar($p,true,static function(array $j):void{});check_pf($otra['tablas_creadas']===[],'La repetición duplicó tablas');
+    check_pf(q_pf('SELECT * FROM adm_accion_grupo ORDER BY id')->fetchAll(PDO::FETCH_ASSOC)===$acl,'La instalación modificó permisos');
+    $c=revision_qa()->configuracion();check_pf($c['habilitado']&&$c['politica_origen']==='conservar'&&$c['revisar_cambios']&&$c['revision']===1,'Configuración inicial incorrecta');
+    check_pf(fiscal_pf()===$antes,'La instalación cambió documentos fiscales');
+    $politica=validacion_pf()->administracion()['politica'];validacion_pf()->guardar_politica(['revision'=>$politica['revision'],'exigir_prefactura'=>false,'permitir_excepciones'=>false]);
+});
+caso_pf('factura_revision_config_solo_administrador_y_optimista',function(){
+    $c=revision_qa()->configuracion();rechaza_pf(fn()=>revision_qa(2)->guardar_configuracion(['revision'=>$c['revision'],'politica_origen'=>'adenda','revisar_cambios'=>true]),'Un revisor cambió la política');
+    configurar_revision_qa();rechaza_pf(fn()=>revision_qa()->guardar_configuracion(['revision'=>$c['revision'],'politica_origen'=>'adenda','revisar_cambios'=>true]),'La revisión obsoleta sobrescribió configuración');
+    check_pf(revision_qa()->configuracion()['politica_origen']==='conservar','El rechazo cambió la política');
+});
+// La acción de editar factura se concede sólo al actor sintético de esta nueva suite.
+$idAccion=(int)q_pf('SELECT MAX(id)+1 FROM adm_accion')->fetchColumn();
+$insert('adm_accion',['id'=>$idAccion,'adm_seccion_id'=>1,'descripcion'=>'modifica','codigo'=>'QA-FR-MOD','codigo_bis'=>'QA-FR-MOD','alias'=>'QA-FR-MOD','descripcion_select'=>'QA-FR-MOD','seguridad'=>'activo']);
+q_pf("INSERT INTO adm_accion_grupo(adm_accion_id,adm_grupo_id,codigo,descripcion) VALUES(?,1,'QA-FR-MOD','Editar factura sintética')",[$idAccion]);
+$revisionFixtures=[];
+caso_pf('factura_revision_aprobacion_informativa_protege_conversion',function()use(&$revisionFixtures){
+    $f=nueva_factura_revision_qa();$revisionFixtures['base']=$f;
+    $actual=(new \gamboamartin\facturacion\models\_prefactura_validacion_documento($GLOBALS['p']))->factura($f['factura_id'],false);
+    $a=_factura_revision_reglas::comparable($f['prefactura'],true);$b=_factura_revision_reglas::comparable($actual['documento']);$diff=[];
+    foreach(array_keys($a)as$campo)if($a[$campo]!==$b[$campo])$diff[$campo]=['prefactura'=>$a[$campo],'factura'=>$b[$campo]];
+    check_pf($a===$b,'La conversión idéntica no compara igual: '.json_encode($diff,JSON_UNESCAPED_UNICODE));
+    check_pf(guardia_validacion_pf($f['factura_id'])===true,'La aprobación informativa no protege la factura vinculada');
+    $r=revision_qa(2)->resumen($f['factura_id']);check_pf($r['puede_ver_expediente']&&!$r['puede_enviar'],'El revisor necesita permisos de edición de factura');
+    check_pf(!$r['cambio_cobro'],'Una conversión idéntica requiere revisión nueva');
+});
+caso_pf('factura_revision_cambio_importe_bloquea_y_no_toca_prefactura',function()use(&$revisionFixtures){
+    $f=$revisionFixtures['base'];$antes=q_pf('SELECT * FROM fc_prefactura WHERE id=?',[$f['prefactura']['id']])->fetch(PDO::FETCH_ASSOC);
+    importe_factura_revision_qa($f['factura_id'],'120.00');rechaza_pf(fn()=>guardia_validacion_pf($f['factura_id']),'Permitió cobrar un importe no aprobado');
+    $r=revision_qa(2)->resumen($f['factura_id']);check_pf($r['estado']==='requiere_revision'&&$r['cambio_cobro'],'El resumen conserva una aprobación obsoleta');
+    check_pf(q_pf('SELECT * FROM fc_prefactura WHERE id=?',[$f['prefactura']['id']])->fetch(PDO::FETCH_ASSOC)===$antes,'El cambio reescribió la prefactura');
+});
+caso_pf('factura_revision_motivo_obligatorio_y_aprobar_nueva_captura',function()use(&$revisionFixtures){
+    $f=$revisionFixtures['base'];$revision=$f['prefactura']['revision'];
+    rechaza_pf(fn()=>revision_qa()->enviar($f['factura_id'],$revision,'Breve'),'Reenvió sin un motivo suficiente');
+    $s=revision_qa()->enviar($f['factura_id'],$revision,'El importe cambió y necesita una nueva revisión de cobro.');
+    check_pf($s['solicitud']['tipo_documento']==='factura'&&$s['solicitud']['factura_id']===$f['factura_id'],'La revisión no corresponde a la factura');
+    rechaza_pf(fn()=>guardia_validacion_pf($f['factura_id']),'Timbró mientras espera una nueva aprobación');
+    $s=aprobar_evidencia_qa($s);check_pf(guardia_validacion_pf($f['factura_id'])===true,'La factura aprobada no puede continuar');$revisionFixtures['base']['solicitud']=$s;
+});
+caso_pf('factura_revision_cambios_administrativos_no_invalidan_cobro',function()use(&$revisionFixtures){
+    $f=$revisionFixtures['base'];$antes=q_pf('SELECT folio,serie FROM fc_factura WHERE id=?',[$f['factura_id']])->fetch(PDO::FETCH_ASSOC);
+    q_pf("UPDATE fc_factura SET observaciones='Una nota administrativa distinta',folio='QA-FOLIO-VISIBLE',serie='QA' WHERE id=?",[$f['factura_id']]);
+    try{check_pf(guardia_validacion_pf($f['factura_id'])===true,'Un dato administrativo invalidó el cobro aprobado');
+        check_pf(!revision_qa(2)->resumen($f['factura_id'])['cambio_cobro'],'El resumen informa un cambio económico inexistente');}
+    finally{q_pf('UPDATE fc_factura SET folio=?,serie=? WHERE id=?',[$antes['folio'],$antes['serie'],$f['factura_id']]);}
+});
+function correo_factura_revision_qa(int $fid,string $email):void
+{
+    $insert=$GLOBALS['insert'];$id=(int)q_pf('SELECT COALESCE(MAX(id),0)+1 FROM com_email_cte')->fetchColumn();
+    $insert('com_email_cte',['id'=>$id,'com_cliente_id'=>1,'descripcion'=>$email,'codigo'=>'QA-FR-MAIL'.$id,'codigo_bis'=>'QA-FR-MAIL'.$id,'alias'=>'QA-FR-MAIL'.$id,'descripcion_select'=>$email]);
+    $enlace=(int)q_pf('SELECT COALESCE(MAX(id),0)+1 FROM fc_email')->fetchColumn();
+    // fc_email es la tabla FC derivada del esquema CP en escenario.php, fuera del mapa del insert genérico.
+    $codigo='QA-FR-LINK'.$enlace;
+    q_pf("INSERT INTO fc_email(id,codigo,status,usuario_alta_id,usuario_update_id,descripcion_select,alias,codigo_bis,descripcion,com_email_cte_id,fc_factura_id) VALUES(?,?,'activo',1,1,?,?,?,?,?,?)",[$enlace,$codigo,$codigo,$codigo,$codigo,$email,$id,$fid]);
+}
+caso_pf('factura_revision_origen_sin_huella_economica_exige_cotejo_unico',function(){
+    $f=nueva_factura_revision_qa();correo_factura_revision_qa($f['factura_id'],'primero@example.invalid');
+    rechaza_pf(fn()=>guardia_validacion_pf($f['factura_id']),'El origen sin firma económica aprobó silenciosamente una captura distinta');
+    $r=revision_qa(2)->resumen($f['factura_id']);check_pf($r['estado']==='requiere_revision'&&!$r['cambio_cobro']&&$r['verificacion_origen_pendiente'],'La verificación histórica simula un cambio de cobro');
+    $s=revision_qa()->enviar($f['factura_id'],$f['prefactura']['revision'],'Se coteja la factura actual para establecer una firma de cobro verificable.');$s=aprobar_evidencia_qa($s);
+    check_pf(guardia_validacion_pf($f['factura_id'])===true,'No confirmó la factura cotejada');
+    correo_factura_revision_qa($f['factura_id'],'segundo@example.invalid');check_pf(guardia_validacion_pf($f['factura_id'])===true,'La firma económica nueva bloqueó cambiar únicamente un correo');
+    check_pf(!revision_qa(2)->resumen($f['factura_id'])['cambio_cobro'],'Un correo posterior se presenta como nuevo cobro');
+});
+caso_pf('factura_revision_importe_calculado_partida_no_elude_firma',function()use(&$revisionFixtures){
+    $fid=$revisionFixtures['base']['factura_id'];$fila=q_pf('SELECT id,sub_total_base FROM fc_partida WHERE fc_factura_id=? ORDER BY id LIMIT 1',[$fid])->fetch(PDO::FETCH_ASSOC);
+    q_pf('UPDATE fc_partida SET sub_total_base=sub_total_base+1 WHERE id=?',[$fila['id']]);
+    try{rechaza_pf(fn()=>guardia_validacion_pf($fid),'Un importe de partida alterado eludió la firma sin cambiar cantidad/precio/total de cabecera');
+        $r=revision_qa(2)->resumen($fid);check_pf($r['cambio_cobro']&&$r['cambios']!==[],'No informó el importe calculado de partida que cambió');}
+    finally{q_pf('UPDATE fc_partida SET sub_total_base=? WHERE id=?',[$fila['sub_total_base'],$fila['id']]);}
+});
+caso_pf('factura_revision_datos_fiscales_y_cambio_efectivo_bloquean',function()use(&$revisionFixtures){
+    $fid=$revisionFixtures['base']['factura_id'];$original=q_pf('SELECT monto FROM com_tipo_cambio WHERE id=(SELECT com_tipo_cambio_id FROM fc_factura WHERE id=?)',[$fid])->fetchColumn();
+    q_pf('UPDATE com_tipo_cambio SET monto=2 WHERE id=(SELECT com_tipo_cambio_id FROM fc_factura WHERE id=?)',[$fid]);
+    try{rechaza_pf(fn()=>guardia_validacion_pf($fid),'El cambio de tipo de cambio efectivo no invalidó la aprobación');}
+    finally{q_pf('UPDATE com_tipo_cambio SET monto=? WHERE id=(SELECT com_tipo_cambio_id FROM fc_factura WHERE id=?)',[$original,$fid]);}
+});
+caso_pf('factura_revision_captura_obsoleta_no_admite_decision',function(){
+    $f=nueva_factura_revision_qa();importe_factura_revision_qa($f['factura_id'],'130.00');
+    $s=revision_qa()->enviar($f['factura_id'],$f['prefactura']['revision'],'Nuevo importe comprobado antes de solicitar la revisión.');
+    importe_factura_revision_qa($f['factura_id'],'140.00');
+    rechaza_pf(fn()=>aprobar_evidencia_qa($s),'El revisor aprobó una captura distinta de la factura actual');
+    check_pf((int)q_pf('SELECT COUNT(*) FROM fc_prefactura_validacion_decision WHERE solicitud_id=?',[$s['solicitud']['id']])->fetchColumn()===0,'La decisión rechazada dejó una aprobación');
+});
+caso_pf('factura_revision_origen_coincidir_no_acepta_adenda_ni_diferencias',function(){
+    configurar_revision_qa('coincidir');$f=nueva_factura_revision_qa();importe_factura_revision_qa($f['factura_id'],'150.00');
+    $antes=q_pf('SELECT * FROM fc_prefactura WHERE id=?',[$f['prefactura']['id']])->fetch(PDO::FETCH_ASSOC);
+    rechaza_pf(fn()=>revision_qa()->enviar($f['factura_id'],$f['prefactura']['revision'],'El importe difiere del documento comercial de origen.'),'Permitió ignorar la coincidencia obligatoria');
+    rechaza_pf(fn()=>revision_qa()->autorizar_adenda($f['factura_id'],$f['prefactura']['revision'],'No puede utilizarse una adenda para omitir esta política.'),'La adenda eludió la coincidencia obligatoria');
+    check_pf(q_pf('SELECT * FROM fc_prefactura WHERE id=?',[$f['prefactura']['id']])->fetch(PDO::FETCH_ASSOC)===$antes,'El rechazo alteró la prefactura');
+    importe_factura_revision_qa($f['factura_id'],'100.00');check_pf(guardia_validacion_pf($f['factura_id'])===true,'Corregir la factura al origen no recupera la aprobación original');
+    configurar_revision_qa('conservar');
+});
+caso_pf('factura_revision_adenda_auditada_no_equivale_aprobacion',function()use(&$revisionFixtures){
+    configurar_revision_qa('adenda');$f=nueva_factura_revision_qa();importe_factura_revision_qa($f['factura_id'],'160.00');$revisionFixtures['adenda']=$f;
+    rechaza_pf(fn()=>revision_qa(2)->autorizar_adenda($f['factura_id'],$f['prefactura']['revision'],'Cambio documentado con autorización explícita del administrador.'),'Un revisor registró una adenda administrativa');
+    rechaza_pf(fn()=>revision_qa()->enviar($f['factura_id'],$f['prefactura']['revision'],'El importe cambió antes de registrar la adenda obligatoria.'),'Se omitió la adenda requerida');
+    $before=q_pf('SELECT * FROM fc_prefactura WHERE id=?',[$f['prefactura']['id']])->fetch(PDO::FETCH_ASSOC);
+    revision_qa()->autorizar_adenda($f['factura_id'],$f['prefactura']['revision'],'El nuevo importe se respalda con una rectificación documentada.');
+    check_pf((int)q_pf('SELECT COUNT(*) FROM fc_factura_revision_adenda WHERE factura_id=?',[$f['factura_id']])->fetchColumn()===1,'No registró la adenda');
+    check_pf(q_pf('SELECT * FROM fc_prefactura WHERE id=?',[$f['prefactura']['id']])->fetch(PDO::FETCH_ASSOC)===$before,'La adenda reescribió el origen');
+    rechaza_pf(fn()=>guardia_validacion_pf($f['factura_id']),'La adenda aprobó automáticamente el nuevo cobro');
+    $s=revision_qa()->enviar($f['factura_id'],$f['prefactura']['revision'],'Solicito validar el importe respaldado por la adenda registrada.');$s=aprobar_evidencia_qa($s);
+    check_pf(guardia_validacion_pf($f['factura_id'])===true,'La nueva factura aprobada con adenda no puede continuar');
+    configurar_revision_qa('conservar');
+});
+caso_pf('factura_revision_evidencia_origen_no_satisface_minimo_nuevo',function()use(&$revisionFixtures){
+    $f=nueva_factura_revision_qa(1);importe_factura_revision_qa($f['factura_id'],'170.00');
+    $s=revision_qa()->enviar($f['factura_id'],$f['prefactura']['revision'],'El cobro cambió y se necesita evidencia de la nueva versión.');
+    $e=revision_qa(2)->expediente($f['factura_id']);check_pf(count($e['archivos'])===1&&$e['archivos'][0]['heredada'],'No presentó la evidencia heredada del origen');
+    check_pf($s['etapas'][0]['evidencia']['actuales']===0&&$s['etapas'][0]['evidencia']['faltantes']===1,'La evidencia heredada completó el mínimo de otra versión');
+    rechaza_pf(fn()=>aprobar_evidencia_qa($s),'Aprobó con evidencia exclusiva de la versión anterior');
+    $s=subir_evidencia_qa($s,[archivo_evidencia_qa('Nueva versión.pdf')]);$s=aprobar_evidencia_qa($s);check_pf(guardia_validacion_pf($f['factura_id'])===true,'No aprobó al completar evidencia nueva');
+    $revisionFixtures['evidencia']=['factura'=>$f,'expediente'=>revision_qa(2)->expediente($f['factura_id'])];
+});
+caso_pf('factura_revision_expediente_revisor_sin_edicion_e_idor_denegado',function()use(&$revisionFixtures){
+    $f=$revisionFixtures['evidencia']['factura'];$e=revision_qa(2)->expediente($f['factura_id']);$a=$e['archivos'][0];
+    $d=revision_qa(2)->descargar($f['factura_id'],$a['solicitud_id'],$a['id'],evidencia_root_qa());check_pf(is_file($d['ruta'])&&hash_file('sha256',$d['ruta'])===$d['sha256'],'El revisor asignado no puede abrir evidencia íntegra');
+    rechaza_pf(fn()=>revision_qa(999)->expediente($f['factura_id']),'Un usuario ajeno abrió el expediente');
+    $otra=nueva_factura_revision_qa();rechaza_pf(fn()=>revision_qa(2)->descargar($otra['factura_id'],$a['solicitud_id'],$a['id'],evidencia_root_qa()),'IDOR entre facturas con el mismo revisor');
+    foreach($e['archivos']as$archivo)foreach(['ruta','clave','sha256']as$privado)check_pf(!array_key_exists($privado,$archivo),'El expediente publicó metadatos privados');
+    check_pf((int)q_pf("SELECT COUNT(*) FROM fc_prefactura_validacion_evento WHERE solicitud_id=? AND tipo='factura_evidencia_consultada'",[$a['solicitud_id']])->fetchColumn()===1,'No conservó evidencia auditada de la consulta');
+});
+caso_pf('factura_revision_integridad_archivo_sigue_exigida',function()use(&$revisionFixtures){
+    $f=$revisionFixtures['evidencia']['factura'];$e=revision_qa(2)->expediente($f['factura_id']);$a=$e['archivos'][0];$d=revision_qa(2)->descargar($f['factura_id'],$a['solicitud_id'],$a['id'],evidencia_root_qa());$bytes=file_get_contents($d['ruta']);
+    try{file_put_contents($d['ruta'],'Documento modificado');rechaza_pf(fn()=>revision_qa(2)->descargar($f['factura_id'],$a['solicitud_id'],$a['id'],evidencia_root_qa()),'Abrió evidencia alterada');}
+    finally{file_put_contents($d['ruta'],$bytes);}
+});
+caso_pf('factura_revision_locks_hasta_preparar_xml',function()use(&$revisionFixtures,$p){
+    $f=$revisionFixtures['base'];$b=conexion_pf();$b->exec('SET SESSION innodb_lock_wait_timeout=1');$p->beginTransaction();
+    try{check_pf(validacion_pf()->exigir_emision($f['factura_id'])===true,'No retuvo la protección');$bloqueada=false;
+        try{$q=$b->prepare('UPDATE fc_partida SET descripcion=descripcion WHERE fc_factura_id=?');$q->execute([$f['factura_id']]);}
+        catch(PDOException$e){$bloqueada=(int)($e->errorInfo[1]??0)===1205;}
+        check_pf($bloqueada,'Una partida cambió durante la generación protegida');
+    }finally{if($p->inTransaction())$p->rollBack();}
+});
+caso_pf('factura_revision_guardia_revalida_y_revierte_antes_del_pac',function()use($p){
+    $f=nueva_factura_revision_qa();$fid=$f['factura_id'];$g=new \gamboamartin\facturacion\models\_prefactura_validacion_guardia($p,1);
+    $otra=conexion_pf();$otra->exec('SET SESSION innodb_lock_wait_timeout=1');$g->iniciar($fid);
+    try{check_pf($p->inTransaction(),'La guardia liberó antes de preparar el XML');$bloqueada=false;
+        try{$q=$otra->prepare('UPDATE fc_partida SET descripcion=descripcion WHERE fc_factura_id=?');$q->execute([$fid]);}
+        catch(PDOException$e){$bloqueada=(int)($e->errorInfo[1]??0)===1205;}
+        check_pf($bloqueada,'Una segunda conexión cambió el documento durante la preparación');
+        q_pf('UPDATE fc_factura SET total=999 WHERE id=?',[$fid]);rechaza_pf(fn()=>$g->confirmar($fid),'No revalidó los datos inmediatamente antes del PAC');
+    }finally{$g->cancelar();}
+    check_pf(!$p->inTransaction()&&(float)q_pf('SELECT total FROM fc_factura WHERE id=?',[$fid])->fetchColumn()===100.0,'La guardia dejó un cambio fallido o transacción activa');
+    $g->iniciar($fid);$g->confirmar($fid);check_pf(!$p->inTransaction(),'La confirmación válida mantiene una transacción durante la red');
+});
+caso_pf('factura_revision_politica_nueva_no_relaja_restriccion_anterior',function(){
+    configurar_revision_qa('conservar',false);$f=nueva_factura_revision_qa(0,'bloquear_timbrado');
+    check_pf(guardia_validacion_pf($f['factura_id'])===true,'La revisión histórica no conserva su restricción');
+    importe_factura_revision_qa($f['factura_id'],'190.00');rechaza_pf(fn()=>guardia_validacion_pf($f['factura_id']),'Desactivar vigilancia adicional eludió una restricción vigente');
+    configurar_revision_qa('conservar',true);
+});
+caso_pf('factura_revision_instalacion_parcial_falla_cerrada',function()use($p,&$revisionFixtures){
+    $p->exec('RENAME TABLE fc_factura_revision_adenda TO qa_adenda_temporal');
+    try{rechaza_pf(fn()=>guardia_validacion_pf($revisionFixtures['base']['factura_id']),'La instalación parcial permitió timbrar');}
+    finally{$p->exec('RENAME TABLE qa_adenda_temporal TO fc_factura_revision_adenda');}
+});
+$clases=$baseline['clases_reales'];
+foreach([_factura_revision::class,_factura_revision_reglas::class]as$clase){$f=(new ReflectionClass($clase))->getFileName();check_pf(is_string($f)&&str_starts_with($f,'/var/www/html/facturacion/'),'Clase nueva fuera de aplicación real');$clases[$clase]=['archivo'=>$f,'sha256'=>hash_file('sha256',$f)];}
+echo json_encode(['estado'=>'PASS_PREFACTURA_SQL_CASOS','suite'=>'factura_revision_integracion','baseline_casos'=>count($baseline['casos']),'casos'=>$casos,'aserciones'=>$aserciones,'pac_real'=>false,'clases_reales'=>$clases],JSON_THROW_ON_ERROR);

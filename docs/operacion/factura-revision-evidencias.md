@@ -1,0 +1,49 @@
+# Revisión de la factura y sus evidencias
+
+## Para quien prepara la factura
+
+1. Abre la factura vinculada con una prefactura. La tarjeta **Revisión y evidencias** muestra su estado.
+2. Guarda primero los cambios en la cabecera y en los conceptos. La revisión siempre captura los datos guardados, nunca un formulario pendiente.
+3. Abre **Ver evidencias** para distinguir los soportes del origen y los de las revisiones de factura. Los archivos anteriores son antecedentes; no sustituyen el mínimo de la nueva etapa.
+4. Si cambió el cobro, pulsa **Solicitar revisión**, explica el motivo y confirma. Se conserva la solicitud anterior en el historial.
+5. Espera la aprobación de los responsables. La emisión manual y el timbrado masivo comprueban la versión aprobada antes de contactar al PAC.
+
+Una factura sin prefactura vinculada conserva su procedimiento habitual. Las políticas generales o los procesos restrictivos existentes siguen aplicando.
+
+## Para quien aprueba
+
+En **Mis revisiones**, abre la solicitud asignada. El encabezado distingue una revisión de prefactura de la revisión de una factura vinculada.
+
+- Comprueba cliente, conceptos, impuestos, forma de pago e importes de la copia registrada.
+- Busca y filtra los adjuntos por origen. Fotos y PDF se abren en un visor privado con navegación y descarga. Word, Excel y correos se descargan para abrirlos en su aplicación; no se envían a visores externos.
+- Reúne la evidencia mínima de tu etapa. Al registrar una decisión, el expediente de esa etapa queda protegido.
+- Aprueba si corresponde o devuelve con el motivo de corrección. La aprobación de otra versión no se reutiliza para los nuevos importes.
+
+Abrir un enlace o registrar una rectificación no equivale a aprobar. Cada decisión conserva usuario, fecha, versión y evidencia.
+
+## Configuración administrativa
+
+En **Prefacturas → Procesos de revisión → Política de emisión**, el bloque de cambios de factura ofrece:
+
+| Opción | Operación |
+| --- | --- |
+| Revisar cambios en la factura | Conserva la prefactura original y revisa la factura modificada. |
+| Exigir coincidencia con la prefactura | Requiere corregir el cobro de la factura para que coincida con el origen antes de enviarla a revisión. No permite una adenda para omitir esta regla. |
+| Exigir rectificación documentada | Un administrador registra el motivo y una copia de la rectificación. Después se solicita y aprueba otra revisión. El origen histórico no se sobrescribe. |
+
+**Exigir nueva revisión tras cambios de cobro** activa la protección posterior a una aprobación también para procesos informativos. Desactivarla no elimina las restricciones de los procesos o de la política general. Guardar configuración requiere su revisión vigente: si otra persona la modifica, debe recargarse antes de guardar.
+
+La instalación usa **Revisar cambios en la factura** y la protección posterior activada. No modifica los responsables, permisos, mínimos de evidencia, procesos ni decisiones existentes.
+
+## Casos de uso
+
+- **Cambia una cantidad después de aprobar:** la revisión anterior permanece como antecedente; se necesita otra revisión antes del timbrado.
+- **Cambian precio, descuento, impuesto, moneda, tipo de cambio, cliente o datos de pago:** se comprueba la nueva versión del cobro.
+- **Se corrige un correo o una nota interna:** no invalida la huella de cobro de las nuevas revisiones. Las revisiones históricas con un formato anterior pueden requerir una comprobación conservadora adicional.
+- **Otro usuario cambia la factura mientras se revisa:** la decisión no autoriza datos distintos de la copia presentada. La guardia de emisión vuelve a comprobar el documento antes del PAC.
+- **Hay una rectificación documentada:** queda historial del motivo y de la copia, pero todavía se requiere aprobación.
+- **No se tiene acceso al adjunto:** únicamente administradores autorizados y responsables de la revisión correspondiente pueden consultar el expediente. Un enlace no concede permisos.
+
+## Límites técnicos
+
+Los archivos permanecen fuera de la raíz web y se sirven mediante control de permisos e integridad. La vista previa admite PDF, JPEG, PNG y WebP con MIME validado; otros formatos se descargan. No se cambian plantillas PDF fiscales ni documentos emitidos. La migración agrega únicamente configuración y rectificaciones; conserva las tablas y filas anteriores.

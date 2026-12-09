@@ -1,0 +1,21 @@
+{
+  "casos": [
+    "panel_compacto_estado_y_expediente_plegado",
+    "archivos_origen_revision_nombres_escapados_sin_urls_externas",
+    "busqueda_sin_acentos_origen_y_vacio",
+    "pdf_real_privado_carga_blob_y_descarga_autorizada",
+    "foto_real_y_navegacion_siguiente_anterior",
+    "teclado_escape_foco_y_limpieza_recursos",
+    "excel_word_correo_descarga_sin_visores_terceros",
+    "acceso_revocado_mensaje_claro_sin_publicar_error",
+    "solicitud_justificada_csrf_revision_y_doble_envio",
+    "rectificacion_explicita_no_equivale_aprobacion",
+    "cambio_cobro_advierte_observaciones_no_invalidan",
+    "consulta_sin_permisos_no_solicita_ni_rectifica",
+    "sin_evidencias_y_modulo_no_habilitado",
+    "operador_sin_acceso_expediente_no_muestra_galeria_vacia",
+    "revisor_advierte_captura_obsoleta_y_no_puede_aprobar",
+    "galeria_y_visor_movil_sin_desbordamiento"
+  ],
+  "limites": "Vistas y JavaScript reales en Chromium con datos y archivos PDF/PNG ficticios. Respuestas HTTP interceptadas; sin configuración privada, SQL, SMTP, PAC ni solicitudes externas."
+}

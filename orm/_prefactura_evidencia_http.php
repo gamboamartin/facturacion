@@ -56,6 +56,16 @@ final class _prefactura_evidencia_http
         return $real;
     }
 
+    /** Solo formatos pasivos conocidos pueden abrirse dentro del visor privado. */
+    public static function respuesta(array $archivo,bool $solicitarVista):array
+    {
+        $mime=$archivo['mime']??'';
+        $vista=$solicitarVista&&in_array($mime,['application/pdf','image/jpeg','image/png','image/webp'],true);
+        $disposicion=self::disposicion((string)($archivo['nombre']??'evidencia'));
+        return ['vista_previa'=>$vista,'content_type'=>$vista?$mime:'application/octet-stream',
+            'content_disposition'=>$vista?'inline'.substr($disposicion,strlen('attachment')):$disposicion];
+    }
+
     public static function disposicion(string $nombre):string
     {
         $nombre=str_replace(["\r","\n","\0"],'',$nombre);
