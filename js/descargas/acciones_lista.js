@@ -9,7 +9,7 @@
     var singular = nombres[seccion][0];
     var plural = nombres[seccion][1];
     var etiquetas = {
-        ver_prefactura: 'Ver prefactura', modifica: 'Abrir ' + singular, descargar_por_separado: 'Descargar XML y PDF',
+        ver_prefactura: 'Ver prefactura', consulta: 'Consultar ' + singular, modifica: 'Abrir ' + singular, descargar_por_separado: 'Descargar XML y PDF',
         elimina: 'Eliminar ' + singular, elimina_bd: 'Eliminar ' + singular,
         timbra_xml: 'Timbrar ' + singular, cancela: 'Cancelar ' + singular, cancela_bd: 'Cancelar ' + singular,
         descarga_xml: 'Descargar XML', descarga_pdf: 'Descargar PDF',
@@ -33,7 +33,12 @@
             var identidad = clave + ' ' + url.href;
             if (vistos.has(identidad)) return;
             vistos.add(identidad);
-            var enlace = document.createElement('a');
+            // Mantener atributos de acceso y comportamiento declarados por el servidor.
+            // El contenido se presenta como texto; no se ejecutan HTML ni handlers embebidos.
+            var enlace = original.cloneNode(false);
+            Array.from(enlace.attributes).forEach(function (atributo) {
+                if (/^on/i.test(atributo.name)) enlace.removeAttribute(atributo.name);
+            });
             enlace.setAttribute('href', href);
             enlace.dataset.fcAction = clave;
             enlace.textContent = etiquetas[clave] || original.getAttribute('title') || original.textContent.trim() || clave.replace(/_/g, ' ');
@@ -57,12 +62,16 @@
         var contenedor = document.createElement('div');
         contenedor.className = 'fc-list-row-actions';
         contenedor.dataset.fcFolio = String(row[seccion + '_folio'] || row.folio || '');
-        ['modifica', 'descargar_por_separado', 'ver_prefactura'].forEach(function (clave) {
-            var original = acciones.find(function (enlace) { return enlace.dataset.fcAction === clave; });
-            if (!original) return;
+        var abrir = acciones.find(function (enlace) { return enlace.dataset.fcAction === 'consulta'; })
+            || acciones.find(function (enlace) { return enlace.dataset.fcAction === 'modifica'; });
+        var accesos = [abrir].concat(['descargar_por_separado', 'ver_prefactura'].map(function (clave) {
+            return acciones.find(function (enlace) { return enlace.dataset.fcAction === clave; });
+        }));
+        accesos.filter(Boolean).forEach(function (original) {
+            var clave = original.dataset.fcAction;
             var rapido = original.cloneNode(true);
-            rapido.className = 'fc-list-quick fc-list-quick-' + clave;
-            rapido.textContent = {modifica: 'Abrir', descargar_por_separado: 'XML + PDF', ver_prefactura: 'Prefactura'}[clave];
+            rapido.classList.add('fc-list-quick', 'fc-list-quick-' + clave);
+            rapido.textContent = {consulta: 'Consultar', modifica: 'Abrir', descargar_por_separado: 'XML + PDF', ver_prefactura: 'Prefactura'}[clave];
             contenedor.appendChild(rapido);
         });
         var mas = document.createElement('button');
@@ -92,18 +101,20 @@
             var tabla = settings.nTable;
             if (!tabla || !tabla.classList.contains('datatable') || !settings.ajax || typeof settings.ajax !== 'object') return;
             var originalAjax = settings.ajax;
-            function falloConsulta() {
+            function falloConsulta(estadoHttp) {
                 tabla.dataset.fcListError = '1';
                 window.jQuery(tabla).closest('.dataTables_wrapper').find('.dataTables_processing').hide();
-                document.dispatchEvent(new CustomEvent('fc:list-error', {detail: {message: 'No se pudo consultar la lista. Conservamos la pantalla para que puedas volver a intentarlo.'}}));
+                document.dispatchEvent(new CustomEvent('fc:list-error', {detail: {message: estadoHttp === 401 || estadoHttp === 403
+                    ? 'La sesión o tus permisos cambiaron. Actualiza la página para comprobar tu acceso.'
+                    : 'No se pudo consultar la lista. Los resultados anteriores se conservan; vuelve a intentarlo para actualizarlos.'}}));
                 window.jQuery(tabla).trigger('xhr.dt', [settings, null, null]);
             }
             // La API ajax de DataTables acepta una función: devolver solo respuestas válidas
             // evita perder las filas anteriores o mostrar contadores NaN ante un error.
             settings.ajax = function (data, callback) {
-                function falloActual() {
+                function falloActual(respuesta) {
                     if (Number(data.draw) < Number(settings.iDraw)) return;
-                    falloConsulta();
+                    falloConsulta(respuesta && respuesta.status);
                 }
                 var payload = window.jQuery.extend(true, {}, data);
                 if (typeof originalAjax.data === 'function') {
@@ -112,7 +123,7 @@
                     window.jQuery.extend(true, payload, originalAjax.data);
                 }
                 settings.oAjaxData = payload;
-                return window.jQuery.ajax(window.jQuery.extend({cache: false, type: settings.sServerMethod || 'GET'}, originalAjax, {
+                return window.jQuery.ajax(window.jQuery.extend({cache: false, timeout: 60000, type: settings.sServerMethod || 'GET'}, originalAjax, {
                     data: payload,
                     dataType: 'json',
                     success: function (json) {

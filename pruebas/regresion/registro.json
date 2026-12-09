@@ -1924,6 +1924,25 @@
         "testPanelInformativoConCambiosDistingueAprobacionHistoricaSinInventarBloqueo",
         "testPrefacturaConOrientacionDesconocidaConservaConsultaSinInferirPermisos"
       ]
+    },
+    {
+      "id": "listados_configuracion",
+      "ejecutor": "ejecutar_phpunit.py",
+      "comprobaciones_esperadas": 7,
+      "fuentes": {
+        "templates/listados/_experiencia.php": "58847677420113c4ccb1e126ac1d37801041b666fc7ce34344544807c9040179"
+      },
+      "limites": "Política pura de presentación por configuración; no concede acciones ni certifica permisos de servidor. Navegador y ACL se verifican en las suites complementarias.",
+      "clase_phpunit": "listados/ListadosConfiguracionTest.php",
+      "casos": [
+        "testLoginConservaPresentacionAunqueSeActiveLaExperiencia",
+        "testApagadoExplicitoNoSeAnulaPorOpcionesDeFamilia",
+        "testValorNoBooleanoNoActivaLaOpcionGeneral",
+        "testListadoGenericoRespetaLaOpcionDeVistaClasica",
+        "testVistaPropiaConservaSuConfiguracionIndependiente",
+        "testAgentesRespetaLaPresentacionSeleccionada",
+        "testSeguridadRequiereSuMarcaBooleanaExplicita"
+      ]
     }
   ],
   "suites_complementarias": [

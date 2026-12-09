@@ -16,8 +16,6 @@
                 <?php foreach ($controlador->acciones_visibles_permitidas as $accion_visible): ?>
                     <?php echo $accion_visible->boton; ?>
                 <?php endforeach; ?>
-            <?php else: ?>
-                <a href="<?php echo $controlador->link_alta ?? '#'; ?>" class="iv-btn iv-btn-primary">Alta</a>
             <?php endif; ?>
         </div>
     </div>
