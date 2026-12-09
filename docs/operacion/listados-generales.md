@@ -24,6 +24,8 @@ Las consultas estándar de DataTables conservan la tabla y los filtros ante erro
 
 La presentación común utiliza una base legible propia, importes alineados sin reformatear los datos, selección con texto legible, foco visible y desplazamiento dentro de la región de tabla. Los controles de consulta no incorporan filtros ni operaciones que la vista no tenga.
 
+La tipografía de sistema mantiene el cuerpo a 14px y los encabezados a 13px, sin descargar fuentes adicionales. Las clases de columna se deducen del campo o del encabezado: folios, fechas, RFC, UUID y estados conservan sus valores completos sin cortes por guiones; cliente y descripción admiten varias líneas. La clasificación utiliza los encabezados y nodos de columna de DataTables, también cuando Responsive oculta columnas; no cambia sus prioridades, búsqueda, exportación ni datos. Las bandas de fila eliminan la sombra gris del tema para mantener contraste con la selección lila.
+
 ## Verificación y despliegue
 
 La batería registrada cubre configuración, familias de tablas, controles reales Responsive/Select, permisos de presentación, estados deshabilitados, errores de consulta, móvil y contratos existentes. Usa respuestas, documentos e identidades sintéticas; no realiza timbrados ni envíos productivos. La comprobación por familias no equivale a navegar individualmente cada sección registrada con cada usuario.

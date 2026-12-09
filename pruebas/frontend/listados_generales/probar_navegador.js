@@ -14,6 +14,22 @@ function records(section,profile){return Array.from({length:12},(_,i)=>({
  [section+'_total']:'1234.50',descripcion:'Descripción extensa de laboratorio para comprobar columnas y desplazamiento',
  com_cliente_rfc:'AAA010101AAA',estado:'ALTA',acciones:actions(profile,i+1)
 }));}
+function typographyRecords(section, restricted) {
+ const client='CLIENTE FICTICIO DE SERVICIOS PROFESIONALES Y MANTENIMIENTO GENERAL';
+ return records(section,'consulta').map((record,index)=>{
+  const actions=[
+   '<a class="fc-list-quick" data-original="abrir" href="index.php?seccion='+section+'&amp;accion=consulta&amp;registro_id='+(index+1)+'&amp;session_id=QA">Abrir</a>',
+   '<a class="fc-list-quick" data-original="archivos" href="index.php?seccion='+section+'&amp;accion=descargar_por_separado&amp;registro_id='+(index+1)+'&amp;session_id=QA">XML + PDF</a>',
+   '<a class="fc-list-quick" data-original="prefactura" href="index.php?seccion=fc_prefactura&amp;accion=consulta&amp;registro_id=901&amp;session_id=QA">Prefactura</a>',
+   '<button type="button" class="fc-list-more" data-original="mas">Más acciones</button>'
+  ];
+  return {...record,[section+'_folio']:'A-'+String(523+index).padStart(6,'0'),
+   com_cliente_razon_social:client,com_cliente_rfc:'XAXX010101000',
+   [section+'_fecha']:'2026-12-09 09:16:41',[section+'_uuid']:'00000000-0000-4000-8000-000000000523',
+   [section+'_pagos']:'0.00',[section+'_saldo']:'1234.50',
+   acciones:'<div class="fc-list-row-actions">'+(restricted?actions.slice(0,1):actions).join('')+'</div>'};
+ });
+}
 function html(mode,enabled='1'){
  if(mode==='prefactura')return input.prefactura.replace('<body>','<body data-iv-listados="'+enabled+'">').replace(/<script\b[^>]*>[\s\S]*?<\/script>/gi,'');
  const table=mode==='manual'?'<div class="rutas-tabla"><table><caption>Rutas de laboratorio</caption><thead><tr><th>Ruta</th><th>Total</th><th>Acciones</th></tr></thead><tbody><tr><td>Ruta ficticia</td><td>12.50</td><td><a href="index.php?seccion=aguaban_ruta&amp;accion=consulta&amp;registro_id=1">Consultar</a></td></tr></tbody></table></div>':
@@ -28,7 +44,7 @@ function html(mode,enabled='1'){
   const section=options.section||'com_cliente',mode=options.mode||'dt',width=options.width||1280;
   const context=await browser.newContext({viewport:{width,height:950}}),page=await context.newPage();page.setDefaultTimeout(6000);
   page.on('pageerror',e=>errors.push(e.message));
-  const state={nextError:null,requests:[],rows:records(section,options.profile),generation:0};
+  const state={nextError:null,requests:[],rows:options.fiscalTypography?typographyRecords(section,options.restrictedTypography):records(section,options.profile),generation:0};
   if(options.dropdown)state.rows[0].acciones='<div class="dropdown"><button type="button" class="dropdown-toggle">⋮</button><div class="dropdown-menu"><a class="dropdown-item" href="index.php?seccion=com_cliente&amp;accion=consulta&amp;registro_id=1&amp;session_id=QA">Consultar</a><a class="dropdown-item disabled" aria-disabled="true" href="index.php?seccion=com_cliente&amp;accion=elimina&amp;registro_id=1&amp;session_id=QA">Eliminar</a></div></div>';
   await page.route('**/*',async route=>{
    const url=new URL(route.request().url());
@@ -56,17 +72,28 @@ function html(mode,enabled='1'){
   await page.goto('http://listados.test/index.php?seccion='+section+'&accion='+(options.action||'lista'));
   await page.addStyleTag({content:input.bootstrap+'\n'+input.theme+'\n'+input.datatable_css+'\n'+input.plugins['responsive-2.3.0.min.css']+'\n'+input.plugins['select-1.6.0.min.css']+'\n'+input.overrides+'\nbody{padding:12px;background:#f7f5fa;font-family:Arial,sans-serif}'});
   await page.addStyleTag({content:input.resources['css/listados/comun.css']});
+  if(options.fiscalTypography)await page.addStyleTag({content:input.resources['css/fc_factura/listado.css']});
   await page.addScriptTag({content:input.jquery});await page.addScriptTag({content:input.datatable});
   await page.addScriptTag({content:input.plugins['responsive-2.3.0.min.js']});await page.addScriptTag({content:input.plugins['select-1.6.0.min.js']});await page.addScriptTag({content:input.plugins['checkboxes-1.2.10.min.js']});
   await page.addScriptTag({content:input.base});await page.addScriptTag({content:input.native});
   if(options.globalLanguage)await page.evaluate(()=>$.extend(true,$.fn.dataTable.defaults,{language:{search:'Búsqueda global configurada:'}}));
   await page.addScriptTag({content:input.resources['js/listados/comun.js']});
   if(options.fiscalIntegration){await page.evaluate(section=>{const main=document.querySelector('main');main.id='fc-invoice-list';main.dataset.fcDocumentSection=section;main.insertAdjacentHTML('afterbegin','<span id="fc-list-table-status" role="status"></span>');document.querySelector('table').id='fc-invoice-table';},section);await page.addScriptTag({content:input.resources['js/descargas/acciones_lista.js']});}
+  if(options.fiscalTypography)await page.evaluate(()=>document.querySelector('main').classList.add('fc-invoice-list'));
   if(mode==='footable'&&options.realFoo){await page.addStyleTag({content:input.footable_css});await page.addScriptTag({content:input.footable});await page.addScriptTag({content:input.footable_init});await page.evaluate(()=>{$('#footable').footable({filtering:{enabled:false},paging:{enabled:true,size:2},sorting:{enabled:true}});});await page.waitForFunction(()=>FooTable.get('#footable')?.initialized===true);}
   if(mode==='dt'){
    await page.evaluate(options=>{
     const s=options.section||'com_cliente';
     const columns=[{data:s+'_id',title:'Id'},{data:s+'_folio',title:'Folio'},{data:'com_cliente_razon_social',title:'Cliente'},{data:s+'_total',title:'Total'},{data:'descripcion',title:'Descripción'},{data:'com_cliente_rfc',title:'RFC'},{data:'estado',title:'Estado'},{data:'acciones',title:'Acciones',orderable:false}];
+    if(options.fiscalTypography){
+     columns.splice(0,columns.length,
+      {data:s+'_id',title:'Id'}, {data:s+'_folio',title:'Folio'},
+      {data:'com_cliente_razon_social',title:'Cliente'}, {data:'com_cliente_rfc',title:'RFC'},
+      {data:s+'_fecha',title:'Fecha'}, {data:s+'_total',title:'Total'},
+      {data:s+'_pagos',title:'Pagos'}, {data:s+'_saldo',title:'Saldo'},
+      {data:s+'_uuid',title:'UUID'}, {data:'estado',title:'Estado'},
+      {data:'acciones',title:'Acciones',className:'fc-list-actions-cell',orderable:false,responsivePriority:1});
+    }
     const ajax={url:'/datos',timeout:options.timeout||5000,data:d=>{d.filtro_aplicado='QA';return d;},error:()=>{document.body.innerHTML='ERROR LEGACY QUE NO DEBE EJECUTARSE';}};
     if(options.dataSrc==='array')ajax.dataSrc='';
     if(options.rowArrays)columns.forEach((column,index)=>column.data=index);
@@ -204,6 +231,60 @@ function html(mode,enabled='1'){
   }
  }
  pass('capas_fiscales_y_comun_comparten_una_region_sin_duplicar_tabla_columnas_ni_datos');
+
+ // Datos fiscales sintéticos de tamaño realista: los identificadores no deben
+ // partirse como texto libre ni modificarse para conseguir una tabla compacta.
+ for(const width of [1440,390]){
+  f=await fixture({section:'fc_factura',width,fiscalIntegration:true,fiscalTypography:true});
+  await f.page.evaluate(()=>new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve))));
+  const snapshot=await f.page.evaluate(()=>{
+   const table=dt.table().node(),columns=dt.settings()[0].aoColumns;
+   const fields=['fc_factura_id','fc_factura_folio','com_cliente_rfc','fc_factura_fecha','fc_factura_uuid','estado'];
+   const atoms=fields.map(field=>{
+    const index=columns.findIndex(column=>column.mData===field),node=dt.cell(0,index).node(),style=getComputedStyle(node);
+    const range=document.createRange();range.selectNodeContents(node);
+    return {field,text:node.textContent,whiteSpace:style.whiteSpace,fontFamily:style.fontFamily,
+     fontSize:parseFloat(style.fontSize),textOverflow:style.textOverflow,
+     lines:node.getBoundingClientRect().width?range.getClientRects().length:0};
+   });
+   const actionCell=dt.cell(0,columns.findIndex(column=>column.mData==='acciones')).node();
+   return {fontFamily:getComputedStyle(table).fontFamily,fontSize:getComputedStyle(table).fontSize,
+    atoms,record:dt.row(0).data(),height:dt.row(0).node().getBoundingClientRect().height,
+    actions:[...actionCell.querySelectorAll('a,button')].map(node=>({name:node.dataset.original,href:node.getAttribute('href'),text:node.textContent})),
+    regions:document.querySelectorAll('#fc-invoice-list .iv-list-region,#fc-invoice-list .fc-list-scroll-region').length,
+    nested:document.querySelectorAll('.iv-list-region .iv-list-region').length,
+    pageOverflow:document.documentElement.scrollWidth>innerWidth+1};
+  });
+  const expected={fc_factura_id:'1',fc_factura_folio:'A-000523',com_cliente_rfc:'XAXX010101000',
+   fc_factura_fecha:'2026-12-09 09:16:41',fc_factura_uuid:'00000000-0000-4000-8000-000000000523',estado:'ALTA'};
+  assert(snapshot.fontFamily.includes('system-ui'),'Fuente fiscal inconsistente: '+snapshot.fontFamily);assert.equal(snapshot.fontSize,'14px');
+  for(const atom of snapshot.atoms){
+   assert.equal(atom.text,expected[atom.field]);assert.equal(atom.whiteSpace,'nowrap',atom.field+' puede fragmentarse');
+   assert(atom.fontFamily.includes('system-ui'));assert(atom.fontSize>=13&&atom.fontSize<=14);
+   assert.notEqual(atom.textOverflow,'ellipsis');assert(atom.lines<=1,atom.field+' se dividió en varias líneas');
+  }
+  assert.equal(snapshot.record.com_cliente_razon_social,'CLIENTE FICTICIO DE SERVICIOS PROFESIONALES Y MANTENIMIENTO GENERAL');
+  assert.deepEqual(snapshot.actions.map(action=>action.name),['abrir','archivos','prefactura','mas']);
+  assert(snapshot.actions.slice(0,3).every(action=>action.href.includes('session_id=QA')));
+  assert(snapshot.height<=(width===1440?85:132),'Fila fiscal excesivamente alta: '+snapshot.height+'px en '+width);
+  assert.equal(snapshot.regions,1);assert.equal(snapshot.nested,0);assert.equal(snapshot.pageOverflow,false);
+  const visibleActions=f.page.locator('#fc-invoice-table tbody tr').first().locator('[data-original]:visible');
+  if(width===1440)assert.equal(await visibleActions.count(),4,'Las cuatro acciones autorizadas deben verse en escritorio');
+  else if(!(await visibleActions.count())){
+   await f.page.locator('#fc-invoice-table tbody tr').first().locator('td.dtr-control').click();
+   assert.equal(await f.page.locator('#fc-invoice-table tbody tr.child [data-original]:visible').count(),4,'El detalle debe conservar las acciones autorizadas cuando Responsive las oculta');
+  }
+  await f.page.screenshot({path:path.join(out,'tipografia-fiscal-'+width+'.png'),fullPage:true});
+  await f.close();
+ }
+ pass('tipografia_fiscal_conserva_identificadores_completos_y_altura_legible_en_escritorio_y_movil');
+ f=await fixture({section:'fc_factura',width:1440,fiscalIntegration:true,fiscalTypography:true,enabled:'0',restrictedTypography:true});
+ assert.equal(await f.page.locator('.iv-list-table,.iv-list-number,.iv-list-identifier,.iv-list-folio').count(),0);
+ assert.equal(await f.page.locator('#fc-invoice-table tbody tr').first().locator('a,button').count(),1);
+ assert.equal(await f.page.locator('#fc-invoice-table tbody tr').first().locator('[data-original=abrir]').getAttribute('href'),'index.php?seccion=fc_factura&accion=consulta&registro_id=1&session_id=QA');
+ assert.equal(await f.page.evaluate(()=>dt.row(0).data().fc_factura_folio),'A-000523');
+ assert(!(await f.page.locator('#fc-invoice-table').evaluate(table=>getComputedStyle(table).fontFamily)).includes('system-ui'));
+ pass('tipografia_desactivada_y_permiso_reducido_conservan_estilo_y_acciones_originales');await f.close();
  assert.deepEqual(errors,[]);assert.equal(external,0);assert.equal(operations,0);
  const report={estado:'PASS_LISTADOS_GENERALES_UI',casos:cases,solicitudes_externas:external,operaciones_fiscales:operations,errores_javascript:errors};console.log(JSON.stringify(report));await browser.close();
 })().catch(error=>{console.error(error);process.exit(1);});

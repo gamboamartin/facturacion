@@ -9,6 +9,7 @@
     --iv-list-selected: #eee5fb;
     --iv-list-selected-ink: #34204e;
     min-width: 0;
+    font-family: system-ui, -apple-system, "Segoe UI", Arial, sans-serif;
 }
 
 .iv-list-region {
@@ -19,7 +20,7 @@
     border-radius: 10px;
     background: #fff;
     font-size: 14px;
-    line-height: 1.55;
+    line-height: 1.45;
     scrollbar-width: auto;
 }
 
@@ -30,8 +31,10 @@ table.iv-list-table {
     max-width: none;
     margin: 0;
     border-spacing: 0;
+    font-family: system-ui, -apple-system, "Segoe UI", Arial, sans-serif;
     font-size: 14px !important;
-    line-height: 1.55;
+    font-weight: 400;
+    line-height: 1.45;
     color: var(--iv-list-ink, #342c42);
     white-space: normal;
 }
@@ -42,8 +45,8 @@ table.iv-list-table > thead > tr > td {
     background: #f5f1fa !important;
     color: #4e3c61 !important;
     border-bottom: 1px solid var(--iv-list-border, #e4ddec);
-    font-size: .93em !important;
-    font-weight: 700;
+    font-size: 13px !important;
+    font-weight: 600;
     line-height: 1.5;
     vertical-align: middle;
     white-space: normal !important;
@@ -51,12 +54,14 @@ table.iv-list-table > thead > tr > td {
 
 table.iv-list-table > tbody > tr > td,
 table.iv-list-table > tbody > tr > th {
-    padding: 12px 14px !important;
+    padding: 10px 14px !important;
     border-bottom: 1px solid #ece6f1;
     background-color: #fff;
+    box-shadow: none !important;
     color: var(--iv-list-ink, #342c42) !important;
     font-size: 1em !important;
-    line-height: 1.55;
+    font-weight: 400;
+    line-height: 1.45;
     vertical-align: middle;
     white-space: normal;
 }
@@ -80,6 +85,32 @@ table.iv-list-table :is(td, th).iv-list-number {
     text-align: right !important;
     font-variant-numeric: tabular-nums;
     white-space: nowrap;
+}
+
+/* Los identificadores conservan sus guiones; nombres y descripciones pueden
+   ocupar varias líneas. Las clases siguen al campo, no a su posición visible. */
+table.iv-list-table :is(td, th):is(.iv-list-folio, .iv-list-date, .iv-list-identifier, .iv-list-status, .iv-list-id) {
+    white-space: nowrap !important;
+    overflow-wrap: normal;
+    word-break: normal;
+}
+
+table.iv-list-table :is(td, th):is(.iv-list-date, .iv-list-identifier, .iv-list-id) {
+    font-variant-numeric: tabular-nums;
+}
+
+table.iv-list-table > tbody > tr > .iv-list-folio {
+    font-weight: 600;
+}
+
+table.iv-list-table > tbody > tr > .iv-list-identifier {
+    font-size: 13px !important;
+}
+
+table.iv-list-table :is(td, th).iv-list-client {
+    min-width: 210px;
+    white-space: normal !important;
+    overflow-wrap: anywhere;
 }
 
 /* DataTables pinta la selección con una sombra interior de 9999px.
@@ -109,7 +140,9 @@ table.iv-list-table > tbody > tr[aria-selected="true"] a:not(.btn):not(.iv-btn):
 table.iv-list-table :is(a, button):is(.btn, .iv-btn, .pf-button, .fc-list-quick, .fc-list-more, .com-cliente-button) {
     min-height: 40px !important;
     padding: 8px 12px;
-    font-size: .93em !important;
+    font-family: inherit;
+    font-size: 13px !important;
+    font-weight: 600;
     line-height: 1.5;
 }
 
@@ -120,6 +153,7 @@ table.iv-list-table > tbody > tr[aria-selected="true"] :is(.btn-primary, .iv-btn
 
 .iv-list-control:not([type="checkbox"]):not([type="radio"]) {
     min-height: 40px !important;
+    font-family: inherit;
     font-size: 14px !important;
     line-height: 1.5;
     box-sizing: border-box;
@@ -149,6 +183,7 @@ table.iv-list-table > tbody > tr[aria-selected="true"] :is(.btn-primary, .iv-btn
 
 .iv-list-table .iv-list-selection {
     min-width: 44px;
+    white-space: nowrap;
 }
 
 .iv-list-table .iv-list-selection label {

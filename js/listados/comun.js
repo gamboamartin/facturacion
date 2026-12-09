@@ -13,6 +13,15 @@
     const listAction = ['lista', 'facturas', 'mis_validaciones', 'procesos_validacion', 'ejecuta_reporte'].includes(action) || /^reporte_/.test(action);
     const numericTitles = /^(total|subtotal|saldo|pagos|importe|monto|cantidad|precio|valor unitario|descuento|retenciones|traslados)$/;
     const numericFields = /_(total|sub_total|saldo|pagos|importe|monto|cantidad|precio|valor_unitario|descuento|retenciones|traslados)$/;
+    const columnStyles = [
+        {className: 'iv-list-number', title: numericTitles, field: numericFields},
+        {className: 'iv-list-folio', title: /^(fol|folio)$/, field: /_folio$/},
+        {className: 'iv-list-date', title: /^fecha(?: de (alta|pago|emision|actualizacion))?$/, field: /_(fecha|fecha_alta|fecha_pago|fecha_emision|fecha_update)$/},
+        {className: 'iv-list-identifier', title: /^(rfc|uuid|folio fiscal)$/, field: /_(rfc|uuid|folio_fiscal)$/},
+        {className: 'iv-list-status', title: /^(estado|estatus)$/, field: /_(estado|estatus|etapa)$/},
+        {className: 'iv-list-id', title: /^id$/, field: /_id$/},
+        {className: 'iv-list-client', title: /^(cliente|razon social)$/, field: /^com_cliente_razon_social$/}
+    ];
     const states = new WeakMap();
     const boundTables = new WeakSet();
     let menuNumber = 0;
@@ -76,21 +85,23 @@
         if (state) state.box.hidden = true;
     }
 
-    function markNumbers(table, dt) {
-        const headers = Array.from(table.querySelectorAll('thead tr:last-child th'));
+    function markColumns(table, dt) {
+        // DataTables conserva aquí los encabezados de las columnas ocultas.
+        const headers = Array.from(dt ? dt.columns().header() : table.querySelectorAll('thead tr:last-child th'));
         const settings = dt && dt.settings()[0];
         headers.forEach(function (header, index) {
             const definition = settings && settings.aoColumns[index];
             const field = definition && typeof definition.mData === 'string' ? definition.mData : '';
-            const label = header.textContent.trim().toLocaleLowerCase();
-            if (!numericTitles.test(label) && !numericFields.test(field)) return;
-            header.classList.add('iv-list-number');
+            const label = header.textContent.trim().toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/\s+/g, ' ');
+            const classes = columnStyles.filter(style => style.title.test(label) || style.field.test(field)).map(style => style.className);
+            if (!classes.length) return;
+            header.classList.add(...classes);
             if (dt && typeof dt.column === 'function') {
-                Array.from(dt.column(index).nodes()).forEach(cell => cell.classList.add('iv-list-number'));
+                Array.from(dt.column(index).nodes()).forEach(cell => cell.classList.add(...classes));
             } else {
                 table.querySelectorAll('tbody tr').forEach(row => {
                     const cell = row.cells[index];
-                    if (cell && cell.colSpan === 1) cell.classList.add('iv-list-number');
+                    if (cell && cell.colSpan === 1) cell.classList.add(...classes);
                 });
             }
         });
@@ -219,7 +230,7 @@
             $(table).on('responsive-display.dt.ivList', function () { syncResponsiveControls(table, dt); });
         }
         wrapTable(table, dt);
-        markNumbers(table, dt);
+        markColumns(table, dt);
         enhanceControls(table);
         enhanceActions(table);
         syncResponsiveControls(table, dt);
