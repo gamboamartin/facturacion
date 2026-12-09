@@ -17,6 +17,7 @@
     "copia_visible_antes_de_decidir",
     "checklist_detecta_incompletos_y_recupera_estado",
     "checklist_responsables_sin_permiso_y_guardado_explicito",
+    "politica_origen_radios_compactos_sin_desbordamiento_y_configuracion_conservada",
     "configuracion_y_revision_operables_a_390_pixeles"
   ],
   "limites": "Vistas y JavaScript reales con DTO sintéticos. Navegador sin HTTP externo, configuración privada, BD, PAC ni envío real de formularios. Se interceptan las solicitudes dentro del laboratorio."
