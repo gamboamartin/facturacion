@@ -46,6 +46,38 @@ Si una factura vinculada necesita cambios, la nueva solicitud revisa una captura
 
 Ejecutar PHPUnit registrado, la integración nativa de Prefactura (incluye migración y circuito), las pruebas de navegador de validaciones y las baterías registradas con sus recursos aislados. No se deben usar documentos productivos ni emitir facturas para estas pruebas. Validar Composer, auditoría y requisitos de plataforma del candidato antes de activar por interfaz.
 
+## Configurar el circuito desde la interfaz
+
+En **Prefacturas → Procesos de revisión**, las áreas separan cuatro tareas:
+
+1. **Procesos:** consulta las versiones y su estado. Editar prepara una versión nueva; no cambia las solicitudes abiertas.
+2. **Diseñar proceso:** define nombre, alcance, prioridad y modalidad; agrega etapas con responsables, regla de aprobación, dependencias y evidencias. Revisa el resumen antes de guardar.
+3. **Política de emisión:** decide si toda emisión exige prefactura y si se permiten excepciones justificadas. Estos controles son independientes del proceso y tienen su propia confirmación.
+4. **Revisores:** habilita las capacidades del perfil de un usuario. La asignación a una etapa sigue siendo individual; habilitar el perfil no asigna documentos ni concede administración general.
+
+**Prioridad:** se aplica el proceso activo que cumpla las condiciones con el número más alto. Por ejemplo, 200 se evalúa antes que 100; a igual prioridad, prevalece el registro más reciente. Si existen procesos distintos para importes o empresas, revisa sus condiciones antes de activarlos.
+
+**Secuencia:** las dependencias establecen el orden. Colocar «Dirección» debajo de «Comercial» no significa que deba esperar: selecciona «Comercial» en sus dependencias. Dos etapas sin dependencias pueden revisarse en paralelo. No se admiten ciclos.
+
+**Modalidad:** informativa registra la revisión; bloquear creación exige aprobación antes de generar la factura; bloquear timbrado permite prepararla, pero exige aprobación para emitirla. La política general de emisión puede imponer controles adicionales. Guardar una versión no aprueba documentos.
+
+### Ejemplos de configuración
+
+- **Comercial y después Dirección:** Comercial sin dependencias; Dirección depende de Comercial. En cada etapa define si basta un responsable o deben aprobar todos.
+- **Revisión paralela:** Finanzas y Comercial sin dependencias; Dirección depende de ambas.
+- **Preparación sin acceso completo:** guarda inactivo, habilita los perfiles necesarios, revisa responsables y activa la última versión cuando esté lista.
+- **Soporte opcional:** mínimo 0. **Orden de compra obligatoria:** mínimo 1 con instrucciones concretas. Una etapa obligatoria puede tener evidencia opcional: son requisitos diferentes.
+
+## Resolver una revisión
+
+1. En **Mis revisiones**, abre el documento asignado. Revisa su estado y qué etapa te corresponde.
+2. Comprueba la copia del documento: cliente, conceptos, importes y datos fiscales. La decisión corresponde a esa copia guardada.
+3. En la etapa disponible, abre la evidencia existente y adjunta lo que falte. Seleccionar archivos no los guarda: pulsa la acción para adjuntarlos y comprueba el contador actualizado.
+4. Selecciona **Aprobar** o **Devolver para corrección**. Si devuelves, explica el motivo; la devolución no exige el mínimo de evidencias.
+5. Confirma la decisión. Si existen más responsables o dependencias, la solicitud continúa hasta cumplir el circuito.
+
+Si una etapa espera a otra, consulta su dependencia; no intentes aprobarla antes de tiempo. Si la copia fue modificada, debe enviarse otra revisión. El historial conserva decisiones, devoluciones y movimientos de evidencia; una excepción auditada no se presenta como aprobación de los revisores.
+
 ## Evidencias y adjuntos por etapa
 
 Cada nueva versión de un proceso puede definir el requisito de evidencia de cada etapa:

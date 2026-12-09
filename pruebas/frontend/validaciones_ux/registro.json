@@ -1,0 +1,20 @@
+{
+  "casos": [
+    "area_unica_con_indicador_accesible",
+    "editar_version_abre_disenador",
+    "navegacion_hash_conserva_captura",
+    "enlace_directo_abre_area_solicitada",
+    "enlace_a_etapas_abre_sus_contenedores",
+    "error_en_condiciones_avanzadas_abre_detalle_y_enfoca",
+    "error_oculto_abre_area_etapa_y_enfoca_campo",
+    "politica_se_guarda_sin_enviar_editor_incompleto",
+    "habilitar_revisor_es_formulario_independiente",
+    "sin_javascript_todas_las_areas_accesibles",
+    "version_activa_anterior_conserva_desactivar_y_solo_ultima_activar",
+    "siguiente_paso_y_dependencia_bloqueada_sin_acciones",
+    "enlaces_abren_documento_e_historial",
+    "consulta_sin_decisiones_ni_siguiente_paso_autorizado",
+    "configuracion_y_revision_operables_a_390_pixeles"
+  ],
+  "limites": "Vistas y JavaScript reales con DTO sintéticos. Navegador sin HTTP externo, configuración privada, BD, PAC ni envío real de formularios. Se interceptan las solicitudes dentro del laboratorio."
+}

@@ -1,6 +1,21 @@
 (() => {
 'use strict';
 const root=document.getElementById('fc-prefactura'); if(!root || root.dataset.pvReady)return; root.dataset.pvReady='1';
+// Plain links remain usable without JavaScript. Enhancement presents one task at a time.
+const workspace=root.querySelector('[data-pv-workspace]');
+if(workspace){
+ const panels=[...workspace.querySelectorAll('[data-pv-workspace-panel]')],links=[...workspace.querySelectorAll('[data-pv-workspace-link]')];
+ const panelFor=hash=>{const id=hash.replace(/^#/,''),target=id?document.getElementById(id):null;return target?.closest('[data-pv-workspace-panel]');};
+ const show=(panel,focus=false)=>{if(!panel)return;panels.forEach(item=>item.hidden=item!==panel);links.forEach(link=>{if(link.hash==='#'+panel.id)link.setAttribute('aria-current','page');else link.removeAttribute('aria-current');});if(focus){const title=panel.querySelector('h2');if(title){title.tabIndex=-1;title.focus({preventScroll:true});}panel.scrollIntoView({block:'start',behavior:'auto'});}};
+ const fromHash=()=>show(panelFor(location.hash)||panels.find(panel=>panel.id===workspace.dataset.pvDefault)||panels[0]);
+ workspace.addEventListener('click',event=>{const link=event.target.closest('[data-pv-workspace-link],[data-pv-open-workspace]');if(!link||!link.getAttribute('href').startsWith('#'))return;const panel=panelFor(link.hash);if(!panel)return;event.preventDefault();history.replaceState(null,'',link.hash);show(panel,true);});
+ root.addEventListener('invalid',event=>{const panel=event.target.closest('[data-pv-workspace-panel]');if(panel)show(panel);},true);
+ window.addEventListener('hashchange',fromHash);if(workspace.dataset.pvPosted==='1')show(panels.find(panel=>panel.id===workspace.dataset.pvDefault));else fromHash();
+}
+const revealDetails=targetOrHash=>{const target=typeof targetOrHash==='string'?document.getElementById(targetOrHash.replace(/^#/,'')):targetOrHash;if(!target||!root.contains(target))return;let ancestor=target;while(ancestor&&ancestor!==root){if(ancestor instanceof HTMLDetailsElement)ancestor.open=true;ancestor=ancestor.parentElement;}};
+root.addEventListener('click',event=>{const link=event.target.closest('a[href^="#"]');if(link)revealDetails(link.hash);});
+root.addEventListener('invalid',event=>revealDetails(event.target),true);
+window.addEventListener('hashchange',()=>revealDetails(location.hash));revealDetails(location.hash);
 let pickerNumber=0;
 const pickers=new WeakMap();
 const enhancePicker=select=>{
@@ -68,6 +83,10 @@ if(editor){
   if(!error)try{codes.forEach(visit);}catch(e){error=e.message;}
   preview.classList.toggle('pv-invalid',!!error);preview.textContent=error||'Orden posible de revisión: '+order.join(' → ')+'. Las etapas sin dependencias pueden revisarse en paralelo. '+requirements.join(' · ')+'.';
   editor.dataset.pvInvalid=error;
+  const overview=editor.querySelector('[data-pv-designer-status]'),mode=editor.querySelector('[data-pv-mode]'),description=editor.querySelector('[data-pv-mode-description]');
+  if(overview)overview.textContent=rows.length+' etapa'+(rows.length===1?'':'s')+' · '+rows.filter(row=>row.querySelector('select[data-pv-picker="responsables"]').selectedOptions.length>0).length+' con responsables · '+rows.filter(row=>Number(row.querySelector('[data-pv-evidence-min]')?.value)>0).length+' con evidencia obligatoria';
+  const descriptions={informativa:'Informativa: este proceso registra la revisión. La política general puede exigir requisitos adicionales.',bloquear_timbrado:'Restrictiva: se puede preparar la factura; para timbrarla se necesita aprobación.',bloquear_creacion:'Restrictiva: la prefactura necesita aprobación antes de generar su factura.'};
+  if(description&&mode)description.textContent=descriptions[mode.value]||'';
  };
  editor.querySelector('[data-pv-add]').addEventListener('click',()=>{const fragment=template.content.cloneNode(true);stages.append(fragment);update();stages.lastElementChild.querySelector('input').focus();});
  if(toggleAll)toggleAll.addEventListener('click',()=>{const rows=[...stages.querySelectorAll('[data-pv-stage]')],collapse=rows.some(row=>row.dataset.pvCollapsed!=='1');rows.forEach(row=>collapseStage(row,collapse));update();});
@@ -75,6 +94,7 @@ if(editor){
  editor.addEventListener('invalid',event=>{const row=event.target.closest('[data-pv-stage]');if(!row)return;collapseStage(row,false);update();if(!invalidFocusPending){invalidFocusPending=true;const field=event.target;requestAnimationFrame(()=>{field.focus();invalidFocusPending=false;});}},true);
  stages.addEventListener('click',event=>{const toggle=event.target.closest('[data-pv-toggle-stage]');if(toggle){const row=toggle.closest('[data-pv-stage]');collapseStage(row,row.dataset.pvCollapsed!=='1');update();return;}const remove=event.target.closest('[data-pv-remove]');if(remove){remove.closest('[data-pv-stage]').remove();update();}});
  stages.addEventListener('change',event=>{const mode=event.target.closest('[data-pv-evidence-mode]');if(mode){const input=mode.closest('[data-pv-evidence-config]').querySelector('[data-pv-evidence-min]');input.value=mode.value==='opcional'?'0':String(Math.max(1,Number(input.value)||1));}update();});
+ editor.querySelector('[data-pv-mode]')?.addEventListener('change',update);
  stages.addEventListener('input',event=>{if(event.target.closest('[data-pv-picker-box]')||event.target.matches('[data-pv-evidence-mode]'))return;update();});update();
  editor.addEventListener('submit',event=>{update();if(editor.dataset.pvInvalid){event.preventDefault();preview.setAttribute('tabindex','-1');preview.focus();}});
 }
@@ -92,7 +112,9 @@ root.querySelectorAll('[data-pv-upload]').forEach(form=>{
 });
 root.querySelectorAll('[data-pv-decision]').forEach(form=>{
  const select=form.querySelector('[name=decision]'), comment=form.querySelector('[name=observaciones]');
- select.addEventListener('change',()=>{comment.required=select.value==='devolver';});
+ const helper=form.querySelector('[data-pv-decision-help]'),button=form.querySelector('[data-pv-decision-button]');
+ const updateDecision=()=>{comment.required=select.value==='devolver';if(helper)helper.textContent=select.value==='devolver'?'Explica qué debe corregirse. El motivo será visible en el historial.':select.value==='aprobar'?'Confirma que comprobaste el documento y la evidencia de esta etapa.':'Selecciona una decisión para continuar.';if(button)button.textContent=select.value==='devolver'?'Registrar devolución':select.value==='aprobar'?'Registrar aprobación':'Registrar decisión';};
+ select.addEventListener('change',updateDecision);updateDecision();
 });
 root.querySelectorAll('form[data-pv-submit]').forEach(form=>form.addEventListener('submit',event=>{
  if(event.defaultPrevented)return;
