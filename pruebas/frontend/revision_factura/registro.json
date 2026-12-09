@@ -15,6 +15,10 @@
     "sin_evidencias_y_modulo_no_habilitado",
     "operador_sin_acceso_expediente_no_muestra_galeria_vacia",
     "revisor_advierte_captura_obsoleta_y_no_puede_aprobar",
+    "accion_principal_solicita_revision_y_expone_cambios",
+    "accion_principal_pendiente_y_aprobada_respeta_estado",
+    "orientacion_informativa_no_inventa_bloqueo_y_escapa_textos",
+    "sin_permisos_no_se_ofrecen_acciones_ni_evidencias",
     "galeria_y_visor_movil_sin_desbordamiento"
   ],
   "limites": "Vistas y JavaScript reales en Chromium con datos y archivos PDF/PNG ficticios. Respuestas HTTP interceptadas; sin configuración privada, SQL, SMTP, PAC ni solicitudes externas."

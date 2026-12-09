@@ -208,6 +208,19 @@ caso_pf('factura_revision_instalacion_parcial_falla_cerrada',function()use($p,&$
     try{rechaza_pf(fn()=>guardia_validacion_pf($revisionFixtures['base']['factura_id']),'La instalación parcial permitió timbrar');}
     finally{$p->exec('RENAME TABLE qa_adenda_temporal TO fc_factura_revision_adenda');}
 });
+caso_pf('prefactura_orientacion_sin_solicitud_csd_inactivo_conserva_consulta',function()use($p){
+    $pf=nuevo_pf()->crear(datos_validacion_pf());$csd=(int)$pf['cabecera']['fc_csd_id'];
+    $antes=q_pf('SELECT status FROM fc_csd WHERE id=?',[$csd])->fetchColumn();
+    $eventos=(int)q_pf('SELECT COUNT(*) FROM fc_prefactura_validacion_evento')->fetchColumn();
+    q_pf("UPDATE fc_csd SET status='inactivo' WHERE id=?",[$csd]);
+    try{
+        $resumen=validacion_pf()->resumen($pf['id']);
+        check_pf($resumen['habilitado']&&$resumen['solicitud']===null,'La orientación impidió consultar una prefactura sin revisión');
+        check_pf($resumen['control_revision']['conocido']===false,'La orientación afirmó conocer un proceso con certificado inactivo');
+        check_pf((int)q_pf('SELECT COUNT(*) FROM fc_prefactura_validacion_evento')->fetchColumn()===$eventos&&!$p->inTransaction(),'La orientación escribió eventos o dejó transacción activa');
+        rechaza_pf(fn()=>validacion_pf()->enviar($pf['id'],$pf['revision']),'La orientación relajó el envío de documentos con certificado inactivo');
+    }finally{q_pf('UPDATE fc_csd SET status=? WHERE id=?',[$antes,$csd]);}
+});
 $clases=$baseline['clases_reales'];
 foreach([_factura_revision::class,_factura_revision_reglas::class]as$clase){$f=(new ReflectionClass($clase))->getFileName();check_pf(is_string($f)&&str_starts_with($f,'/var/www/html/facturacion/'),'Clase nueva fuera de aplicación real');$clases[$clase]=['archivo'=>$f,'sha256'=>hash_file('sha256',$f)];}
 echo json_encode(['estado'=>'PASS_PREFACTURA_SQL_CASOS','suite'=>'factura_revision_integracion','baseline_casos'=>count($baseline['casos']),'casos'=>$casos,'aserciones'=>$aserciones,'pac_real'=>false,'clases_reales'=>$clases],JSON_THROW_ON_ERROR);

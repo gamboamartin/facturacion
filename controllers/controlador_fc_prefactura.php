@@ -23,6 +23,7 @@ require_once __DIR__.'/_revision_factura.php';
 final class controlador_fc_prefactura extends controler
 {
     public array $prefactura_config = [];
+    public array $revision_factura_config = [];
     public array $menu_permitido = [];
     public int $adm_menu_id = -1;
     public string $menu_header = '';
@@ -221,7 +222,27 @@ final class controlador_fc_prefactura extends controler
     }
 
     public function enviar_validacion(bool $header = true, bool $ws = false): array
-    { return $this->escribir_validacion('enviar_validacion'); }
+    {
+        if (($_SERVER['REQUEST_METHOD'] ?? 'GET') === 'GET') {
+            return $this->leer('enviar_validacion', function (): void {
+                $fid = $this->entero($_GET['factura_id'] ?? null, 'La factura');
+                $servicio = new \gamboamartin\facturacion\models\_factura_revision($this->link, _prefactura_acceso::usuario_sesion());
+                if (!\gamboamartin\facturacion\models\_factura_revision::disponible($this->link)) {
+                    throw new RuntimeException('La revisión de facturas no está habilitada. Usa la revisión de la prefactura.');
+                }
+                $resumen = $servicio->resumen($fid);
+                if ((int)($resumen['prefactura']['id'] ?? 0) !== $this->id()) {
+                    throw new RuntimeException('La factura no corresponde a esta prefactura.', 409);
+                }
+                $expediente = !empty($resumen['puede_ver_expediente']) ? $servicio->expediente($fid) : ['archivos'=>[]];
+                $this->revision_factura_config = _revision_factura_presentacion::panel(
+                    $resumen, $this->prefactura_config['permisos'], (string)$this->session_id,
+                    $this->prefactura_config['csrf'], $expediente['archivos'] ?? []);
+                $this->prefactura_config['solicitud_factura'] = true;
+            });
+        }
+        return $this->escribir_validacion('enviar_validacion');
+    }
     public function validar_prefactura(bool $header = true, bool $ws = false): array
     { return $this->escribir_validacion('validar_prefactura'); }
     public function validacion_excepcion(bool $header = true, bool $ws = false): array
@@ -552,6 +573,10 @@ final class controlador_fc_prefactura extends controler
             $this->prefactura_config['factura_q'] = $busqueda;
             $this->prefactura_config['registro'] = $this->prefacturas->obtener($this->id(), $accion);
             $this->prefactura_config['validacion_resumen'] = $this->validaciones()->resumen($this->id());
+            $this->prefactura_config['validacion_resumen']['orientacion'] = _revision_factura_presentacion::orientacion_prefactura(
+                $this->prefactura_config['validacion_resumen'], $this->prefactura_config['registro'], $this->prefactura_config['permisos']);
+            $this->prefactura_config['revision_factura_habilitada'] =
+                \gamboamartin\facturacion\models\_factura_revision::disponible($this->link);
             if ($catalogos) {
                 $this->prefactura_config['catalogos'] = $this->prefacturas->catalogos($busqueda);
             }

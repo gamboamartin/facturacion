@@ -21,7 +21,8 @@
     "factura_revision_locks_hasta_preparar_xml",
     "factura_revision_guardia_revalida_y_revierte_antes_del_pac",
     "factura_revision_politica_nueva_no_relaja_restriccion_anterior",
-    "factura_revision_instalacion_parcial_falla_cerrada"
+    "factura_revision_instalacion_parcial_falla_cerrada",
+    "prefactura_orientacion_sin_solicitud_csd_inactivo_conserva_consulta"
   ],
   "limites": "SQL y clases reales en motor efímero sin red/PAC; baseline anterior se verifica completo sin cambiar expectativas."
 }

@@ -2,7 +2,7 @@
 
 ## Cómo utilizar el equipo
 
-El chat principal coordina cuatro especialistas: `backend`, `frontend`, `revisor` y `calidad`. Se activan hasta tres especialistas simultáneamente junto al coordinador; las revisiones restantes se realizan por turnos. Sus perfiles están en `.codex/agents/`; las reglas comunes y los comandos están en `AGENTS.md`. Los perfiles conservan el modelo y esfuerzo de la sesión salvo selección explícita. Los agentes heredan sus permisos: estas instrucciones no amplían acceso al sistema.
+El chat principal coordina seis especialistas: `backend`, `frontend`, `ux`, `ui`, `revisor` y `calidad`. Se activan hasta tres especialistas simultáneamente junto al coordinador; las revisiones restantes se realizan por turnos. Sus perfiles están en `.codex/agents/`; las reglas comunes y los comandos están en `AGENTS.md`. Los perfiles conservan el modelo y esfuerzo de la sesión salvo selección explícita. Los agentes heredan sus permisos: estas instrucciones no amplían acceso al sistema.
 
 Pide un resultado concreto en un chat cuyo proyecto principal sea este repositorio. Por ejemplo:
 
@@ -16,15 +16,31 @@ Los perfiles son instrucciones reutilizables, no procesos permanentemente activo
 
 Referencia de configuración: [Subagentes de Codex](https://learn.chatgpt.com/docs/agent-configuration/subagents#custom-agents).
 
+## Experiencia e interfaz de alto nivel
+
+`ux` diseña recorridos comprensibles a partir de tareas y permisos reales: arquitectura de información, navegación, formularios, prevención y recuperación de errores, textos de ayuda y accesibilidad. Entrega flujos, estados y criterios de aceptación; distingue hipótesis de problemas observados y no presenta una inspección como investigación con usuarios.
+
+`ui` convierte esos criterios en una interfaz coherente con el producto: jerarquía visual, tipografía, espaciado, color, componentes y estados en escritorio y móvil. Reutiliza los recursos existentes, documenta interacciones de teclado y foco y entrega especificaciones que frontend pueda implementar. No introduce frameworks ni dependencias para imponer un estilo.
+
+Ambos perfiles trabajan en lectura por defecto. El coordinador puede asignarles documentación, prototipos o archivos de implementación concretos; frontend mantiene la responsabilidad de implementación salvo reasignación explícita. No hay dos editores simultáneos del mismo archivo. El revisor valida el resultado integrado; una propuesta o captura no acredita una prueba de navegador ni accesibilidad completa.
+
+En tareas de interfaz, UX define el flujo y sus criterios; UI define presentación, estados y comportamiento adaptable; frontend implementa y el revisor comprueba por turnos. Se mantiene el máximo de tres especialistas simultáneos junto al coordinador, rotando perfiles según la fase. Los cambios pequeños pueden resolverse con un solo agente.
+
+Facturación3 conserva su diseño congelado: estos perfiles no autorizan cambios visuales allí. En las demás interfaces también se respeta el alcance pedido, los permisos y las configuraciones particulares.
+
+Ejemplo de uso:
+
+> Revisa [pantalla o flujo] con UX y UI de alto nivel. Identifica dificultades con evidencia, define una propuesta compatible con los componentes actuales y criterios de aceptación. Asigna después la implementación a frontend y la validación al revisor, sin solapar archivos.
+
 ## Calidad de código
 
-El perfil `calidad` revisa legibilidad, diseño y mantenibilidad con SOLID y KISS. Trabaja con la arquitectura PHP existente y propone el cambio más pequeño que aporte claridad. Cada hallazgo debe explicar el problema concreto, su ubicación, impacto y validación necesaria. No impone patrones ni abstracciones por cumplir una etiqueta.
+El perfil `calidad` revisa legibilidad, diseño y mantenibilidad con SOLID, KISS y DRY. Trabaja con la arquitectura PHP existente y propone el cambio más pequeño que aporte claridad. Cada hallazgo debe explicar el problema concreto, su ubicación, impacto y validación necesaria. No impone patrones ni abstracciones por cumplir una etiqueta. Prioriza código muy legible y fácil de modificar: nombres del dominio, flujo explícito, responsabilidades enfocadas y dependencias visibles. DRY se aplica a reglas que deban mantenerse sincronizadas; compartir fragmentos por semejanza visual no justifica una abstracción. Cada extracción debe facilitar la lectura y conservar las diferencias de negocio.
 
 `revisor` mantiene su función de detectar errores y regresiones y comprobar pruebas; `calidad` se centra en responsabilidades, contratos, nombres, flujo, dependencias y simplicidad. El coordinador integra ambos criterios y asigna un solo editor por archivo. Las revisiones son de lectura por defecto; una refactorización requiere asignación concreta y comprobación de comportamiento según el protocolo vigente.
 
 Ejemplo de uso:
 
-> Revisa [módulo] con el agente calidad. Evalúa SOLID, KISS y claridad con evidencia. Propón mejoras pequeñas que conserven el comportamiento; coordina cualquier implementación con backend o frontend y su validación con revisor.
+> Revisa [módulo] con el agente calidad. Evalúa SOLID, KISS, DRY y claridad con evidencia. Propón mejoras pequeñas que conserven el comportamiento; coordina cualquier implementación con backend o frontend y su validación con revisor.
 
 Las métricas proceden de las herramientas y del registro de pruebas existentes. No se inventan límites de líneas, puntuaciones de calidad ni porcentajes de cobertura.
 

@@ -47,3 +47,11 @@ La instalación usa **Revisar cambios en la factura** y la protección posterior
 ## Límites técnicos
 
 Los archivos permanecen fuera de la raíz web y se sirven mediante control de permisos e integridad. La vista previa admite PDF, JPEG, PNG y WebP con MIME validado; otros formatos se descargan. No se cambian plantillas PDF fiscales ni documentos emitidos. La migración agrega únicamente configuración y rectificaciones; conserva las tablas y filas anteriores.
+
+## Estado y siguiente paso según configuración
+
+El panel muestra orientación basada en la política general, la modalidad de revisión, la protección de cambios y el tratamiento del origen. Una revisión informativa no implica por sí sola una prohibición de emitir. Las políticas adicionales pueden imponer requisitos y se mantienen todas las comprobaciones del servidor antes del envío fiscal. Consultar el panel no ejecuta esas guardas ni modifica decisiones.
+
+La acción destacada depende del estado y los permisos: solicitar revisión, abrir la revisión existente o consultar evidencias. Los accesos desde factura y prefactura vinculada reutilizan el mismo panel y expediente autorizado. Los textos de cambios describen la copia revisada sin convertir cualquier diferencia en una prohibición general.
+
+La revisión visual armoniza tipografía, controles, estados y cantidades con Prefacturas. No cambia plantillas PDF, logos ni configuración de las instalaciones. Facturación3 conserva su diseño: este cambio no autoriza desplegar allí los recursos visuales.

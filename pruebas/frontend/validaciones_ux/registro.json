@@ -14,6 +14,9 @@
     "siguiente_paso_y_dependencia_bloqueada_sin_acciones",
     "enlaces_abren_documento_e_historial",
     "consulta_sin_decisiones_ni_siguiente_paso_autorizado",
+    "copia_visible_antes_de_decidir",
+    "checklist_detecta_incompletos_y_recupera_estado",
+    "checklist_responsables_sin_permiso_y_guardado_explicito",
     "configuracion_y_revision_operables_a_390_pixeles"
   ],
   "limites": "Vistas y JavaScript reales con DTO sintéticos. Navegador sin HTTP externo, configuración privada, BD, PAC ni envío real de formularios. Se interceptan las solicitudes dentro del laboratorio."

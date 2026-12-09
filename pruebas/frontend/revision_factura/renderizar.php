@@ -10,6 +10,13 @@ $files=[
  ['id'=>6,'nombre'=>'Enlace externo bloqueado.pdf','tamano'=>100,'mime'=>'application/pdf','origen'=>'prefactura','url_descarga'=>'https://tercero.example.test/documento','url_vista'=>'https://tercero.example.test/documento']
 ];
 $config=['habilitado'=>true,'estado'=>'cambiada','mensaje'=>'Cambió el importe. Solicita otra revisión antes de timbrar.','revision_prefactura'=>3,'revision_configuracion'=>1,'factura_id'=>11,'prefactura_id'=>5,'solicitud'=>['id'=>9,'estado'=>'invalidada'],'evidencias'=>$files,'enlaces'=>['revisar'=>'index.php?accion=consulta_validacion&registro_id=9','solicitar'=>'index.php?accion=revision_factura&registro_id=5','expediente'=>'index.php?accion=consulta_validacion&registro_id=9','configurar'=>'index.php?accion=procesos_validacion'],'csrf'=>'ficticio-csrf','puede_solicitar'=>true,'puede_configurar'=>true,'puede_adenda'=>true,'cambios'=>['Total de la factura','Forma de pago'],'politica_origen'=>'adenda'];
+if($modo==='pending'){$config['estado']='en_revision';$config['puede_solicitar']=false;$config['puede_adenda']=false;}
+if($modo==='approved'){$config['estado']='aprobada';$config['puede_solicitar']=false;$config['puede_adenda']=false;}
+if($modo==='informative'){
+ $config['estado']='sin_revision';$config['mensaje']='Puedes solicitar una revisión informativa.';
+ $config['orientacion']=['mensaje'=>'Revisión informativa','detalle'=>'El estado de esta revisión no añade un bloqueo por sí solo. Los requisitos de emisión se comprueban al timbrar. <img src=x onerror="window.__pwned=1">'];
+}
+if($modo==='noaccess'){$config['puede_solicitar']=false;$config['puede_configurar']=false;$config['puede_adenda']=false;$config['puede_ver_evidencias']=false;$config['enlaces']=[];}
 if($modo==='readonly'){$config['puede_solicitar']=false;$config['puede_configurar']=false;$config['puede_adenda']=false;}
 if($modo==='reserved'){$config['puede_ver_evidencias']=false;}
 if($modo==='empty'){$config['evidencias']=[];$config['estado']='sin_revision';}

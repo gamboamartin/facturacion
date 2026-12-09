@@ -47,8 +47,13 @@ final class _prefactura_validacion
     private function proceso(array $r):array
     {return ['id'=>(int)$r['id'],'codigo'=>$r['codigo'],'version'=>(int)$r['version'],'revision'=>(int)$r['revision'],'activo'=>(bool)$r['activo'],'prioridad'=>(int)$r['prioridad'],'config'=>$this->decode($r['configuracion'])];}
     private function seleccion(array $documento,array $identidad):?array
+    {return $this->seleccionar_proceso($documento,$identidad,true);}
+    /** Lectura para orientación: conserva la precedencia del circuito sin bloquear ni ejecutar guardas. */
+    public function modalidad_consultada(array $documento,array $identidad):?string
+    {return $this->seleccionar_proceso($documento,$identidad,false)['config']['modo']??null;}
+    private function seleccionar_proceso(array $documento,array $identidad,bool $lock):?array
     {
-        foreach($this->sql('SELECT * FROM fc_prefactura_validacion_proceso WHERE activo=1 ORDER BY prioridad DESC,id DESC FOR UPDATE')->fetchAll(PDO::FETCH_ASSOC)as$r){
+        foreach($this->sql('SELECT * FROM fc_prefactura_validacion_proceso WHERE activo=1 ORDER BY prioridad DESC,id DESC'.($lock?' FOR UPDATE':''))->fetchAll(PDO::FETCH_ASSOC)as$r){
             $p=$this->proceso($r);if(_prefactura_validacion_reglas::aplica($p['config'],(int)$identidad['emisor']['id'],(string)$documento['totales']['total']))return $p;
         }return null;
     }
@@ -141,7 +146,17 @@ final class _prefactura_validacion
     public function resumen(int $pfId):array
     {
         $p=$this->acceso()->permisos();$this->exigir($p['consulta']||$p['modifica']||$p['procesos_validacion'],'No tienes acceso a esta prefactura.',403);
-        if(!self::disponible($this->link))return ['habilitado'=>false,'politica'=>null,'solicitud'=>null];$r=$this->ultima($pfId);return ['habilitado'=>true,'politica'=>$this->politica(),'solicitud'=>$r?$this->detalle_interno($r):null];
+        if(!self::disponible($this->link))return ['habilitado'=>false,'politica'=>null,'solicitud'=>null];
+        $r=$this->ultima($pfId);$politica=$this->politica();$documentos=new _prefactura_validacion_documento($this->link);$pf=$documentos->prefactura($pfId,false);
+        $snapshot=$r?$this->decode($r['snapshot']):null;
+        $modo=$snapshot['proceso']['config']['modo']??null;$conocido=true;
+        if($snapshot===null){
+            try{$modo=$this->modalidad_consultada($pf['captura'],$documentos->identidad($pf['captura']['cabecera'],false));}
+            catch(RuntimeException){$conocido=false;}
+        }
+        return ['habilitado'=>true,'politica'=>$politica,'solicitud'=>$r?$this->detalle_interno($r):null,
+            'control_revision'=>['modo_proceso'=>$modo,'conocido'=>$conocido],
+            'captura_vigente'=>$r&&hash_equals($r['huella_prefactura'],$pf['registro']['huella'])&&(int)$r['revision_prefactura']===(int)$pf['registro']['revision']];
     }
     public function pendientes(array $filtros=[]):array
     {

@@ -88,8 +88,15 @@ final class _factura_revision
         $snapshot=$r?json_decode($r['snapshot'],true,64,JSON_THROW_ON_ERROR):null;$base=$snapshot['documento']??null;
         $cambio=$r&&($r['tipo_documento']==='factura'? !hash_equals(_factura_revision_reglas::huella($base),$hash):_factura_revision_reglas::comparable($base,true)!==_factura_revision_reglas::comparable($doc));
         $verificacionOrigen=$r&&$r['tipo_documento']==='prefactura'&&((int)$r['factura_id']!==$fid||!is_string($r['huella_factura'])||!hash_equals($r['huella_factura'],$c['factura']['huella']));
-        $restriccionAnterior=(bool)$this->sql('SELECT exigir_prefactura FROM fc_prefactura_validacion_config WHERE id=1')->fetchColumn()||in_array($snapshot['proceso']['config']['modo']??'',['bloquear_creacion','bloquear_timbrado'],true);
-        $requiere=($cambio||$verificacionOrigen)&&($restriccionAnterior||($politica['revisar_cambios']&&$this->aprobacion_previa((int)$p['registro']['id'])));
+        $politicaGeneral=$this->sql('SELECT exigir_prefactura,permitir_excepciones FROM fc_prefactura_validacion_config WHERE id=1')->fetch(PDO::FETCH_ASSOC);
+        $modoProceso=$snapshot['proceso']['config']['modo']??null;
+        if($snapshot===null){
+            $identidad=(new _prefactura_validacion_documento($this->link))->identidad($p['captura']['cabecera'],false);
+            $modoProceso=(new _prefactura_validacion($this->link,$this->usuario))->modalidad_consultada($p['captura'],$identidad);
+        }
+        $restriccionAnterior=(bool)$politicaGeneral['exigir_prefactura']||in_array($modoProceso,['bloquear_creacion','bloquear_timbrado'],true);
+        $proteccionCambios=$politica['revisar_cambios']&&$this->aprobacion_previa((int)$p['registro']['id']);
+        $requiere=($cambio||$verificacionOrigen)&&($restriccionAnterior||$proteccionCambios);
         $puede=$this->puede_expediente($r);$dto=null;
         if($r){$permisos=$this->acceso()->permisos();
             if($puede)$dto=(new _prefactura_validacion($this->link,$this->usuario))->detalle((int)$r['id']);
@@ -99,10 +106,13 @@ final class _factura_revision
         $adenda=$this->adenda($c);$permisos=$this->acceso()->permisos();$fp=$this->acceso()->permisos_factura();
         $editable=strtoupper(trim((string)$doc['estado']))==='ALTA'&&($doc['cabecera']['status']??'')==='activo';$origenCompatible=_factura_revision_reglas::comparable($p['captura'],true)===_factura_revision_reglas::comparable($doc);
         return['habilitado'=>true,'factura_id'=>$fid,'prefactura'=>['id'=>(int)$p['registro']['id'],'codigo'=>$p['registro']['codigo'],'revision'=>(int)$p['registro']['revision']],
+            'control_revision'=>['exigir_prefactura'=>(bool)$politicaGeneral['exigir_prefactura'],'permitir_excepciones'=>(bool)$politicaGeneral['permitir_excepciones'],'modo_proceso'=>$modoProceso,'proteccion_cambios'=>$proteccionCambios],
             'politica'=>$politica,'estado'=>$requiere?'requiere_revision':($r['estado']??'sin_revision'),'cambio_cobro'=>(bool)$cambio,'verificacion_origen_pendiente'=>(bool)$verificacionOrigen,'huella_cobro'=>$hash,'solicitud'=>$dto,
             'puede_enviar'=>$editable&&$permisos['enviar_validacion']&&$fp['modifica'],'puede_adenda'=>$editable&&!$origenCompatible&&$permisos['procesos_validacion']&&$politica['politica_origen']==='adenda','puede_ver_expediente'=>$puede,
             'cambios'=>$base?($r['tipo_documento']==='factura'?_factura_revision_reglas::diferencias($base,$doc):($cambio?[['campo'=>'origen','titulo'=>'Datos distintos de la prefactura original','anterior'=>null,'actual'=>null]]:[])):[],
             'adenda'=>$adenda?array_intersect_key($adenda,array_flip(['id','motivo','usuario_id','fecha','huella_cobro'])):null,
+            'adenda_revisada'=>$adenda&&($snapshot['revision_factura']['adenda_id']??null)===(int)$adenda['id'],
+            'adenda_vigente'=>$adenda&&hash_equals($adenda['huella_cobro'],$hash)&&hash_equals($adenda['huella_prefactura'],$p['registro']['huella'])&&(int)$adenda['revision_prefactura']===(int)$p['registro']['revision'],
             'origen_compatible'=>$origenCompatible,'historial'=>$dto['historial']??[]];
     }
     public function enviar(int $fid,int $revisionPF,string $motivo=''):array

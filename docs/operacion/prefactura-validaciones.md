@@ -115,3 +115,13 @@ El almacenamiento debe estar **fuera de la raíz web**, separado por interfaz. S
 Los límites de PHP y del servidor web deben aceptar el tamaño anunciado en la pantalla. El despliegue ajusta solo la interfaz autorizada, conserva las reglas de acceso y no ejecuta timbrados ni envía correos como prueba.
 
 Ante una confirmación de base de datos incierta, se conservan los archivos privados para conciliación administrativa; no deben eliminarse automáticamente. El diario de evidencias y la base de datos permiten determinar qué archivos pertenecen a una operación confirmada.
+
+## Orientación de configuración y revisión
+
+La pantalla diferencia el estado de una revisión de los requisitos para crear o timbrar. La orientación consulta la modalidad del proceso aplicable y la política de emisión; para solicitudes iniciadas conserva la modalidad de la copia registrada. Un proceso informativo pendiente no supone por sí solo un bloqueo fiscal. La aprobación tampoco garantiza el timbrado: el flujo existente vuelve a comprobar permisos, vigencia y demás requisitos al ejecutarse.
+
+El diseñador muestra una comprobación orientativa de datos, responsables habilitados, dependencias y mínimos de evidencia. El alcance, la prioridad y la autovalidación requieren revisión del administrador. Esta comprobación no concede accesos, no activa procesos y no sustituye las validaciones del servidor. El botón distingue «Guardar inactivo» de «Guardar y activar» según la opción existente de activación.
+
+Al resolver una solicitud, la copia del documento y su resumen aparecen antes de las evidencias y la decisión. La navegación conserva los mismos destinos y sigue el orden «Datos del documento» y después «Evidencias y decisión».
+
+Si la prefactura ya está facturada y la revisión de factura está instalada, el acceso de solicitud abre el mismo panel de la factura vinculada: permite consultar el expediente autorizado y justificar el envío. El servidor comprueba el vínculo y los permisos tanto al consultar como al confirmar. Sin la ampliación opcional se conserva el procedimiento anterior.
