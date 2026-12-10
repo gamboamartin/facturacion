@@ -975,7 +975,7 @@
     {
       "id": "aguaban_sync_autorizacion",
       "ejecutor": "ejecutar_phpunit.py",
-      "comprobaciones_esperadas": 19,
+      "comprobaciones_esperadas": 25,
       "fuentes": {
         "api/base_movil/proyectos/aguaban/sincronizacion.php": "729c8c7e49ab1bcf29a442eb9831b7f64551e1d7de05b616552f339b9ca690a7",
         "orm/_aguaban_ruta_acceso.php": "56002353f4de160721984b5f9050aad8765c84d6bef111b38f4be124f7411338"
@@ -984,10 +984,10 @@
       "clase_phpunit": "aguaban_sync/AutorizacionSyncTest.php",
       "casos": [
         "testAsignadoActivoPuedeCapturarConLecturasBloqueadas",
-        "testOtraRutaDeniegaAntesLeerUuidOEscribir",
+        "testOtraRutaActivaPermiteCapturar",
         "testActorOGrupoInactivoDenegado",
         "testTomaORutaInactivaDenegada",
-        "testRutaSinAsignacionDenegada",
+        "testRutaActivaSinAsignacionPermiteCapturar",
         "testAdminConPermisoActualPuedeOtraRuta",
         "testSnapshotPermisoViejoNoAutorizaRevocado",
         "testGuardCompartidoSigueSiendoObligatorio",
@@ -999,9 +999,15 @@
         "testEvidenciaMismoIdPeroUuidInconsistenteRechazada",
         "testEvidenciaPropiaEsIdempotenteYSinDml",
         "testAutorizacionSinTransaccionFallaCerrado",
-        "testLoteAjenoRevierteYNoConfirmaNiEscribe",
+        "testLoteEnOtraRutaConfirmaConAutorAutenticado",
         "testAuditDeSesionPreviaSeReemplazaPorJwt",
-        "testAuxiliaresNoSonAccionesPublicasDescubribles"
+        "testAuxiliaresNoSonAccionesPublicasDescubribles",
+        "testContingenciaRutaExplicitaActivaDeOtroOperador",
+        "testContingenciaRutaExplicitaInvalidaNoConsultaNiEligeAlternativa",
+        "testContingenciaRutaExplicitaInactivaNoUsaAsignada",
+        "testContingenciaSinRutaUsaAsignadaUnica",
+        "testContingenciaSinAsignadaExigeSeleccionSinElegirPrimeraRuta",
+        "testContingenciaVariasAsignadasExigeSeleccion"
       ]
     },
     {

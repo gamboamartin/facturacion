@@ -267,7 +267,7 @@ class sincronizacion
     {
         $es_administrador = $this->verifica_actor_y_administrador($usuario_id);
 
-        // Valida existencia e integridad: toma activa asociada a una ruta activa
+        // Cualquier operador activo puede capturar en una toma de cualquier ruta activa.
         $filas = $this->consulta_actual("SELECT t.id FROM aguaban_toma t
             INNER JOIN aguaban_ruta r ON r.id=t.aguaban_ruta_id
             WHERE t.id=? AND t.status='activo' AND r.status='activo' LOCK IN SHARE MODE", [$toma_id]);
@@ -330,7 +330,7 @@ class sincronizacion
             return array('item' => $item);
         }
 
-        $es_administrador = $this->verifica_actor_y_administrador($usuario_id);
+        $this->verifica_actor_y_administrador($usuario_id);
         $toma_id = $this->busca_toma_activa_por_codigo_o_serie($codigo_toma, $numero_serie_medidor);
         if ($toma_id > 0) {
             $item['aguaban_toma_id'] = $toma_id;
@@ -340,7 +340,6 @@ class sincronizacion
         $toma_contingencia = $this->inserta_toma_contingencia(
             item: $item,
             usuario_id: $usuario_id,
-            es_administrador: $es_administrador,
             codigo_toma: $codigo_toma,
             numero_serie_medidor: $numero_serie_medidor
         );
@@ -462,34 +461,37 @@ class sincronizacion
         return (int)($filas[0]['id'] ?? 0);
     }
 
-    private function resuelve_ruta_contingencia(int $usuario_id, bool $es_administrador): array
+    /** La captura entre rutas está permitida; la asociación de una toma nueva debe ser inequívoca. */
+    private function resuelve_ruta_contingencia(int $usuario_id, array $item): array
     {
+        if (array_key_exists('aguaban_ruta_id', $item)) {
+            $ruta_id = $item['aguaban_ruta_id'];
+            if ((!is_int($ruta_id) && !is_string($ruta_id))
+                || !preg_match('/^[1-9][0-9]*$/D', (string)$ruta_id)
+                || filter_var($ruta_id, FILTER_VALIDATE_INT) === false) {
+                return $this->error_http(400, 'La ruta de la toma de contingencia debe ser un identificador entero positivo');
+            }
+
+            $rutas = $this->consulta_actual(
+                "SELECT r.id FROM aguaban_ruta r WHERE r.id=? AND r.status='activo' LOCK IN SHARE MODE",
+                [(int)$ruta_id]
+            );
+            if (count($rutas) !== 1) {
+                return $this->error_http(404, 'La ruta seleccionada no existe o está inactiva');
+            }
+
+            return array('id' => (int)$rutas[0]['id']);
+        }
+
         $asignadas = $this->consulta_actual(
-            "SELECT r.id FROM aguaban_ruta r WHERE r.adm_usuario_id=? AND r.status='activo' ORDER BY r.id ASC LIMIT 1 LOCK IN SHARE MODE",
+            "SELECT r.id FROM aguaban_ruta r WHERE r.adm_usuario_id=? AND r.status='activo' ORDER BY r.id ASC LIMIT 2 LOCK IN SHARE MODE",
             [$usuario_id]
         );
-        if (count($asignadas) > 0 && (int)($asignadas[0]['id'] ?? 0) > 0) {
+        if (count($asignadas) === 1 && (int)($asignadas[0]['id'] ?? 0) > 0) {
             return array('id' => (int)$asignadas[0]['id']);
         }
 
-        $sin_operador = $this->consulta_actual(
-            "SELECT r.id FROM aguaban_ruta r WHERE r.adm_usuario_id IS NULL AND r.status='activo' ORDER BY r.id ASC LIMIT 1 LOCK IN SHARE MODE",
-            []
-        );
-        if (count($sin_operador) > 0 && (int)($sin_operador[0]['id'] ?? 0) > 0) {
-            return array('id' => (int)$sin_operador[0]['id']);
-        }
-
-        $base = $this->consulta_actual(
-            "SELECT r.id FROM aguaban_ruta r WHERE r.status='activo' ORDER BY r.id ASC LIMIT 1 LOCK IN SHARE MODE",
-            []
-        );
-        if (count($base) > 0 && (int)($base[0]['id'] ?? 0) > 0) {
-            return array('id' => (int)$base[0]['id']);
-        }
-
-        error_log("base_movil resuelve_ruta_contingencia: sin ruta activa para usuario_id=$usuario_id (admin=" . ($es_administrador ? '1' : '0') . ')');
-        return $this->error_http(404, 'No existe una ruta activa disponible para registrar la toma de contingencia');
+        return $this->error_http(400, 'Selecciona una ruta activa para registrar la toma de contingencia');
     }
 
     private function resuelve_cliente_contingencia(): array
@@ -508,11 +510,10 @@ class sincronizacion
     private function inserta_toma_contingencia(
         array $item,
         int $usuario_id,
-        bool $es_administrador,
         string $codigo_toma,
         string $numero_serie_medidor
     ): array {
-        $ruta = $this->resuelve_ruta_contingencia($usuario_id, $es_administrador);
+        $ruta = $this->resuelve_ruta_contingencia($usuario_id, $item);
         if (isset($ruta['error'])) {
             return $ruta;
         }

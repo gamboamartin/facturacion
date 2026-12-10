@@ -16,6 +16,7 @@ namespace {
  final class SyncFixture {public static string$body='';}
  final class SyncPDO extends PDO {
   public bool$activo=true;public bool$adminActual=false;public bool$guardAdmin=false;public array$toma=['id'=>10,'adm_usuario_id'=>7];public array$lectura=[];public array$evidencia=[];public array$sql=[];public bool$tx=true;public int$commits=0;public int$rollbacks=0;
+  public array $rutaExplicita = [["id"=>22]]; public array $rutasAsignadas = [["id"=>12]]; public array $parametros = [];
   public function __construct(){}
   public function prepare(string$query,array$options=[]):PDOStatement|false{$this->sql[]=$query;return new SyncStatement($this,$query);}
   public function inTransaction():bool{return$this->tx;}
@@ -26,6 +27,8 @@ namespace {
    if(str_contains($q,'SELECT DISTINCT a.descripcion'))return$this->guardAdmin?[['descripcion'=>'modifica_bd']]:[];
    if(str_contains($q,'SELECT ag.id'))return$this->adminActual?[['id'=>1]]:[];
    if(str_contains($q,'SELECT u.id FROM'))return$this->activo?[['id'=>7]]:[];
+   if(str_contains($q,'FROM aguaban_ruta r WHERE r.id=?'))return $this->rutaExplicita;
+   if(str_contains($q,'FROM aguaban_ruta r WHERE r.adm_usuario_id=?'))return $this->rutasAsignadas;
    if(str_contains($q,'FROM aguaban_toma t'))return$this->toma?[$this->toma]:[];
    if(str_contains($q,'FROM aguaban_lectura_evidencia'))return$this->evidencia?[$this->evidencia]:[];
    if(str_contains($q,'FROM aguaban_lectura WHERE'))return$this->lectura?[$this->lectura]:[];
@@ -34,7 +37,7 @@ namespace {
  }
  final class SyncStatement extends PDOStatement {
   public function __construct(private SyncPDO$p,private string$q){}
-  public function execute(?array$params=null):bool{return true;}
+  public function execute(?array$params=null):bool{$this->p->parametros[]=$params;return true;}
   public function fetchAll(int$mode=PDO::FETCH_DEFAULT,mixed...$args):array{$r=$this->p->filas($this->q);return$mode===PDO::FETCH_COLUMN?array_column($r,'descripcion'):$r;}
  }
 }
