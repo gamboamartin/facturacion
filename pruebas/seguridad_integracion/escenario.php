@@ -6,6 +6,7 @@ use gamboamartin\facturacion\models\_seguridad_experiencia;
 require '/var/www/html/facturacion/pruebas/complemento_orm_real/fixture.php';
 $p=new PDO('mysql:unix_socket=/run/mysqld/mysqld.sock;dbname=qa_csd_integral;charset=utf8mb4','qa_csd_integral','QA-EFIMERA-SIN-VALIDEZ',[PDO::ATTR_ERRMODE=>PDO::ERRMODE_EXCEPTION,PDO::ATTR_EMULATE_PREPARES=>false]);
 $insert=fixture_cp_orm($p);$casos=[];$aserciones=0;
+$p->exec(file_get_contents('/var/www/html/facturacion/tools/migrations/sql/adm_usuario_password.sql'));
 function ok(bool$v,string$m):void{global$aserciones;$aserciones++;if(!$v)throw new RuntimeException($m);}
 function caso(string$n,Closure$f):void{global$casos;$f();$casos[]=$n;}
 function sql(string$s,array$a=[]):PDOStatement{global$p;$q=$p->prepare($s);$q->execute($a);return$q;}
@@ -38,7 +39,15 @@ caso('usuario_orm_alta_y_password_vacia_conserva_hash',function()use($p){
   $u=new \gamboamartin\facturacion\models\adm_usuario($p);
   $u->registro=['user'=>'qa_alta_usuario','password'=>'QA-FICTICIA-NO-LOGIN','email'=>'alta@example.invalid','adm_grupo_id'=>2,'telefono'=>'3312345678','nombre'=>'Usuario','ap'=>'Sintetico','am'=>'QA'];
   $u->alta_bd();ok(!\gamboamartin\errores\errores::$error,'alta ORM real usuario');
-  $r=sql("SELECT id,password FROM adm_usuario WHERE user='qa_alta_usuario'")->fetch(PDO::FETCH_ASSOC);ok(is_array($r)&&$r['password']===md5('QA-FICTICIA-NO-LOGIN'),'hash compatible');
+  $r=sql("SELECT id,password FROM adm_usuario WHERE user='qa_alta_usuario'")->fetch(PDO::FETCH_ASSOC);ok(is_array($r)&&password_verify('QA-FICTICIA-NO-LOGIN', $r['password']),'hash compatible');
+  sql("UPDATE adm_usuario SET status='activo',password=? WHERE id=?", [md5('QA-FICTICIA-NO-LOGIN'), $r['id']]);
+  $u->valida_usuario_password(md5('QA-FICTICIA-NO-LOGIN'), 'qa_alta_usuario');
+  ok(\gamboamartin\errores\errores::$error, 'El hash legado no sirve como contraseña');
+  \gamboamartin\errores\errores::$error=false;
+  $u->valida_usuario_password('QA-FICTICIA-NO-LOGIN', 'qa_alta_usuario');
+  ok(!\gamboamartin\errores\errores::$error, 'El ingreso acepta la contraseña legada');
+  $r['password']=sql('SELECT password FROM adm_usuario WHERE id=?',[$r['id']])->fetchColumn();
+  ok(password_verify('QA-FICTICIA-NO-LOGIN',$r['password']), 'El ingreso actualiza el hash');
   $u->modifica_bd(['nombre'=>'Nombre revisado','password'=>''],(int)$r['id']);ok(!\gamboamartin\errores\errores::$error,'modifica ORM real');
   ok(sql('SELECT password FROM adm_usuario WHERE id=?',[$r['id']])->fetchColumn()===$r['password'],'password vacía no cambia hash');
  }finally{if($p->inTransaction())$p->rollBack();}

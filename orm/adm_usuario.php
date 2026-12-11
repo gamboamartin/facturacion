@@ -1,19 +1,20 @@
 <?php
 namespace gamboamartin\facturacion\models;
 
+use config\generales;
 use gamboamartin\errores\errores;
 use stdClass;
 
 class adm_usuario extends \gamboamartin\administrador\models\adm_usuario
 {
-    /** Mantiene el contrato MD5 utilizado por el inicio de sesión existente. */
+    /** Guarda la credencial en el mismo formato que verifica el inicio de sesión. */
     public function alta_bd(): array|stdClass
     {
         if (!isset($this->registro['password']) || !is_string($this->registro['password']) ||
             $this->registro['password'] === '') {
             return $this->error->error(mensaje: 'La contraseña es obligatoria', data: []);
         }
-        $this->registro['password'] = md5($this->registro['password']);
+        $this->registro['password'] = password_hash($this->registro['password'], PASSWORD_ARGON2ID);
         return parent::alta_bd();
     }
 
@@ -32,15 +33,77 @@ class adm_usuario extends \gamboamartin\administrador\models\adm_usuario
                 }
                 // Compatibilidad con formularios anteriores que reenviaban el hash almacenado.
                 $hash_actual = $actual->password ?? '';
-                if (is_string($hash_actual) && preg_match('/\A[a-f0-9]{32}\z/i', $hash_actual) === 1 &&
+                if (is_string($hash_actual) && (self::es_md5($hash_actual) || password_get_info($hash_actual)['algo'] !== null) &&
                     hash_equals($hash_actual, $registro['password'])) {
                     unset($registro['password']);
                 } else {
-                    $registro['password'] = md5($registro['password']);
+                    $registro['password'] = password_hash($registro['password'], PASSWORD_ARGON2ID);
                 }
             }
         }
         return parent::modifica_bd(registro: $registro, id: $id, reactiva: $reactiva);
+    }
+
+    public function valida_usuario_password(string $password, string $usuario, string $accion_header = '',
+                                            string $seccion_header = ''): array
+    {
+        $filtro = [
+            'adm_usuario.user' => $usuario,
+            'adm_usuario.status' => 'activo',
+        ];
+        if ($usuario !== '' && $password !== '') {
+            $resultado = $this->filtro_and(filtro: $filtro);
+            if (!errores::$error && (int) $resultado->n_registros === 1) {
+                $registro = $resultado->registros[0];
+                $id = (int) ($registro['adm_usuario_id'] ?? 0);
+                $grupo_id = (int) ($registro['adm_grupo_id'] ?? 0);
+                if ($id <= 0 || $grupo_id <= 0) {
+                    return $this->error->error(mensaje: 'Error al validar usuario y pass', data: [],
+                        seccion_header: $seccion_header, accion_header: $accion_header);
+                }
+                $hash = (string) ($registro['adm_usuario_password'] ?? '');
+                unset($registro['adm_usuario_password']);
+                if (password_verify($password, $hash)) {
+                    return $registro;
+                }
+                $permite_texto = ((new generales())->encripta_md5 ?? true) === false;
+                if (self::valida_password_anterior($password, $hash, $permite_texto)
+                    && $this->actualiza_password_anterior($id, $hash, $password)) {
+                    return $registro;
+                }
+            }
+        }
+
+        return $this->error->error(mensaje: 'Error al validar usuario y pass', data: [],
+            seccion_header: $seccion_header, accion_header: $accion_header);
+    }
+
+    private static function es_md5(string $hash): bool
+    {
+        return preg_match('/\A[a-f0-9]{32}\z/i', $hash) === 1;
+    }
+
+    private static function valida_password_anterior(string $password, string $hash, bool $permite_texto): bool
+    {
+        if (self::es_md5($hash)) {
+            return hash_equals(strtolower($hash), md5($password));
+        }
+
+        return $permite_texto && $hash !== '' && !str_starts_with($hash, '$')
+            && hash_equals($hash, $password);
+    }
+
+    private function actualiza_password_anterior(int $id, string $anterior, string $password): bool
+    {
+        // Evita reemplazar un cambio de contraseña o de estado concurrente.
+        $consulta = $this->link->prepare("UPDATE adm_usuario SET password = :nuevo
+            WHERE id = :id AND status = 'activo' AND CAST(password AS BINARY) = CAST(:anterior AS BINARY)");
+
+        return $consulta !== false && $consulta->execute([
+            'nuevo' => password_hash($password, PASSWORD_ARGON2ID),
+            'id' => $id,
+            'anterior' => $anterior,
+        ]) && $consulta->rowCount() === 1;
     }
 
     public function valida_telefono(int $registro_id): array

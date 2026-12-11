@@ -66,3 +66,11 @@ El primer comando es un plan de lectura. El segundo crea las tablas ausentes y r
 `fc_timbrado_intento.xml_respuesta` conserva el XML aceptado antes de las escrituras posteriores. No se devuelve en JSON ni se publica en archivos web. Los fallos antes del envío son corregibles; una aceptación incompleta o respuesta incierta queda para revisión y bloquea nuevos envíos de esa factura. Solo los rechazos estructurados inequívocos actualmente reconocidos (`CFDI40130`, `CFDI40145`) permiten un nuevo intento explícito después de corregir la factura. Nunca liberar un intento incierto borrando filas o cambiando su estado: primero debe verificarse el resultado con el PAC y recuperar, si existe, el comprobante original.
 
 Las pruebas fiscales son simuladas. Las suites de integración usan una BD efímera sin red y comprueban exclusión real entre conexiones, recuperación, selección congelada y esquema; el navegador prueba progreso, confirmación y resultados con respuestas interceptadas. No acreditan un timbrado real ni una conciliación automática con el proveedor.
+
+## Contraseñas de usuarios
+
+`sql/adm_usuario_password.sql` amplía `adm_usuario.password` de 50 a 255 caracteres para los hashes Argon2id. Antes de publicar el código web y móvil, comprobar que PHP soporta Argon2id, preparar un respaldo privado de la tabla y verificar el ancho de la columna. Aplicar el SQL si todavía tiene la definición anterior y comprobar el ancho después. La migración de esquema conserva las credenciales existentes.
+
+El alta y el cambio de contraseña guardan Argon2id. El inicio de sesión conserva compatibilidad con MD5 y, en instalaciones con `encripta_md5 = false`, con credenciales en texto del formato anterior. Los 32 caracteres hexadecimales se interpretan como MD5 y los valores que comienzan con `$` se reservan para formatos de hash. El acceso válido con una credencial anterior la actualiza a Argon2id. Las cuentas inactivas quedan excluidas.
+
+Una vez que haya hashes Argon2id, el código anterior deja de ser compatible con esas cuentas. Para recuperar el servicio, conservar una versión que los lea o coordinar la recuperación de credenciales afectadas. Mantener la columna ampliada y preservar cambios de usuarios posteriores al respaldo.

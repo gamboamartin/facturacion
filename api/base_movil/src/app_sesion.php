@@ -4,10 +4,9 @@ namespace base_movil\v1\src;
 use config\generales;
 use Firebase\JWT\JWT;
 use Firebase\JWT\Key;
-use gamboamartin\administrador\models\adm_usuario;
+use gamboamartin\facturacion\models\adm_usuario;
 use gamboamartin\facturacion\models\base_movil_push_token;
 use gamboamartin\facturacion\models\base_movil_sesion;
-use gamboamartin\encripta\encriptador;
 use gamboamartin\errores\errores;
 use PDO;
 use Throwable;
@@ -15,9 +14,8 @@ use Throwable;
 /**
  * Autenticación de la app: login, logout y validación de JWT.
  *
- * - El login reutiliza el flujo del sistema web (controlador_adm_session::loguea):
- *   mismo flag encripta_md5 de generales y mismo adm_usuario::valida_usuario_password,
- *   así entran los mismos usuarios con su contraseña de siempre.
+ * - El login comparte con el portal web la validación de credenciales
+ *   de adm_usuario::valida_usuario_password.
  * - #6: cada token tiene su fila en base_movil_sesion desde que nace. Un token
  *   vale solo si su firma es correcta, no expiró Y su sesión está activa. Así
  *   se puede cortar una sesión (o todas las de un usuario o dispositivo) al
@@ -87,13 +85,8 @@ class app_sesion
             return array('errors' => array('password' => 'Usuario y contraseña son obligatorios'));
         }
 
-        $password_bd = $this->password_como_en_bd($password);
-        if (isset($password_bd['error'])) {
-            return $password_bd;
-        }
-
         $registro = (new adm_usuario($this->link))->valida_usuario_password(
-            password: $password_bd['valor'],
+            password: $password,
             usuario: trim($usuario)
         );
 
@@ -239,20 +232,6 @@ class app_sesion
             return;
         }
         $_SESSION['usuario_id'] = $usuario_id;
-    }
-
-    /** Aplica la misma regla que el login web: encripta_md5 de generales. */
-    private function password_como_en_bd(string $password): array
-    {
-        if (!$this->generales->encripta_md5) {
-            return array('valor' => $password);
-        }
-
-        $encriptado = (new encriptador())->encripta_md5($password);
-        if (errores::$error) {
-            return $this->errores->error(mensaje: 'Error al encriptar password', data: array());
-        }
-        return array('valor' => $encriptado);
     }
 
     /**

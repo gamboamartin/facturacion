@@ -12,20 +12,20 @@ final class PasswordUsuarioTest extends TestCase {
         $modelo = $this->modelo();
         $modelo->registro = ['password'=>'Clave ficticia 123', 'adm_grupo_id'=>3, 'status'=>'activo'];
         $resultado = $modelo->alta_bd();
-        self::assertSame(md5('Clave ficticia 123'), $resultado['password']);
+        self::assertTrue(password_verify('Clave ficticia 123', $resultado['password']));
         self::assertSame(3, $resultado['adm_grupo_id']);
         self::assertSame('activo', $resultado['status']);
     }
     public function testAltaTextoHexadecimalTambienSeHashea(): void {
         $modelo = $this->modelo();
         $modelo->registro = ['password'=>str_repeat('a',32)];
-        self::assertSame(md5(str_repeat('a',32)), $modelo->alta_bd()['password']);
+        self::assertTrue(password_verify(str_repeat('a',32), $modelo->alta_bd()['password']));
     }
     public function testCambioDePasswordNoConfundeTextoHexadecimalConHash(): void {
         $modelo = $this->modelo();
         $modelo->actual = ['password'=>md5('Anterior ficticia')];
         $resultado = $modelo->modifica_bd(['password'=>str_repeat('b',32)], 3);
-        self::assertSame(md5(str_repeat('b',32)), $resultado['password']);
+        self::assertTrue(password_verify(str_repeat('b',32), $resultado['password']));
     }
     public function testEdicionVaciaConservaPasswordYNoCambiaPerfil(): void {
         $modelo = $this->modelo();
@@ -45,7 +45,8 @@ final class PasswordUsuarioTest extends TestCase {
     public function testRegistroAnteriorTextoPlanoSeNormalizaAlEditarPassword(): void {
         $modelo = $this->modelo();
         $modelo->actual = ['password'=>'Anterior ficticia'];
-        self::assertSame(['password'=>md5('Anterior ficticia')], $modelo->modifica_bd(['password'=>'Anterior ficticia'], 3));
+        $resultado = $modelo->modifica_bd(['password'=>'Anterior ficticia'], 3);
+        self::assertTrue(password_verify('Anterior ficticia', $resultado['password']));
     }
     public function testAltaSinPasswordRechazaSinIncluirSecretos(): void {
         $modelo = $this->modelo();

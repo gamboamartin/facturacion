@@ -30,6 +30,11 @@
       "id": "fc_correo_seguro",
       "path": "sql/fc_correo_seguro.sql",
       "sha256": "ab89308030d0d85205aa43e505de7117780bdf4179feab7639ebbfe3f7d7104f"
+    },
+    {
+      "id": "adm_usuario_password",
+      "path": "sql/adm_usuario_password.sql",
+      "sha256": "09bacf0c600c8a6d8c622fa3e97632a7091cdc42055f16bac97e3dacbf87976e"
     }
   ],
   "requirements": [

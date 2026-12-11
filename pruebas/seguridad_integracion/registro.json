@@ -20,6 +20,7 @@
     "orm/_seguridad_permisos.php",
     "orm/_seguridad_experiencia.php",
     "orm/_seguridad_auditoria.php",
-    "orm/adm_usuario.php"
+    "orm/adm_usuario.php",
+    "tools/migrations/sql/adm_usuario_password.sql"
   ]
 }
