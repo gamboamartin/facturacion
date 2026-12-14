@@ -1949,6 +1949,22 @@
         "testAgentesRespetaLaPresentacionSeleccionada",
         "testSeguridadRequiereSuMarcaBooleanaExplicita"
       ]
+    },
+    {
+      "id": "pdf_fuentes_aguaban",
+      "ejecutor": "ejecutar_phpunit.py",
+      "comprobaciones_esperadas": 4,
+      "fuentes": {
+        "orm/_PDF/aguaban/_factura_and_nota_credito.php": "ecd9741b768324ef3c363267ed6e21f302b6223c98d81f28c5f988dfa4494fc9"
+      },
+      "limites": "Selección de formato con dobles sin SQL, red ni PDF; la carga de métricas y el PDF real se verifican por separado.",
+      "clase_phpunit": "pdf_fuentes_aguaban/FuentesAguabanTest.php",
+      "casos": [
+        "testSinConfiguracionConservaLasFuentesPhp",
+        "testFormatoPhpExplicitoConservaCompatibilidad",
+        "testFormatoJsonCargaLasDosVariantesDeLaMismaFamilia",
+        "testConfiguracionInvalidaSeRechazaSinCargarFuentes"
+      ]
     }
   ],
   "suites_complementarias": [
@@ -2306,6 +2322,15 @@
       "ejecutor": "pruebas/prefactura_integracion/pruebarevision_factura.py",
       "obligatoria_antes_commit": true,
       "casos": 21
+    },
+    {
+      "id": "pdf_fuentes_aguaban",
+      "ejecutor": "pruebas/pdf_fuentes_aguaban/ejecutar.py",
+      "registro": "pruebas/pdf_fuentes_aguaban/registro.json",
+      "tipo": "pdf",
+      "obligatoria": true,
+      "casos": 3,
+      "limites": "PDF real sintético y equivalencia exacta de métricas; no BD/PAC."
     }
   ]
 }

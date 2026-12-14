@@ -21,6 +21,9 @@ class generales{
 
     public string $ruta_factura_pdf = "/var/www/html/facturacion/plantillas/factura_base.pdf"; // aqui va la ruta del pdf que se usara como plantilla para generar las facturas, se recomienda que sea un pdf con campos editables para facilitar la generacion de las facturas
     public string $proyecto_custom_pdf = ""; // nombre de proyecto para crear el pdf de la factura personalizado
+    // Formato Aguaban: 'json' evita definiciones PHP obsoletas en FPDF 1.9.
+    // Si se omite, conserva 'php'. Las métricas de ambas opciones son iguales.
+    // public string $formato_fuentes_pdf = 'json';
     public ?string $formato_pdf_complemento_pago = null; // null: compatibilidad anterior; 'aguaban', 'finarq', 'gutell' o 'estandar' solo para complementos
     public bool $aplica_relacion_layout_factura = false; // especifico de konsulta
 

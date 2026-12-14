@@ -6,4 +6,6 @@ El código de Facturación debe ser igual en todas las instalaciones. Los valore
 - Si la relación de agentes está habilitada, conservar las configuraciones de grupos y tipos correspondientes a esa instalación. No se asignan nuevos permisos ni IDs por omisión.
 - Si una instalación tiene una plantilla PDF propia, conservarla en `plantillas/local/` y referenciar su ruta mediante `ruta_factura_pdf` en `config/generales.php`. El nombre histórico `plantillas/Plantilla_Factura_ivitec.pdf` también queda ignorado para conservar su configuración actual sin renombrar archivos. Las plantillas comunes ya versionadas siguen en Git.
 
+El formato de fuentes del PDF Aguabán también se configura por instalación; consulta [Fuentes PDF de Aguabán](operacion/aguaban-fuentes-pdf.md). Sus definiciones JSON comunes forman parte del código versionado.
+
 Antes de desplegar, respaldar configuración y recursos locales, comprobar la ruta efectiva y ejecutar la batería completa. No ejecutar timbrados o escrituras reales como parte de estas pruebas.

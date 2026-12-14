@@ -46,7 +46,20 @@ class _factura_and_nota_credito
         $this->fmt = new NumberFormatter('es_MX', NumberFormatter::CURRENCY);
     }
 
+    private function cargar_fuentes(__CUSTOM_FPDI $pdf): array|bool
+    {
+        $configuracion = get_object_vars($this->config_generales);
+        $formato = array_key_exists('formato_fuentes_pdf', $configuracion)
+            ? $configuracion['formato_fuentes_pdf'] : 'php';
+        if (!is_string($formato) || !in_array($formato, ['php', 'json'], true)) {
+            return $this->error->error(
+                mensaje: 'El formato de las fuentes PDF debe ser php o json.', data: []);
+        }
 
+        $pdf->AddFont('DejaVuSans', '', 'DejaVuSans.'.$formato);
+        $pdf->AddFont('DejaVuSans', 'B', 'DejaVuSans-Bold.'.$formato);
+        return true;
+    }
 
     private function base_pdf(__CUSTOM_FPDI $pdf): void
     {
@@ -110,8 +123,10 @@ class _factura_and_nota_credito
 
         $pdf = new __CUSTOM_FPDI();
 
-        $pdf->AddFont('DejaVuSans', '', 'DejaVuSans.php');
-        $pdf->AddFont('DejaVuSans', 'B', 'DejaVuSans-Bold.php');
+        $fuentes = $this->cargar_fuentes($pdf);
+        if (errores::$error) {
+            return $fuentes;
+        }
         $pdf->SetFont('DejaVuSans', '', '9');
         $pdf->SetTextColor(0, 0, 0);
 
