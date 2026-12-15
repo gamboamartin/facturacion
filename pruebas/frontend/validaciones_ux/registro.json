@@ -24,7 +24,9 @@
     "reenvio_se_configura_en_politica_de_propuesta",
     "reenvio_solicita_revisar_importes_aprobados_sin_datos_editables",
     "propuesta_sin_revisor_visible_en_factura_y_lista_administrativa",
-    "reasignacion_envia_cupos_y_motivo_solo_con_permiso"
+    "reasignacion_envia_cupos_y_motivo_solo_con_permiso",
+    "avisos_por_evento_en_versiones_independientes",
+    "avisos_abren_solicitud_o_factura_sin_duplicar"
   ],
   "limites": "Vistas y JavaScript reales con DTO sintéticos. Navegador sin HTTP externo, configuración privada, BD, PAC ni envío real de formularios. Se interceptan las solicitudes dentro del laboratorio."
 }

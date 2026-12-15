@@ -129,6 +129,9 @@ final class controlador_fc_prefactura extends controler
                     if ((!is_string($prioridad) && !is_int($prioridad)) || !preg_match('/^-?(?:0|[1-9][0-9]{0,5})$/D', (string)$prioridad) || (int)$prioridad < -100000 || (int)$prioridad > 100000) { throw new InvalidArgumentException('La prioridad debe estar entre -100000 y 100000.'); }
                     $datos['prioridad'] = (int)$prioridad;
                     $datos['config']['permitir_autovalidacion'] = ($datos['config']['permitir_autovalidacion'] ?? '') === '1';
+                    $avisos = $datos['config']['avisos'] ?? [];
+                    if (!is_array($avisos)) { throw new InvalidArgumentException('Revisa la configuración de los avisos.'); }
+                    $datos['config']['avisos'] = $avisos;
                     foreach (['empresa_id','importe_min','importe_max'] as $campo) {
                         if (($datos['config'][$campo] ?? '') === '') { $datos['config'][$campo] = null; }
                     }
@@ -269,6 +272,8 @@ final class controlador_fc_prefactura extends controler
                 $this->revision_factura_config = _revision_factura_presentacion::panel(
                     $resumen, $this->prefactura_config['permisos'], (string)$this->session_id,
                     $this->prefactura_config['csrf'], $expediente['archivos'] ?? []);
+                $this->revision_factura_config['avisos'] = _revision_factura_presentacion::avisos_usuario(
+                    $this->link, (string)$this->session_id, $fid);
                 $this->prefactura_config['solicitud_factura'] = true;
             });
         }
@@ -612,7 +617,12 @@ final class controlador_fc_prefactura extends controler
         $retornoEvidencia = $_SESSION['fc_prefactura_retorno_evidencia'] ?? null;
         $this->retornoEvidencia = is_array($retornoEvidencia) ? $retornoEvidencia : null;
         unset($_SESSION['fc_prefactura_exito'], $_SESSION['fc_prefactura_error'], $_SESSION['fc_prefactura_retorno_evidencia']);
-        return ['csrf' => $_SESSION['fc_prefactura_csrf'], 'permisos' => $this->prefacturas->permisos(),
+        $permisos = $this->prefacturas->permisos();
+        $mostrarAvisos = ($_SERVER['REQUEST_METHOD'] ?? 'GET') === 'GET'
+            && !isset($_GET['evidencia_id']) && !in_array($this->accion, ['genera_pdf','enviar_validacion'], true)
+            && (!empty($permisos['enviar_validacion']) || !empty($permisos['mis_validaciones']));
+        $avisos = $mostrarAvisos ? _revision_factura_presentacion::avisos_usuario($this->link, (string)$this->session_id) : [];
+        return ['csrf' => $_SESSION['fc_prefactura_csrf'], 'permisos' => $permisos, 'avisos' => $avisos,
             'urls' => [], 'registro' => [], 'catalogos' => [], 'filtros' => [], 'factura_q' => '',
             'permisos_factura' => (new _prefactura_acceso($this->link, _prefactura_acceso::usuario_sesion()))->permisos_factura(),
             'resultado' => ['registros' => [], 'total' => 0, 'pagina' => 1, 'paginas' => 1, 'limite' => 20],

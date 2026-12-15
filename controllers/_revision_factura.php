@@ -4,6 +4,8 @@ namespace gamboamartin\facturacion\controllers;
 
 use gamboamartin\facturacion\models\_factura_revision;
 use gamboamartin\facturacion\models\_prefactura_acceso;
+use gamboamartin\facturacion\models\_prefactura_validacion;
+use PDO;
 use Throwable;
 
 /** Presentación opcional: la autorización y el bloqueo fiscal pertenecen al servicio. */
@@ -33,6 +35,10 @@ trait _revision_factura
             $expediente = $puedeVer ? $servicio->expediente((int)$this->registro_id) : ['archivos'=>[]];
             $this->revision_factura_config = _revision_factura_presentacion::panel(
                 $r, $permisos, (string)$this->session_id, $_SESSION['fc_prefactura_csrf'], $expediente['archivos'] ?? []);
+            if ($permisos['enviar_validacion'] || $permisos['mis_validaciones']) {
+                $this->revision_factura_config['avisos'] = _revision_factura_presentacion::avisos_usuario(
+                    $this->link, (string)$this->session_id, (int)$this->registro_id);
+            }
         } catch (Throwable $error) {
             if (in_array((int)$error->getCode(),[403,404],true)) { return; }
             // Un fallo de la tarjeta jamás concede aprobación ni evita la guardia antes del PAC.
@@ -220,6 +226,23 @@ final class _revision_factura_presentacion
             if (isset($extra[$key]) && is_int($extra[$key]) && $extra[$key]>0) { $q[$key]=$extra[$key]; }
         }
         return 'index.php?'.http_build_query($q,'','&',PHP_QUERY_RFC3986);
+    }
+
+    public static function avisos_usuario(PDO $link, string $sesion, ?int $facturaId = null): array
+    {
+        try {
+            $avisos = (new _prefactura_validacion($link, _prefactura_acceso::usuario_sesion()))->avisos($facturaId);
+            foreach ($avisos as &$aviso) {
+                $aviso['enlace'] = $aviso['evento'] === 'devolucion'
+                    ? self::url('enviar_validacion', $aviso['prefactura_id'], $sesion, ['factura_id'=>$aviso['factura_id']])
+                    : self::url('consulta_validacion', $aviso['solicitud_id'], $sesion);
+            }
+            unset($aviso);
+            return $avisos;
+        } catch (Throwable) {
+            error_log('No se pudieron consultar los avisos de propuestas.');
+            return [];
+        }
     }
 
     public static function archivos(array $filas, int $facturaId, string $sesion): array

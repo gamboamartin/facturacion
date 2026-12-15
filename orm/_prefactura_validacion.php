@@ -9,6 +9,8 @@ use Throwable;
 final class _prefactura_validacion
 {
     private const TABLAS=['config','proceso','solicitud','decision','evento'];
+    public const EVENTO_AVISO='propuesta_aviso';
+    private const LIMITE_AVISOS=50;
     private readonly int $usuarioId;
     public function __construct(private readonly PDO $link,int $usuarioId=0,private readonly ?\Closure $crearAlmacen=null)
     { $this->usuarioId=$usuarioId>0?$usuarioId:_prefactura_acceso::usuario_sesion(); }
@@ -44,6 +46,30 @@ final class _prefactura_validacion
     }
     private function evento(?int $id,string $tipo,array $datos,?int $actor=null):void
     {$this->sql('INSERT INTO fc_prefactura_validacion_evento(solicitud_id,usuario_id,tipo,datos) VALUES(?,?,?,?)',[$id,$actor??$this->usuarioId,$tipo,$this->json($datos)]);}
+
+    private function registrar_aviso(int $id,array $snapshot,string $evento,array $destinatarios):void
+    {
+        if (isset($snapshot['propuesta']) && ($snapshot['proceso']['config']['avisos'][$evento]??false)===true && $destinatarios!==[]) {
+            $this->evento($id,self::EVENTO_AVISO,['evento'=>$evento,'destinatarios'=>$destinatarios]);
+        }
+    }
+
+    private function avisar_asignacion(int $id,array $snapshot,array &$habilitados):void
+    {
+        $config=$snapshot['proceso']['config'];
+        if (($config['avisos']['asignacion']??false)!==true) {
+            return;
+        }
+        $destinatarios=[];
+        foreach ($config['etapas'] as $etapa) {
+            foreach ($etapa['responsables'] as $usuario) {
+                if ($usuario!==$this->usuarioId && ($habilitados[$usuario]??=$this->revisor_habilitado($usuario))) {
+                    $destinatarios[$usuario]=$usuario;
+                }
+            }
+        }
+        $this->registrar_aviso($id,$snapshot,'asignacion',array_values($destinatarios));
+    }
     private function proceso(array $r):array
     {return ['id'=>(int)$r['id'],'codigo'=>$r['codigo'],'version'=>(int)$r['version'],'revision'=>(int)$r['revision'],'activo'=>(bool)$r['activo'],'prioridad'=>(int)$r['prioridad'],'config'=>$this->decode($r['configuracion'])];}
     private function seleccion(array $documento,array $identidad):?array
@@ -240,6 +266,7 @@ final class _prefactura_validacion
                 if ($faltantes!==[]) {
                     $this->evento($id,'propuesta_sin_revisor',['etapas'=>array_map('strval',array_keys($faltantes))]);
                 }
+                $this->avisar_asignacion($id,$snapshot,$habilitados);
             }
             return $this->detalle_interno($this->solicitud($id));
         });
@@ -314,6 +341,7 @@ final class _prefactura_validacion
                 [$this->json($s),$sid,$revision]);
             $this->exigir($actualizado->rowCount()===1,'La revisión cambió; vuelve a cargarla.');
             $this->evento($sid,'responsables_reasignados',['etapa'=>$etapa,'anteriores'=>$anteriores,'actuales'=>$actuales,'motivo'=>$motivo]);
+            $this->registrar_aviso($sid,$s,'reasignacion',$ids);
             return $this->detalle_interno($this->solicitud($sid));
         });
     }
@@ -343,7 +371,7 @@ final class _prefactura_validacion
             $e['evidencia']=_prefactura_evidencia::resumen($e['evidencia']??[],array_values(array_filter($archivos,static fn($a)=>$a['etapa']===$e['codigo'])),$editable,$evidenciasDisponibles);
             $e['puede_aprobar']=$e['puede_resolver']&&$e['evidencia']['faltantes']===0;
         }unset($e);
-        $historial=$this->sql('SELECT e.tipo,e.usuario_id,u.descripcion AS usuario_nombre,e.datos,e.fecha FROM fc_prefactura_validacion_evento e LEFT JOIN adm_usuario u ON u.id=e.usuario_id WHERE e.solicitud_id=? ORDER BY e.id',[$r['id']])->fetchAll(PDO::FETCH_ASSOC);foreach($historial as&$h){$h['usuario_id']=(int)$h['usuario_id'];$h['datos']=$this->decode($h['datos']);}unset($h);
+        $historial=$this->sql('SELECT e.tipo,e.usuario_id,u.descripcion AS usuario_nombre,e.datos,e.fecha FROM fc_prefactura_validacion_evento e LEFT JOIN adm_usuario u ON u.id=e.usuario_id WHERE e.solicitud_id=? AND e.tipo<>? ORDER BY e.id',[$r['id'],self::EVENTO_AVISO])->fetchAll(PDO::FETCH_ASSOC);foreach($historial as&$h){$h['usuario_id']=(int)$h['usuario_id'];$h['datos']=$this->decode($h['datos']);}unset($h);
         return ['solicitud'=>['id'=>(int)$r['id'],'prefactura_id'=>(int)$r['prefactura_id'],'tipo_documento'=>$r['tipo_documento'],'estado'=>$r['estado'],'revision'=>(int)$r['revision'],'revision_prefactura'=>(int)$r['revision_prefactura'],'huella_prefactura'=>$r['huella_prefactura'],'factura_id'=>$r['factura_id']===null?null:(int)$r['factura_id'],'huella_factura'=>$r['huella_factura'],'solicitante_id'=>(int)$r['solicitante_id'],'proceso'=>$s['proceso']],
             'documento'=>$s['documento'],'propuesta'=>$s['propuesta']??null,'etapas'=>$etapas,'historial'=>$historial,'sin_revisor'=>$faltantes!==[],
             'permisos'=>['resolver'=>(bool)array_filter($etapas,static fn($e)=>$e['puede_resolver']),'exceptuar'=>!isset($s['propuesta'])&&$permisos['validacion_excepcion']&&$this->politica()['permitir_excepciones']&&in_array($r['estado'],['en_revision','devuelta'],true)]];
@@ -372,6 +400,45 @@ final class _prefactura_validacion
         $this->instalado();$this->acceso()->exigir('mis_validaciones');$this->acceso()->exigir('consulta_validacion');$estado=$filtros['estado']??'en_revision';$this->exigir(in_array($estado,['en_revision','devuelta','aprobada','invalidada','exceptuada','todos'],true),'Selecciona un estado válido.',422);$registros=[];
         $rows=$this->sql('SELECT * FROM fc_prefactura_validacion_solicitud'.($estado==='todos'?'':' WHERE estado=?').' ORDER BY id DESC',$estado==='todos'?[]:[$estado])->fetchAll(PDO::FETCH_ASSOC);
         foreach($rows as$r){$s=$this->decode($r['snapshot']);if(_prefactura_validacion_reglas::asignado($s,$this->usuarioId))$registros[]=$this->detalle_interno($r);}return ['registros'=>$registros,'total'=>count($registros)];
+    }
+
+    public function avisos(?int $facturaId=null):array
+    {
+        $acceso=$this->acceso();
+        $permisos=$acceso->permisos();
+        $puedeRevisar=$permisos['mis_validaciones']&&$permisos['consulta_validacion']&&$permisos['validar_prefactura'];
+        $puedeSolicitar=$permisos['enviar_validacion']&&$acceso->permisos_factura()['modifica'];
+        if ((!$puedeRevisar && !$puedeSolicitar) || !self::disponible($this->link)) {
+            return [];
+        }
+
+        $filtroFactura=$facturaId===null?'':' AND s.factura_id=?';
+        $parametros=[self::EVENTO_AVISO,(string)$this->usuarioId];
+        if ($facturaId!==null) {
+            $parametros[]=$facturaId;
+        }
+        $filas=$this->sql("SELECT e.id,e.datos,e.fecha,s.id AS solicitud_id,s.prefactura_id,s.factura_id,s.solicitante_id,s.snapshot
+            FROM fc_prefactura_validacion_evento e JOIN fc_prefactura_validacion_solicitud s ON s.id=e.solicitud_id
+            WHERE e.tipo=? AND s.factura_id IS NOT NULL
+              AND JSON_CONTAINS(IF(JSON_VALID(e.datos),e.datos,'{}'),?,'$.destinatarios')=1"
+            .$filtroFactura.' ORDER BY e.id DESC',$parametros);
+        $avisos=[];
+        while (count($avisos)<self::LIMITE_AVISOS && ($fila=$filas->fetch(PDO::FETCH_ASSOC))) {
+            $evento=$this->decode($fila['datos'])['evento']??null;
+            $snapshot=$this->decode($fila['snapshot']);
+            $esSolicitante=(int)$fila['solicitante_id']===$this->usuarioId;
+            $puedeVer=match ($evento) {
+                'devolucion'=>$puedeSolicitar&&$esSolicitante,
+                'asignacion','reasignacion'=>$puedeRevisar&&!$esSolicitante&&_prefactura_validacion_reglas::asignado($snapshot,$this->usuarioId),
+                default=>false,
+            };
+            if ($puedeVer && isset($snapshot['propuesta'])) {
+                $avisos[]=['id'=>(int)$fila['id'],'evento'=>$evento,'solicitud_id'=>(int)$fila['solicitud_id'],
+                    'prefactura_id'=>(int)$fila['prefactura_id'],'factura_id'=>(int)$fila['factura_id'],
+                    'folio'=>(string)($snapshot['documento']['codigo']??''),'fecha'=>$fila['fecha']];
+            }
+        }
+        return $avisos;
     }
     private function bloquear_solicitud(int $id,int $revision,bool $devolver=false):array
     {
@@ -416,7 +483,12 @@ final class _prefactura_validacion
                     $this->evento($solicitudId,'factura_propuesta_aplicada',$datos);
                 }
             }
-            $this->sql('UPDATE fc_prefactura_validacion_solicitud SET estado=?,revision=revision+1 WHERE id=? AND revision=?',[$estado,$solicitudId,$revision]);$this->evento($solicitudId,'decision',['etapa'=>$etapa,'decision'=>$decision,'observacion'=>$observacion,'estado'=>$estado]);return $this->detalle_interno($this->solicitud($solicitudId));});
+            $this->sql('UPDATE fc_prefactura_validacion_solicitud SET estado=?,revision=revision+1 WHERE id=? AND revision=?',[$estado,$solicitudId,$revision]);
+            $this->evento($solicitudId,'decision',['etapa'=>$etapa,'decision'=>$decision,'observacion'=>$observacion,'estado'=>$estado]);
+            if ($estado==='devuelta') {
+                $this->registrar_aviso($solicitudId,$snapshot,'devolucion',[(int)$r['solicitante_id']]);
+            }
+            return $this->detalle_interno($this->solicitud($solicitudId));});
     }
     private function almacen_evidencias(string $storageRoot): _prefactura_evidencia_archivo
     {

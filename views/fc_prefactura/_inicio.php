@@ -40,7 +40,7 @@ $pf_estado_visible = static fn(string $comercial, mixed $validacion): string => 
 ?>
 <link rel="stylesheet" href="css/fc_prefactura/prefactura.css?v=1">
 <?php if (isset($pf_config['validacion_resumen']) || isset($pf_config['validacion_admin']) || isset($pf_config['validacion_detalle']) || isset($pf_config['validacion_bandeja'])): ?>
-<link rel="stylesheet" href="css/fc_prefactura/validacion.css?v=6">
+<link rel="stylesheet" href="css/fc_prefactura/validacion.css?v=7">
 <script defer src="js/fc_prefactura/validacion.js?v=6"></script>
 <?php endif; ?>
 <section id="fc-prefactura" class="pf-app" aria-labelledby="pf-titulo">
@@ -55,6 +55,10 @@ $pf_estado_visible = static fn(string $comercial, mixed $validacion): string => 
             <?php if ($pf_permite('alta')): ?><a class="pf-button pf-primary" href="<?= $pf_escape($pf_url('alta')) ?>"><span aria-hidden="true">＋</span> Nueva prefactura</a><?php endif; ?>
         </nav>
     </header>
+    <?php if (!empty($pf_config['avisos']) && empty($pf_config['solicitud_factura'])) {
+        $avisos_propuesta = $pf_config['avisos'];
+        require __DIR__.'/../../templates/documentos/avisos_propuesta.php';
+    } ?>
     <?php if (!isset($pf_config['evidencia_retorno']) && $pf_texto($pf_config['error'] ?? '') !== ''): ?><div class="pf-notice pf-error" role="alert"><strong>No se pudo completar la operación.</strong> <?= $pf_escape($pf_config['error']) ?></div><?php endif; ?>
     <?php if (!isset($pf_config['evidencia_retorno']) && $pf_texto($pf_config['exito'] ?? '') !== ''): ?><div class="pf-notice pf-success" role="status"><?= $pf_escape($pf_config['exito']) ?></div><?php endif; ?>
     <p class="pf-commercial"><span aria-hidden="true">ⓘ</span> <?php if (isset($pf_config['validacion_detalle'])): ?>Vista de revisión de una copia guardada. Esta pantalla no emite ni modifica comprobantes.<?php else: ?>Documento comercial sin valor fiscal. El timbrado se realiza únicamente desde Factura.<?php endif; ?></p>

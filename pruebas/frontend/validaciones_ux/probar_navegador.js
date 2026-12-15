@@ -9,7 +9,8 @@ const {chromium}=require('/home/em3/.cache/codex-runtimes/codex-primary-runtime/
   await page.route('**/*',route=>{
    const url=new URL(route.request().url());
    if(url.hostname!=='validaciones.test'){external++;return route.abort();}
-   const mode=url.searchParams.get('fixture')||(url.searchParams.get('accion')==='procesos_validacion'?'admin':null);
+   const modoPorAccion={procesos_validacion:'admin',consulta_validacion:'sin_revisor',enviar_validacion:'avisos_envio_factura'};
+   const mode=url.searchParams.get('fixture')||modoPorAccion[url.searchParams.get('accion')];
    const file=url.pathname==='/index.php'?path.join(out,(mode||'missing')+'.html'):path.join(root,url.pathname);
    if(!fs.existsSync(file))return route.abort();
    return route.fulfill({body:fs.readFileSync(file),contentType:file.endsWith('.js')?'application/javascript':file.endsWith('.css')?'text/css':'text/html'});
@@ -249,5 +250,54 @@ const {chromium}=require('/home/em3/.cache/codex-runtimes/codex-primary-runtime/
  assert.equal(await reasignarForm.count(),0);
  assert.match(await reasignacion.getByRole('link',{name:'Habilitar acceso a revisores'}).getAttribute('href'),/#pv-config-revisores$/);
  pass('reasignacion_envia_cupos_y_motivo_solo_con_permiso');
+ const eventosAviso=['asignacion','reasignacion','devolucion'];
+ const checkboxAviso=evento=>page.locator('input[name="proceso[config][avisos]['+evento+']"]');
+ for(const evento of eventosAviso){
+  await open('admin','#pv-config-editor');
+  for(const campo of eventosAviso)assert.equal(await checkboxAviso(campo).isChecked(),false);
+  await checkboxAviso(evento).check();
+  const editor=page.locator('[data-pv-editor]');
+  await editor.evaluate(form=>form.addEventListener('submit',event=>{
+   event.preventDefault();
+   window.procesoEnviado=[...new FormData(event.currentTarget)];
+  }));
+  await editor.locator('[data-pv-save]').click();
+  const enviado=await page.evaluate(()=>window.procesoEnviado);
+  assert(enviado.some(([name,value])=>name==='op'&&value==='guardar_proceso'));
+  assert.deepEqual(enviado.filter(([name])=>name.startsWith('proceso[config][avisos]')),[
+   ['proceso[config][avisos]['+evento+']','1']
+  ]);
+  await open('avisos_'+evento,'#pv-config-editor');
+  for(const campo of eventosAviso)assert.equal(await checkboxAviso(campo).isChecked(),campo===evento);
+  assert(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1));
+ }
+ pass('avisos_por_evento_en_versiones_independientes');
+
+ const avisos=page.locator('.rf04-notices');
+ assert.equal(await avisos.count(),0);
+ await open('avisos_prefactura');
+ assert.equal(await avisos.count(),1);
+ assert.equal(await avisos.getByRole('link').count(),0);
+ await avisos.locator('summary').focus();
+ await page.keyboard.press('Space');
+ assert.equal(await avisos.getByRole('listitem').count(),3);
+ assert(await avisos.getByText('FAC-LAB-<043>',{exact:false}).first().isVisible());
+ await avisos.getByRole('link',{name:'Abrir solicitud 43',exact:true}).first().click();
+ assert.equal(new URL(page.url()).searchParams.get('registro_id'),'43');
+ await open('avisos_prefactura');
+ await avisos.locator('summary').click();
+ await avisos.getByRole('link',{name:'Abrir factura de la solicitud 44'}).click();
+ assert.equal(new URL(page.url()).searchParams.get('factura_id'),'50');
+ assert.equal(await avisos.count(),1);
+ await avisos.locator('summary').click();
+ assert.equal(await avisos.getByRole('listitem').count(),1);
+ assert.match(await avisos.innerText(),/Propuesta devuelta para corrección/);
+ await page.goto('http://validaciones.test/index.php?fixture=avisos_factura');
+ await avisos.locator('summary').click();
+ assert.equal(await avisos.getByRole('listitem').count(),1);
+ assert.equal(await avisos.getByText('Propuesta reasignada',{exact:true}).count(),0);
+ assert(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1));
+ pass('avisos_abren_solicitud_o_factura_sin_duplicar');
+
  assert.deepEqual(errors,[]);assert.equal(external,0);const report={estado:'PASS_VALIDACIONES_UX',casos:cases,solicitudes_externas:external,errores_javascript:errors};fs.writeFileSync(path.join(out,'resultado.json'),JSON.stringify(report,null,2));console.log(JSON.stringify(report));await browser.close();
 })().catch(error=>{console.error(error);process.exit(1);});

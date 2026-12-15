@@ -38,6 +38,10 @@ $fcr_politicas = ['conservar'=>'Los cambios se revisan en la factura. La prefact
 <section id="fc-revision-documental" class="fcr-panel" aria-labelledby="fcr-title" data-fcr-panel>
     <header class="fcr-heading"><span class="fcr-symbol" aria-hidden="true">↗</span><div><span class="fcr-eyebrow">REVISIÓN Y RESPALDO</span><h2 id="fcr-title">Evidencias y aprobación</h2><p><?= $fcr_escape($fcr['mensaje'] ?? 'Consulta el respaldo de esta factura y el estado de su revisión.') ?></p></div><span data-fcr-status class="fcr-status fcr-status-<?= $fcr_sin_revisor ? 'attention' : $fcr_estado_visual ?>"><?= $fcr_escape($fcr_sin_revisor ? 'Pendiente de asignación' : ($fcr_estados[$fcr_estado] ?? $fcr_estado)) ?></span></header>
     <?php if (!empty($fcr_orientacion['mensaje'])): ?><div class="fcr-guidance"><strong><?= $fcr_escape($fcr_orientacion['mensaje']) ?></strong><?php if (!empty($fcr_orientacion['detalle'])): ?><p><?= $fcr_escape($fcr_orientacion['detalle']) ?></p><?php endif; ?></div><?php endif; ?>
+    <?php if (!empty($fcr['avisos'])) {
+        $avisos_propuesta = $fcr['avisos'];
+        require __DIR__.'/../documentos/avisos_propuesta.php';
+    } ?>
     <div class="fcr-actions">
         <?php if ($fcr_ver_evidencias): ?><a class="fcr-button <?= $fcr_accion_principal==='evidencias' ? 'fcr-primary' : '' ?>" href="#fcr-evidencias" data-fcr-open-files>Ver evidencia <span class="fcr-count"><?= count($fcr_archivos) ?></span></a><?php endif; ?>
         <?php if (!empty($fcr_enlaces['revisar'])): ?><a class="fcr-button <?= $fcr_accion_principal==='revisar' ? 'fcr-primary' : '' ?>" href="<?= $fcr_escape($fcr_enlaces['revisar']) ?>"><?= $fcr_sin_revisor && !empty($fcr['puede_configurar']) ? 'Reasignar revisores ↗' : 'Abrir revisión ↗' ?></a><?php endif; ?>

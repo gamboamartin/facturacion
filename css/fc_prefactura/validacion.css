@@ -175,3 +175,43 @@
     #fc-prefactura .pv-evidence-head { flex-wrap: wrap; }
     #fc-prefactura .pv-evidence-meter { width: 100%; max-width: none; }
 }
+
+#fc-prefactura .pv-notice-settings {
+    min-width: 0;
+    margin: 22px 0 16px;
+    padding: 12px 16px 16px;
+    border: 1px solid #e5dcee;
+    border-radius: 12px;
+}
+#fc-prefactura .pv-notice-settings legend {
+    width: auto;
+    margin: 0;
+    padding: 0 6px;
+    border: 0;
+    color: #302244;
+    font-size: 1rem;
+    font-weight: 700;
+}
+#fc-prefactura .pv-notice-settings p {
+    margin: 0 0 12px;
+}
+#fc-prefactura .pv-notice-options {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 190px), 1fr));
+    gap: 8px;
+}
+#fc-prefactura .pv-notice-options label {
+    margin: 0;
+    padding: 10px;
+    border: 1px solid #e5dcee;
+    border-radius: 8px;
+    cursor: pointer;
+}
+#fc-prefactura .pv-notice-options label:has(input:checked) {
+    border-color: #8f61cd;
+    background: #f9f5ff;
+}
+#fc-prefactura .pv-notice-options small {
+    display: block;
+    margin: 2px 0 0;
+}

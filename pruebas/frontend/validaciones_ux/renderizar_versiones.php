@@ -12,6 +12,12 @@ final class VersionesValidacionFixture {
 }
 $stage=['codigo'=>'REV','nombre'=>'Revisión de prueba','dependencias'=>[],'responsables'=>[11],'regla'=>'uno','obligatoria'=>true,'evidencia'=>['minimo'=>0,'instrucciones'=>'']];
 $config=['nombre'=>'Proceso de laboratorio','empresa_id'=>null,'importe_min'=>null,'importe_max'=>null,'modo'=>'informativa','permitir_autovalidacion'=>false,'etapas'=>[$stage]];
+$modo = $argv[2] ?? 'versions';
+foreach (['asignacion', 'reasignacion', 'devolucion'] as $evento) {
+    if ($modo === 'avisos_'.$evento) {
+        $config['avisos'] = [$evento=>true];
+    }
+}
 $process=static fn(int $version,bool $active): array=>['id'=>$version,'codigo'=>'REVISION','version'=>$version,'revision'=>1,'activo'=>$active,'prioridad'=>100,'config'=>$config];
 $historica=$process(1,false);$historica['id']=3;$historica['codigo']='OTRO';
 $ultima=$process(2,true);$ultima['id']=4;$ultima['codigo']='OTRO';
@@ -19,8 +25,26 @@ $controlador=new VersionesValidacionFixture();
 $controlador->prefactura_config=['revision_factura_politica'=>['habilitado'=>true,'politica_origen'=>'conservar','revisar_cambios'=>false,'revision'=>7],'csrf'=>str_repeat('a',64),'permisos'=>['procesos_validacion'=>true],
  'validacion_admin'=>['procesos'=>[$process(2,false),$process(1,true),$ultima,$historica],'usuarios'=>[['id'=>11,'nombre'=>'Revisor de laboratorio','grupo_id'=>1,'grupo'=>'Perfil de prueba','puede_revisar'=>true]],'empresas'=>[],
  'politica'=>['exigir_prefactura'=>false,'permitir_excepciones'=>false,'revision'=>1]]];
+if (isset($config['avisos'])) {
+    $controlador->prefactura_config['proceso_captura'] = $process(3,true);
+}
 $vista = '/views/fc_prefactura/procesos_validacion.php';
-$modo = $argv[2] ?? 'versions';
+if (in_array($modo, ['avisos_prefactura','avisos_factura','avisos_envio_factura'], true)) {
+    $aviso = ['id'=>1,'evento'=>'asignacion','solicitud_id'=>43,'prefactura_id'=>23,'factura_id'=>49,
+        'folio'=>'FAC-LAB-<043>','fecha'=>'2026-12-15 10:00:00',
+        'enlace'=>'index.php?seccion=fc_prefactura&accion=consulta_validacion&registro_id=43'];
+    $reasignacion = array_replace($aviso, ['id'=>2, 'evento'=>'reasignacion']);
+    $devolucion = array_replace($aviso, ['id'=>3,'evento'=>'devolucion','solicitud_id'=>44,'prefactura_id'=>24,
+        'factura_id'=>50,'folio'=>'FAC-LAB-044','enlace'=>'index.php?seccion=fc_prefactura&accion=enviar_validacion&registro_id=24&factura_id=50']);
+    $controlador->prefactura_config['avisos'] = [$devolucion,$reasignacion,$aviso];
+    $controlador->revision_factura_config = ['habilitado'=>true,'estado'=>'devuelta','avisos'=>[$devolucion]];
+    if ($modo === 'avisos_factura') {
+        $vista = '/templates/fc_factura/revision_documental.php';
+    } elseif ($modo === 'avisos_envio_factura') {
+        $controlador->prefactura_config['solicitud_factura'] = true;
+        $vista = '/views/fc_prefactura/enviar_validacion.php';
+    }
+}
 if ($modo === 'versions_reenvio') {
     $controlador->prefactura_config['revision_factura_politica']['politica_origen'] = 'propuesta';
     $controlador->prefactura_config['revision_factura_politica']['permitir_reenvio_original'] = true;

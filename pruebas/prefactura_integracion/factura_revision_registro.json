@@ -35,7 +35,11 @@
     "factura_propuesta_sin_revisor_se_guarda_y_permite_reasignar",
     "factura_propuesta_requiere_revisor_distinto_y_envio_ordinario_sigue_estricto",
     "factura_reasignacion_todos_preserva_evidencia_y_voto_sin_reducir_cupos",
-    "factura_reenvio_original_reasignable_al_perder_revisor"
+    "factura_reenvio_original_reasignable_al_perder_revisor",
+    "factura_avisos_configuracion_independiente_por_version",
+    "factura_avisos_destinatarios_y_acceso_vigente",
+    "factura_avisos_sin_destinatario_y_flujo_ordinario",
+    "factura_avisos_atomicidad_con_evento_de_revision"
   ],
   "limites": "SQL y clases reales en motor efímero sin red/PAC; baseline anterior se verifica completo sin cambiar expectativas."
 }

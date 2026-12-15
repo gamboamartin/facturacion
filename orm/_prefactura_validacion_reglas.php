@@ -6,6 +6,8 @@ use InvalidArgumentException;
 /** Configuración pura, versionable y sin acceso a permisos o datos fiscales. */
 final class _prefactura_validacion_reglas
 {
+    public const EVENTOS_AVISO = ['asignacion','reasignacion','devolucion'];
+
     public static function texto(mixed $v, int $max, bool $obligatorio = true): string
     {
         if (!is_string($v) || !mb_check_encoding($v,'UTF-8') || mb_strlen($v,'UTF-8')>$max
@@ -56,7 +58,20 @@ final class _prefactura_validacion_reglas
         foreach(array_keys($etapas)as$c)$visitar($c);
         if(!array_filter($etapas,static fn($e)=>$e['obligatoria']))throw new InvalidArgumentException('Debe existir al menos una etapa obligatoria.',422);
         return ['nombre'=>self::texto($d['nombre']??'',150),'empresa_id'=>($d['empresa_id']??'')===''?null:(isset($d['empresa_id'])?self::entero($d['empresa_id']):null),
-            'importe_min'=>$min,'importe_max'=>$max,'modo'=>$modo,'permitir_autovalidacion'=>self::booleano($d['permitir_autovalidacion']??false),'etapas'=>array_values($etapas)];
+            'importe_min'=>$min,'importe_max'=>$max,'modo'=>$modo,'permitir_autovalidacion'=>self::booleano($d['permitir_autovalidacion']??false),
+            'avisos'=>self::avisos($d['avisos']??[]),'etapas'=>array_values($etapas)];
+    }
+
+    private static function avisos(mixed $config): array
+    {
+        if (!is_array($config) || array_diff(array_keys($config),self::EVENTOS_AVISO)) {
+            throw new InvalidArgumentException('Revisa la configuración de avisos.',422);
+        }
+        $avisos=array_fill_keys(self::EVENTOS_AVISO,false);
+        foreach ($config as $evento=>$habilitado) {
+            $avisos[$evento]=self::booleano($habilitado);
+        }
+        return $avisos;
     }
     public static function evidencia(mixed $config): array
     {

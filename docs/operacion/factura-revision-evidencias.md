@@ -19,6 +19,12 @@ Con **Permitir reenviar los valores aprobados después de una devolución** habi
 
 Si falta un revisor habilitado, la propuesta queda pendiente de asignación y conserva el bloqueo. Una persona con acceso a **Procesos de revisión** puede ubicarla en **Revisores**, abrir el expediente y asignar un suplente con permisos vigentes y un motivo. En una etapa que exige a todos, se reemplazan los cupos faltantes y se conservan las decisiones ya registradas. La reasignación no completa la aprobación.
 
+## Avisos de propuestas
+
+En **Procesos de revisión → Diseñar proceso**, configura por separado los avisos **Al asignar**, **Al reasignar** y **Al devolver**. Empiezan desactivados. Guarda y activa la versión para aplicar las reglas a las nuevas propuestas. Cada expediente conserva su versión al enviarse.
+
+Los avisos aparecen en Prefacturas y en el panel de la factura vinculada. La asignación avisa a los revisores habilitados. La reasignación avisa a los suplentes incorporados. La devolución avisa a la persona que envió la propuesta. Los enlaces abren el expediente autorizado o el panel donde Facturación puede corregir la devolución.
+
 Una factura sin prefactura vinculada conserva su procedimiento habitual. Las políticas generales o los procesos restrictivos existentes siguen aplicando.
 
 ## Para quien aprueba

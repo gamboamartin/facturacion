@@ -455,9 +455,9 @@ function reenviar_original_qa(array $factura,int $devuelta,?string $huella=null,
     );
 }
 
-function devolver_propuesta_qa(array $solicitud): array
+function devolver_propuesta_qa(array $solicitud,int $usuario=2): array
 {
-    return validacion_evidencia_qa()->resolver(
+    return validacion_evidencia_qa($usuario)->resolver(
         $solicitud['solicitud']['id'],'REV','devolver','Se requiere comprobar el respaldo original.',
         $solicitud['solicitud']['revision']
     );
@@ -832,6 +832,217 @@ caso_pf('factura_reenvio_original_reasignable_al_perder_revisor',function(){
         check_pf($s['solicitud']['estado']==='aprobada' && guardia_validacion_pf($fid) && captura_propuesta_qa($fid)===$antes,
             'El reenvío aprobado no conservó los valores o el permiso para emitir');
     } finally {
+        estado_revisor_asignacion_qa(2,true);
+        configurar_revision_qa();
+    }
+});
+
+function proceso_avisos_qa(string $codigo,?array $avisos=null,int $version=0,?array $etapas=null):array
+{
+    $d=proceso_validacion_pf(['modo'=>'bloquear_timbrado']);
+    $d['codigo']=$codigo;
+    $d['prioridad']=100000;
+    $d['version_base']=$version;
+    if($avisos!==null)$d['config']['avisos']=$avisos;
+    if($etapas!==null)$d['config']['etapas']=$etapas;
+    return validacion_pf()->guardar_proceso($d);
+}
+
+function eventos_avisos_qa(int $sid):array
+{
+    $datos=q_pf("SELECT datos FROM fc_prefactura_validacion_evento WHERE solicitud_id=? AND tipo='propuesta_aviso' ORDER BY id",[$sid])->fetchAll(PDO::FETCH_COLUMN);
+    return array_map(static fn(string $json):array=>json_decode($json,true,64,JSON_THROW_ON_ERROR),$datos);
+}
+
+caso_pf('factura_avisos_configuracion_independiente_por_version',function(){
+    configurar_revision_qa();
+    $sinAvisos=nueva_factura_revision_qa(0,'bloquear_timbrado');
+    $primera=nueva_factura_revision_qa(0,'bloquear_timbrado');
+    $segunda=nueva_factura_revision_qa(0,'bloquear_timbrado');
+    $tercera=nueva_factura_revision_qa(0,'bloquear_timbrado');
+    $suplente=nuevo_revisor_asignacion_qa();
+    configurar_revision_qa('propuesta');
+    try {
+        $codigo='FRAVISOVER';
+        $proceso=proceso_avisos_qa($codigo);
+        check_pf($proceso['config']['avisos']==['asignacion'=>false,'reasignacion'=>false,'devolucion'=>false],
+            'Crear un proceso sin preferencias activó algún aviso o no persistió sus valores por omisión');
+        $anterior=enviar_propuesta_qa($sinAvisos);
+        $sidAnterior=$anterior['solicitud']['id'];
+        $snapshot=json_decode(q_pf('SELECT snapshot FROM fc_prefactura_validacion_solicitud WHERE id=?',[$sidAnterior])
+            ->fetchColumn(),true,64,JSON_THROW_ON_ERROR);
+        unset($snapshot['proceso']['config']['avisos']); // Representa una propuesta guardada antes de la entrega.
+        q_pf('UPDATE fc_prefactura_validacion_solicitud SET snapshot=? WHERE id=?',[json_encode($snapshot,JSON_THROW_ON_ERROR),$sidAnterior]);
+
+        $v1=proceso_avisos_qa($codigo,['asignacion'=>true],$proceso['version']);
+        $s1=enviar_propuesta_qa($primera);
+        $v2=proceso_avisos_qa($codigo,['devolucion'=>true],$v1['version']);
+        $s2=enviar_propuesta_qa($segunda);
+        $v3=proceso_avisos_qa($codigo,['reasignacion'=>true],$v2['version']);
+        $s3=enviar_propuesta_qa($tercera);
+        check_pf($v1['config']['avisos']==['asignacion'=>true,'reasignacion'=>false,'devolucion'=>false]
+            && $v2['config']['avisos']==['asignacion'=>false,'reasignacion'=>false,'devolucion'=>true]
+            && $v3['config']['avisos']==['asignacion'=>false,'reasignacion'=>true,'devolucion'=>false],
+            'Cambiar un interruptor arrastró los avisos de otra versión');
+        devolver_propuesta_qa($anterior);
+        devolver_propuesta_qa($s2);
+        estado_revisor_asignacion_qa(2,false);
+        try {
+            $s1=reasignar_factura_qa($s1,[$suplente]);
+            $s3=reasignar_factura_qa($s3,[$suplente]);
+        } finally {
+            estado_revisor_asignacion_qa(2,true);
+        }
+        devolver_propuesta_qa($s1,$suplente);
+        devolver_propuesta_qa($s3,$suplente);
+        check_pf(eventos_avisos_qa($sidAnterior)===[]
+            && array_column(eventos_avisos_qa($s1['solicitud']['id']),'evento')===['asignacion']
+            && array_column(eventos_avisos_qa($s2['solicitud']['id']),'evento')===['devolucion']
+            && array_column(eventos_avisos_qa($s3['solicitud']['id']),'evento')===['reasignacion'],
+            'Los avisos no conservaron los interruptores del expediente original, incluida una captura antigua');
+    } finally {
+        configurar_revision_qa();
+    }
+});
+
+caso_pf('factura_avisos_destinatarios_y_acceso_vigente',function(){
+    configurar_revision_qa();
+    $f=nueva_factura_revision_qa(0,'bloquear_timbrado');
+    $fid=$f['factura_id'];
+    $previo=nuevo_revisor_asignacion_qa();
+    $otro=nuevo_revisor_asignacion_qa();
+    $suplente=nuevo_revisor_asignacion_qa();
+    $sinAsignacion=nuevo_revisor_asignacion_qa();
+    $etapas=[
+        ['codigo'=>'REV','nombre'=>'Revisión','dependencias'=>[],'responsables'=>[$previo],'regla'=>'uno','obligatoria'=>true],
+        ['codigo'=>'REV2','nombre'=>'Segunda revisión','dependencias'=>['REV'],'responsables'=>[$otro,1],'regla'=>'uno','obligatoria'=>true],
+        ['codigo'=>'REV3','nombre'=>'Tercera revisión','dependencias'=>['REV2'],'responsables'=>[$otro],'regla'=>'uno','obligatoria'=>true],
+    ];
+    proceso_avisos_qa('FRAVISOACL',['asignacion'=>true,'reasignacion'=>true,'devolucion'=>true],etapas:$etapas);
+    configurar_revision_qa('propuesta');
+    try {
+        $fiscal=fiscal_pf();
+        $s=enviar_propuesta_qa($f);
+        $sid=$s['solicitud']['id'];
+        $aviso=validacion_pf($previo)->avisos($fid);
+        check_pf(count($aviso)===1 && $aviso[0]['id']>0 && $aviso[0]['evento']==='asignacion'
+            && $aviso[0]['solicitud_id']===$sid && $aviso[0]['factura_id']===$fid
+            && $aviso[0]['prefactura_id']===$f['prefactura']['id'] && $aviso[0]['folio']!=='' && $aviso[0]['fecha']!=='',
+            'El aviso del revisor perdió los datos del expediente');
+        check_pf(array_column(validacion_pf($otro)->avisos($fid),'evento')===['asignacion']
+            && validacion_pf()->avisos($fid)===[] && validacion_pf($sinAsignacion)->avisos($fid)===[]
+            && validacion_pf($previo)->avisos(PHP_INT_MAX)===[],
+            'Duplicó avisos por etapas o los mostró al solicitante, a otro revisor o para otra factura');
+        check_pf(in_array($aviso[0],validacion_pf($previo)->avisos(),true),'La bandeja general omitió un aviso visible por factura');
+
+        q_pf("UPDATE adm_accion_grupo g JOIN adm_accion a ON a.id=g.adm_accion_id SET g.status='inactivo' WHERE g.adm_grupo_id=2 AND a.descripcion='mis_validaciones'");
+        try {
+            check_pf(validacion_pf($previo)->avisos($fid)===[],'El revisor siguió leyendo avisos con acceso a bandeja revocado');
+        } finally {
+            q_pf("UPDATE adm_accion_grupo g JOIN adm_accion a ON a.id=g.adm_accion_id SET g.status='activo' WHERE g.adm_grupo_id=2 AND a.descripcion='mis_validaciones'");
+        }
+
+        estado_revisor_asignacion_qa($previo,false);
+        check_pf(validacion_pf($previo)->avisos($fid)===[],'El revisor desactivado siguió recibiendo su aviso');
+        $reasignada=reasignar_factura_qa($s,[$suplente]);
+        estado_revisor_asignacion_qa($previo,true);
+        check_pf(validacion_pf($previo)->avisos($fid)===[]
+            && array_column(validacion_pf($suplente)->avisos($fid),'evento')===['reasignacion']
+            && array_column(validacion_pf($otro)->avisos($fid),'evento')===['asignacion'],
+            'La reasignación filtró mal el acceso anterior o avisó a personas que no fueron reasignadas');
+        rechaza_pf(fn()=>reasignar_factura_qa($s,[$suplente]),'La reasignación repetida creó otro aviso');
+        rechaza_pf(fn()=>guardia_validacion_pf($fid),'Reasignar y avisar habilitó el timbrado');
+        $devuelta=devolver_propuesta_qa($reasignada,$suplente);
+        rechaza_pf(fn()=>devolver_propuesta_qa($reasignada,$suplente),'La devolución obsoleta creó otro aviso');
+        check_pf(array_column(validacion_pf()->avisos($fid),'evento')===['devolucion']
+            && !in_array('devolucion',array_column(validacion_pf($suplente)->avisos($fid),'evento'),true)
+            && !in_array('devolucion',array_column(validacion_pf($otro)->avisos($fid),'evento'),true)
+            && validacion_pf($sinAsignacion)->avisos($fid)===[],
+            'La devolución se duplicó, no llegó a su solicitante o fue visible por otro usuario');
+        check_pf(array_column(eventos_avisos_qa($sid),'evento')===['asignacion','reasignacion','devolucion'],
+            'Las operaciones reintentadas duplicaron un evento');
+        check_pf(!in_array('propuesta_aviso',array_column(validacion_pf()->detalle($sid)['historial'],'tipo'),true)
+            && !in_array('propuesta_aviso',array_column(revision_qa()->expediente($fid)['historial'],'tipo'),true),
+            'Los historiales del expediente expusieron los destinatarios de los avisos');
+        rechaza_pf(fn()=>guardia_validacion_pf($fid),'El aviso de devolución levantó el bloqueo del timbrado');
+        configurar_reenvio_original_qa(true);
+        $reenvio=reenviar_original_qa($f,$devuelta['solicitud']['id']);
+        $nuevoSid=$reenvio['solicitud']['id'];
+        check_pf($nuevoSid!==$sid && array_column(eventos_avisos_qa($nuevoSid),'evento')===['asignacion']
+            && in_array($nuevoSid,array_column(validacion_pf($previo)->avisos($fid),'solicitud_id'),true),
+            'Reenviar los valores originales no avisó al responsable efectivo del expediente nuevo');
+        check_pf(fiscal_pf()===$fiscal,'Los avisos modificaron factura, partidas o sellado');
+    } finally {
+        estado_revisor_asignacion_qa($previo,true);
+        configurar_revision_qa();
+    }
+});
+
+caso_pf('factura_avisos_sin_destinatario_y_flujo_ordinario',function(){
+    configurar_revision_qa();
+    $f=nueva_factura_revision_qa(0,'bloquear_timbrado');
+    $fid=$f['factura_id'];
+    proceso_avisos_qa('FRAVISOSINVAL',['asignacion'=>true,'reasignacion'=>true,'devolucion'=>true]);
+    $ordinaria=nuevo_pf()->crear(datos_validacion_pf());
+    $s=validacion_pf()->enviar($ordinaria['id'],$ordinaria['revision']);
+    $sidOrdinaria=$s['solicitud']['id'];
+    check_pf(devolver_propuesta_qa($s)['solicitud']['estado']==='devuelta' && eventos_avisos_qa($sidOrdinaria)===[],
+        'Habilitar avisos RF-04 cambió el envío o devolución ordinaria de prefacturas');
+    configurar_revision_qa('propuesta');
+    estado_revisor_asignacion_qa(2,false);
+    try {
+        $s=enviar_propuesta_qa($f);
+        check_pf($s['solicitud']['estado']==='en_revision' && $s['sin_revisor']
+            && eventos_avisos_qa($s['solicitud']['id'])===[] && validacion_pf()->avisos($fid)===[],
+            'La propuesta sin revisor habilitado no quedó pendiente o produjo un aviso sin destinatario');
+        rechaza_pf(fn()=>guardia_validacion_pf($fid),'Una propuesta sin destinatario habilitó el timbrado');
+    } finally {
+        estado_revisor_asignacion_qa(2,true);
+        configurar_revision_qa();
+    }
+});
+
+caso_pf('factura_avisos_atomicidad_con_evento_de_revision',function()use($p){
+    configurar_revision_qa();
+    $f=nueva_factura_revision_qa(0,'bloquear_timbrado');
+    $fid=$f['factura_id'];
+    $suplente=nuevo_revisor_asignacion_qa();
+    proceso_avisos_qa('FRAVISOTX',['asignacion'=>true,'reasignacion'=>true,'devolucion'=>true]);
+    configurar_revision_qa('propuesta');
+    $solicitudes=static fn()=>q_pf('SELECT * FROM fc_prefactura_validacion_solicitud ORDER BY id')->fetchAll(PDO::FETCH_ASSOC);
+    $eventos=static fn()=>q_pf('SELECT * FROM fc_prefactura_validacion_evento ORDER BY id')->fetchAll(PDO::FETCH_ASSOC);
+    $decisiones=static fn()=>q_pf('SELECT * FROM fc_prefactura_validacion_decision ORDER BY id')->fetchAll(PDO::FETCH_ASSOC);
+    $fiscal=fiscal_pf();
+    $p->exec("CREATE TRIGGER qa_fallo_aviso BEFORE INSERT ON fc_prefactura_validacion_evento FOR EACH ROW
+        BEGIN IF NEW.tipo='propuesta_aviso' AND @qa_fallar_aviso=1 THEN
+            SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT='Fallo sintético del aviso RF04'; END IF; END");
+    $probarRollback=static function(callable $accion)use($p,$solicitudes,$eventos,$decisiones,$fiscal):void {
+        $antes=[$solicitudes(),$eventos(),$decisiones()];
+        $p->exec('SET @qa_fallar_aviso=1');
+        try {
+            $falloEsperado=false;
+            try {$accion();} catch(PDOException $e) {$falloEsperado=(string)$e->getCode()==='45000';}
+            check_pf($falloEsperado && !$p->inTransaction(), 'El fallo del aviso no abortó y cerró la transacción');
+            check_pf([$solicitudes(),$eventos(),$decisiones()]===$antes && fiscal_pf()===$fiscal,
+                'El fallo del aviso dejó solicitudes, historial o decisiones huérfanas o modificó la factura');
+        } finally {
+            $p->exec('SET @qa_fallar_aviso=0');
+        }
+    };
+    try {
+        $probarRollback(fn()=>enviar_propuesta_qa($f));
+        $s=enviar_propuesta_qa($f);
+        estado_revisor_asignacion_qa(2,false);
+        $probarRollback(fn()=>reasignar_factura_qa($s,[$suplente]));
+        $s=reasignar_factura_qa($s,[$suplente]);
+        $probarRollback(fn()=>devolver_propuesta_qa($s,$suplente));
+        check_pf(validacion_pf()->avisos($fid)===[] && solicitud_en_bandeja_asignacion_qa($s['solicitud']['id'],$suplente),
+            'El solicitante recibió una devolución revertida o se perdió la bandeja del suplente');
+        devolver_propuesta_qa($s,$suplente);
+        check_pf(array_column(eventos_avisos_qa($s['solicitud']['id']),'evento')===['asignacion','reasignacion','devolucion'],
+            'Al reintentar tras los fallos no se registró exactamente un aviso por operación confirmada');
+    } finally {
+        $p->exec('DROP TRIGGER qa_fallo_aviso');
         estado_revisor_asignacion_qa(2,true);
         configurar_revision_qa();
     }
