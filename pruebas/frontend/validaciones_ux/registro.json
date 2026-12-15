@@ -26,7 +26,8 @@
     "propuesta_sin_revisor_visible_en_factura_y_lista_administrativa",
     "reasignacion_envia_cupos_y_motivo_solo_con_permiso",
     "avisos_por_evento_en_versiones_independientes",
-    "avisos_abren_solicitud_o_factura_sin_duplicar"
+    "avisos_abren_solicitud_o_factura_sin_duplicar",
+    "factura_con_uuid_orienta_a_correccion_segun_permiso"
   ],
   "limites": "Vistas y JavaScript reales con DTO sintéticos. Navegador sin HTTP externo, configuración privada, BD, PAC ni envío real de formularios. Se interceptan las solicitudes dentro del laboratorio."
 }

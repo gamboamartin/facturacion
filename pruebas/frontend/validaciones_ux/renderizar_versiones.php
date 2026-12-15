@@ -82,6 +82,32 @@ if ($modo === 'factura_sin_revisor') {
     ];
     $vista='/templates/fc_factura/revision_documental.php';
 }
+if (in_array($modo, ['factura_con_uuid', 'factura_con_uuid_sin_permiso', 'factura_con_uuid_cancelada'], true)) {
+    $rutaRevision = 'index.php?seccion=fc_prefactura&accion=consulta_validacion&registro_id=43';
+    $correccionDisponible = $modo === 'factura_con_uuid';
+    $cancelada = $modo === 'factura_con_uuid_cancelada';
+    $controlador->revision_factura_config = [
+        'habilitado'=>true, 'pos_timbrado'=>true, 'cancelada'=>$cancelada, 'factura_id'=>49, 'estado'=>'devuelta',
+        'politica_origen'=>'propuesta', 'solicitud_devuelta_id'=>43,
+        'mensaje'=>$cancelada ? 'Esta factura ya está cancelada.' : 'Esta factura ya tiene UUID.',
+        'orientacion'=>[
+            'mensaje'=>'Gestiona los cambios mediante el flujo de corrección posterior al timbrado.',
+            'detalle'=>$cancelada ? 'Consulta su expediente y el comprobante sustituto, si corresponde.'
+                : ($correccionDisponible ? 'Abre la pantalla de cancelación para continuar.'
+                : 'Solicita a una persona autorizada que revise el comprobante y gestione la corrección.')
+        ],
+        'puede_solicitar'=>true, 'puede_proponer'=>true, 'puede_reenviar_original'=>true,
+        'puede_adenda'=>true, 'puede_ver_evidencias'=>true,
+        'partidas_propuesta'=>[['id'=>57,'descripcion'=>'Partida de laboratorio']],
+        'enlaces'=>[
+            'solicitar'=>'index.php?seccion=fc_prefactura&accion=enviar_validacion&registro_id=23',
+            'revisar'=>$rutaRevision, 'expediente'=>$rutaRevision,
+            'correccion'=>($correccionDisponible || $cancelada)
+                ? 'index.php?seccion=fc_factura&accion=cancela&registro_id=49' : ''
+        ]
+    ];
+    $vista = '/templates/fc_factura/revision_documental.php';
+}
 if (in_array($modo, ['capture', 'proposal', 'capture_returned', 'capture_returned_disabled', 'reenvio_pending', 'reenvio_approved'], true)) {
     $antes = ['cantidad'=>'1.000000', 'valor_unitario'=>'100.000000', 'descuento'=>'0.000000', 'total'=>'116.000000'];
     $despues = array_replace($antes, ['cantidad'=>'2.000000', 'total'=>'232.000000']);

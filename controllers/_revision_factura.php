@@ -65,7 +65,10 @@ final class _revision_factura_presentacion
         $url = fn(string $accion, ?int $id=null, array $extra=[]): string =>
             _revision_factura_presentacion::url($accion,$id,$sesion,$extra);
         $puedeVer = (bool)($r['puede_ver_expediente'] ?? false);
-        $puedeSolicitar=(bool)($r['puede_enviar'] ?? false)
+        $posTimbrado=(bool)($r['pos_timbrado'] ?? false);
+        $cancelada=(bool)($r['cancelada'] ?? false);
+        $orientacion=self::orientacion($r + ['puede_configurar'=>(bool)($permisos['procesos_validacion'] ?? false)]);
+        $puedeSolicitar=!$posTimbrado && (bool)($r['puede_enviar'] ?? false)
             && (!in_array($r['estado'],['aprobada','en_revision','exceptuada'],true) || ($r['cambio_cobro'] ?? false));
         $mensajes = [
             'sin_revision'=>'Todavía no hay una solicitud de revisión para esta factura. Consulta la configuración y el siguiente paso.',
@@ -81,14 +84,17 @@ final class _revision_factura_presentacion
             'devuelta'=>'Se solicitaron correcciones. Revisa el historial antes de reenviar.',
             'requiere_revision'=>'La copia revisada no corresponde a los datos de cobro actuales. Consulta el siguiente paso.'
         ];
+        $mensaje=match (true) {
+            $posTimbrado=>$orientacion['mensaje'],
+            !empty($r['verificacion_origen_pendiente'])=>'Esta revisión histórica necesita verificarse de nuevo para confirmar la factura actual.',
+            $sinRevisor=>'La propuesta espera un revisor habilitado. El timbrado sigue bloqueado.',
+            default=>$mensajes[$r['estado']] ?? 'Consulta el estado de la revisión.',
+        };
         return [
-            'orientacion'=>self::orientacion($r + ['puede_configurar'=>(bool)($permisos['procesos_validacion'] ?? false)]),'habilitado'=>true,'factura_id'=>(int)$r['factura_id'],'prefactura_id'=>$pf,
+            'orientacion'=>$orientacion,'habilitado'=>true,'pos_timbrado'=>$posTimbrado,'cancelada'=>$cancelada,'factura_id'=>(int)$r['factura_id'],'prefactura_id'=>$pf,
             'revision_prefactura'=>(int)$r['prefactura']['revision'],
             'revision_configuracion'=>(int)($r['politica']['revision'] ?? 0),
-            'estado'=>$r['estado'],'mensaje'=>($r['verificacion_origen_pendiente'] ?? false)
-                ?'Esta revisión histórica necesita verificarse de nuevo para confirmar la factura actual.'
-                :($sinRevisor ? 'La propuesta espera un revisor habilitado. El timbrado sigue bloqueado.'
-                    : ($mensajes[$r['estado']] ?? 'Consulta el estado de la revisión.')),
+            'estado'=>$r['estado'],'mensaje'=>$mensaje,
             'politica_origen'=>$r['politica']['politica_origen'] ?? 'conservar',
             'solicitud'=>$solicitud,'cambios'=>$r['cambios'] ?? [],'adenda'=>$r['adenda'] ?? null,
             'sin_revisor'=>$sinRevisor,
@@ -103,7 +109,9 @@ final class _revision_factura_presentacion
             'puede_adenda'=>(bool)($r['puede_adenda'] ?? false),'puede_configurar'=>$permisos['procesos_validacion'],
             'enlaces'=>[
                 'revisar'=>$sid&&$puedeVer&&$permisos['consulta_validacion']?$url('consulta_validacion',$sid):'',
-                'solicitar'=>$url('enviar_validacion',$pf),
+                'solicitar'=>$posTimbrado?'':$url('enviar_validacion',$pf),
+                'correccion'=>$posTimbrado&&!$cancelada&&!empty($r['puede_cancelar'])
+                    ?self::url_cancelacion((int)$r['factura_id'],$sesion):'',
                 'expediente'=>$sid&&$puedeVer&&$permisos['consulta_validacion']?$url('consulta_validacion',$sid):'',
                 'configurar'=>$permisos['procesos_validacion']?$url('procesos_validacion').'#pv-config-politica':''
             ]
@@ -112,6 +120,16 @@ final class _revision_factura_presentacion
 
     public static function orientacion(array $r): array
     {
+        if (!empty($r['pos_timbrado'])) {
+            if (!empty($r['cancelada'])) {
+                return ['mensaje'=>'La factura ya está cancelada.',
+                    'detalle'=>'Consulta su expediente y el comprobante sustituto, si corresponde.'];
+            }
+            return ['mensaje'=>'La factura requiere el flujo de corrección posterior al timbrado.',
+                'detalle'=>!empty($r['puede_cancelar'])
+                    ?'Abre el formulario de cancelación para revisar el comprobante y seleccionar el motivo que corresponda.'
+                    :'Solicita a una persona autorizada que revise el comprobante y gestione la corrección.'];
+        }
         if (!isset($r['control_revision'])) {
             return ['mensaje'=>'Consulta la política aplicable y el estado de la revisión antes de continuar.',
                 'detalle'=>'La emisión vuelve a comprobar los permisos y los requisitos fiscales.'];
@@ -212,6 +230,13 @@ final class _revision_factura_presentacion
         return ['mensaje'=>!empty($permisos['enviar_validacion'])
             ? ($estado === 'devuelta' ? 'Revisa el motivo de devolución, guarda las correcciones y envía una nueva revisión '.$obligacion.'.' : 'Guarda los datos y envía la prefactura a revisión '.$obligacion.'.')
             : 'Se necesita aprobación '.$obligacion.'. Solicita el envío a una persona con permiso para enviar revisiones.', 'detalle'=>$detalle];
+    }
+
+    private static function url_cancelacion(int $id,string $sesion): string
+    {
+        $q=['seccion'=>'fc_factura','accion'=>'cancela','registro_id'=>$id];
+        if ($sesion!=='') { $q['session_id']=$sesion; }
+        return 'index.php?'.http_build_query($q,'','&',PHP_QUERY_RFC3986);
     }
 
     public static function url(string $accion, ?int $id, string $sesion, array $extra=[]): string

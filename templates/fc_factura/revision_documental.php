@@ -7,27 +7,39 @@ $fcr_escape = static fn(mixed $v): string => htmlspecialchars(is_scalar($v) ? (s
 $fcr_enlaces = is_array($fcr['enlaces'] ?? null) ? $fcr['enlaces'] : [];
 $fcr_estados = ['requiere_revision'=>'Requiere nueva revisión','no_disponible'=>'No se pudo comprobar','sin_revision'=>'Sin revisión','pendiente'=>'Revisión pendiente','en_revision'=>'En revisión','aprobada'=>'Aprobada','vigente'=>'Revisión vigente','devuelta'=>'Requiere corrección','invalidada'=>'Requiere nueva revisión','cambiada'=>'Requiere nueva revisión','exceptuada'=>'Autorización por excepción','sin_proceso'=>'Sin proceso aplicable','no_aplica'=>'No requiere revisión'];
 $fcr_estado = is_string($fcr['estado'] ?? null) ? $fcr['estado'] : 'sin_revision';
-$fcr_sin_revisor = ($fcr['sin_revisor'] ?? false) === true;
+$fcr_pos_timbrado = ($fcr['pos_timbrado'] ?? false) === true;
+$fcr_cancelada = $fcr_pos_timbrado && ($fcr['cancelada'] ?? false) === true;
+$fcr_correccion = $fcr_pos_timbrado && !$fcr_cancelada ? ($fcr_enlaces['correccion'] ?? '') : '';
+$fcr_sin_revisor = !$fcr_pos_timbrado && ($fcr['sin_revisor'] ?? false) === true;
 $fcr_archivos = is_array($fcr['evidencias'] ?? null) ? $fcr['evidencias'] : [];
 $fcr_ver_evidencias = ($fcr['puede_ver_evidencias'] ?? true) === true;
 // La prioridad visual sigue los permisos existentes; no determina si se puede emitir.
-$fcr_puede_solicitar = !empty($fcr['puede_solicitar']) && !empty($fcr_enlaces['solicitar']);
+$fcr_puede_solicitar = !$fcr_pos_timbrado && !empty($fcr['puede_solicitar']) && !empty($fcr_enlaces['solicitar']);
 $fcr_partidas_propuesta = $fcr['partidas_propuesta'] ?? [];
-$fcr_puede_proponer = !empty($fcr['puede_proponer']) && !empty($fcr_enlaces['solicitar']) && $fcr_partidas_propuesta;
+$fcr_puede_proponer = !$fcr_pos_timbrado && !empty($fcr['puede_proponer']) && !empty($fcr_enlaces['solicitar']) && $fcr_partidas_propuesta;
 $fcr_solicitud_devuelta = (int)($fcr['solicitud_devuelta_id'] ?? 0);
-$fcr_puede_reenviar = !empty($fcr['puede_reenviar_original']) && $fcr_solicitud_devuelta > 0 && !empty($fcr_enlaces['solicitar']);
+$fcr_puede_reenviar = !$fcr_pos_timbrado && !empty($fcr['puede_reenviar_original']) && $fcr_solicitud_devuelta > 0 && !empty($fcr_enlaces['solicitar']);
 $fcr_propuesta = $fcr['propuesta'] ?? [];
 $fcr_necesita_revision = in_array($fcr_estado, ['requiere_revision','sin_revision','devuelta','invalidada','cambiada'], true);
 $fcr_accion_principal = match (true) {
+    $fcr_correccion !== '' => 'correccion',
     $fcr_puede_reenviar => 'reenviar',
     $fcr_puede_solicitar && $fcr_necesita_revision => 'solicitar',
     !empty($fcr_enlaces['revisar']) && !in_array($fcr_estado, ['vigente','aprobada','no_aplica'], true) => 'revisar',
     default => 'evidencias'
 };
-$fcr_estado_visual = match ($fcr_estado) {
-    'vigente','aprobada' => 'ok',
-    'devuelta','invalidada','cambiada','requiere_revision','no_disponible' => 'attention',
-    'pendiente','en_revision' => 'pending',
+$fcr_etiqueta_estado = match (true) {
+    $fcr_cancelada => 'Cancelada',
+    $fcr_pos_timbrado => 'Corrección fiscal',
+    $fcr_sin_revisor => 'Pendiente de asignación',
+    default => $fcr_estados[$fcr_estado] ?? $fcr_estado
+};
+$fcr_estado_visual = match (true) {
+    $fcr_pos_timbrado => 'neutral',
+    $fcr_sin_revisor => 'attention',
+    in_array($fcr_estado, ['vigente','aprobada'], true) => 'ok',
+    in_array($fcr_estado, ['devuelta','invalidada','cambiada','requiere_revision','no_disponible'], true) => 'attention',
+    in_array($fcr_estado, ['pendiente','en_revision'], true) => 'pending',
     default => 'neutral'
 };
 $fcr_orientacion = is_array($fcr['orientacion'] ?? null) ? $fcr['orientacion'] : [];
@@ -36,23 +48,24 @@ $fcr_politicas = ['conservar'=>'Los cambios se revisan en la factura. La prefact
 <link rel="stylesheet" href="css/documentos/evidencia-visor.css?v=1">
 <link rel="stylesheet" href="css/fc_factura/revision-documental.css?v=4">
 <section id="fc-revision-documental" class="fcr-panel" aria-labelledby="fcr-title" data-fcr-panel>
-    <header class="fcr-heading"><span class="fcr-symbol" aria-hidden="true">↗</span><div><span class="fcr-eyebrow">REVISIÓN Y RESPALDO</span><h2 id="fcr-title">Evidencias y aprobación</h2><p><?= $fcr_escape($fcr['mensaje'] ?? 'Consulta el respaldo de esta factura y el estado de su revisión.') ?></p></div><span data-fcr-status class="fcr-status fcr-status-<?= $fcr_sin_revisor ? 'attention' : $fcr_estado_visual ?>"><?= $fcr_escape($fcr_sin_revisor ? 'Pendiente de asignación' : ($fcr_estados[$fcr_estado] ?? $fcr_estado)) ?></span></header>
+    <header class="fcr-heading"><span class="fcr-symbol" aria-hidden="true">↗</span><div><span class="fcr-eyebrow">REVISIÓN Y RESPALDO</span><h2 id="fcr-title">Evidencias y aprobación</h2><p><?= $fcr_escape($fcr['mensaje'] ?? 'Consulta el respaldo de esta factura y el estado de su revisión.') ?></p></div><span data-fcr-status class="fcr-status fcr-status-<?= $fcr_estado_visual ?>"><?= $fcr_escape($fcr_etiqueta_estado) ?></span></header>
     <?php if (!empty($fcr_orientacion['mensaje'])): ?><div class="fcr-guidance"><strong><?= $fcr_escape($fcr_orientacion['mensaje']) ?></strong><?php if (!empty($fcr_orientacion['detalle'])): ?><p><?= $fcr_escape($fcr_orientacion['detalle']) ?></p><?php endif; ?></div><?php endif; ?>
     <?php if (!empty($fcr['avisos'])) {
         $avisos_propuesta = $fcr['avisos'];
         require __DIR__.'/../documentos/avisos_propuesta.php';
     } ?>
     <div class="fcr-actions">
+        <?php if ($fcr_correccion !== ''): ?><a class="fcr-button fcr-primary" href="<?= $fcr_escape($fcr_correccion) ?>">Abrir pantalla de cancelación</a><?php endif; ?>
         <?php if ($fcr_ver_evidencias): ?><a class="fcr-button <?= $fcr_accion_principal==='evidencias' ? 'fcr-primary' : '' ?>" href="#fcr-evidencias" data-fcr-open-files>Ver evidencia <span class="fcr-count"><?= count($fcr_archivos) ?></span></a><?php endif; ?>
         <?php if (!empty($fcr_enlaces['revisar'])): ?><a class="fcr-button <?= $fcr_accion_principal==='revisar' ? 'fcr-primary' : '' ?>" href="<?= $fcr_escape($fcr_enlaces['revisar']) ?>"><?= $fcr_sin_revisor && !empty($fcr['puede_configurar']) ? 'Reasignar revisores ↗' : 'Abrir revisión ↗' ?></a><?php endif; ?>
         <?php if ($fcr_puede_reenviar): ?><button type="button" class="fcr-button fcr-primary" data-fcr-request-open="fcr-reenviar-original">Reenviar importes aprobados</button><?php endif; ?>
         <?php if ($fcr_puede_proponer): ?><button type="button" class="fcr-button <?= $fcr_puede_reenviar ? '' : 'fcr-primary' ?>" data-fcr-request-open="fcr-proponer-ajuste">Proponer ajuste</button><?php endif; ?>
         <?php if ($fcr_puede_solicitar): ?><button type="button" class="fcr-button <?= !$fcr_puede_proponer && $fcr_accion_principal==='solicitar' ? 'fcr-primary' : '' ?>" data-fcr-request-open="fcr-solicitar-revision">Solicitar revisión</button><?php endif; ?>
-        <?php if (!empty($fcr['puede_configurar']) && !empty($fcr_enlaces['configurar'])): ?><a class="fcr-link" href="<?= $fcr_escape($fcr_enlaces['configurar']) ?>">Configurar proceso</a><?php endif; ?>
+        <?php if (!$fcr_pos_timbrado && !empty($fcr['puede_configurar']) && !empty($fcr_enlaces['configurar'])): ?><a class="fcr-link" href="<?= $fcr_escape($fcr_enlaces['configurar']) ?>">Configurar proceso</a><?php endif; ?>
     </div>
-    <p class="fcr-policy"><?= $fcr_escape($fcr_politicas[$fcr['politica_origen'] ?? 'conservar'] ?? $fcr_politicas['conservar']) ?> Las decisiones y sus adjuntos se conservan por revisión.</p>
+    <p class="fcr-policy"><?php if (!$fcr_pos_timbrado): ?><?= $fcr_escape($fcr_politicas[$fcr['politica_origen'] ?? 'conservar'] ?? $fcr_politicas['conservar']) ?> <?php endif; ?>Las decisiones y sus adjuntos se conservan por revisión.</p>
     <?php if (is_array($fcr['adenda'] ?? null) && !empty($fcr['adenda'])): ?><details class="fcr-changes"><summary>Rectificación documentada registrada</summary><p><?= $fcr_escape($fcr['adenda']['motivo'] ?? '') ?></p><?php if (!empty($fcr['adenda']['fecha'])): ?><small><?= $fcr_escape($fcr['adenda']['fecha']) ?></small><?php endif; ?><p>Este registro conserva el antecedente; no sustituye la aprobación de la factura actual.</p></details><?php endif; ?>
-    <p class="fcr-unsaved" data-fcr-unsaved role="status" hidden>Hay cambios que pueden afectar el cobro. Guarda los datos y recarga la revisión antes de timbrar; solo se revisa la información guardada.</p>
+    <?php if (!$fcr_pos_timbrado): ?><p class="fcr-unsaved" data-fcr-unsaved role="status" hidden>Hay cambios que pueden afectar el cobro. Guarda los datos y recarga la revisión antes de timbrar; solo se revisa la información guardada.</p><?php endif; ?>
     <?php if (!empty($fcr['cambios']) && is_array($fcr['cambios'])): ?><details class="fcr-changes" <?= $fcr_necesita_revision ? 'open' : '' ?>><summary>Qué cambió desde la versión revisada <span><?= count($fcr['cambios']) ?></span></summary><ul><?php foreach ($fcr['cambios'] as $fcr_cambio): ?><li><strong><?= $fcr_escape(is_array($fcr_cambio) ? ($fcr_cambio['etiqueta'] ?? $fcr_cambio['titulo'] ?? $fcr_cambio['campo'] ?? 'Datos de cobro modificados') : $fcr_cambio) ?></strong><?php if (is_array($fcr_cambio) && is_scalar($fcr_cambio['anterior'] ?? null) && is_scalar($fcr_cambio['actual'] ?? null)): ?><span class="fcr-change-values">Antes: <?= $fcr_escape($fcr_cambio['anterior']) ?> <span aria-hidden="true">→</span> Ahora: <?= $fcr_escape($fcr_cambio['actual']) ?></span><?php endif; ?></li><?php endforeach; ?></ul><p>Comprueba estos cambios y el estado de la revisión antes de continuar. La política de emisión determina los requisitos aplicables.</p></details><?php endif; ?>
     <?php if ($fcr_propuesta): ?>
     <details class="fcr-changes" open>
@@ -85,7 +98,7 @@ $fcr_politicas = ['conservar'=>'Los cambios se revisan en la factura. La prefact
         <input type="hidden" name="csrf" value="<?= $fcr_escape($fcr['csrf'] ?? '') ?>"><input type="hidden" name="op" value="enviar"><input type="hidden" name="factura_id" value="<?= (int)($fcr['factura_id'] ?? 0) ?>"><input type="hidden" name="revision_prefactura" value="<?= (int)($fcr['revision_prefactura'] ?? 0) ?>">
         <label>¿Qué debe revisar el responsable?<textarea name="motivo" minlength="20" maxlength="500" required rows="3" placeholder="Explica el cambio y el respaldo que debe comprobar…"></textarea></label><p>Al enviarla se conserva una copia de los datos guardados. No modifica la prefactura ni timbra la factura.</p><button type="submit" class="fcr-button fcr-primary">Enviar a revisión</button><p role="status" data-fcr-submit-status></p>
     </form></details><?php endif; ?>
-    <?php if (!empty($fcr['puede_adenda']) && !empty($fcr_enlaces['solicitar'])): ?>
+    <?php if (!$fcr_pos_timbrado && !empty($fcr['puede_adenda']) && !empty($fcr_enlaces['solicitar'])): ?>
     <details class="fcr-request fcr-amendment"><summary>Registrar una rectificación documentada</summary><p>La prefactura original se conserva. Esta rectificación registra el cambio en el origen y su justificación; después será necesario solicitar y aprobar una nueva revisión de la factura.</p><form method="post" action="<?= $fcr_escape($fcr_enlaces['solicitar']) ?>" data-fcr-submit>
         <input type="hidden" name="csrf" value="<?= $fcr_escape($fcr['csrf'] ?? '') ?>"><input type="hidden" name="op" value="adenda"><input type="hidden" name="factura_id" value="<?= (int)($fcr['factura_id'] ?? 0) ?>"><input type="hidden" name="revision_prefactura" value="<?= (int)($fcr['revision_prefactura'] ?? 0) ?>">
         <label>Justificación de la rectificación<textarea name="motivo" minlength="20" maxlength="500" required rows="3" placeholder="Explica por qué debe rectificarse el origen…"></textarea></label><button type="submit" class="fcr-button">Registrar rectificación documentada</button><p role="status" data-fcr-submit-status></p>

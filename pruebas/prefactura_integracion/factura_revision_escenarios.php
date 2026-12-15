@@ -1048,6 +1048,105 @@ caso_pf('factura_avisos_atomicidad_con_evento_de_revision',function()use($p){
     }
 });
 
+caso_pf('factura_con_uuid_orienta_correccion_y_bloquea_revision',function()use($p,$insert){
+    configurar_revision_qa();
+    $f=nueva_factura_revision_qa(0,'bloquear_timbrado');
+    $fid=$f['factura_id'];
+    $revisionPF=$f['prefactura']['revision'];
+    configurar_reenvio_original_qa(true);
+    $sid=devolver_propuesta_qa(enviar_propuesta_qa($f))['solicitud']['id'];
+    $servicio=revision_qa();
+    q_pf("UPDATE fc_factura SET etapa='ALTA',folio_fiscal='SIN UUID',fecha_update=fecha_update WHERE id=?",[$fid]);
+    $borrador=$servicio->resumen($fid);
+    check_pf($borrador['pos_timbrado']===false&&$borrador['puede_cancelar']===false
+        &&$borrador['puede_proponer']&&$borrador['puede_reenviar_original'],
+        'Un borrador sin UUID perdió el flujo RF-04 de propuesta y reenvío');
+
+    $folio='00000000-0000-4000-8000-000000010027';
+    $acciones=['cancela'=>null,'cancela_bd'=>null];
+    $selloId=(int)q_pf('SELECT MAX(id)+1 FROM fc_cfdi_sellado')->fetchColumn();
+    $fiscalBorrador=fiscal_pf();
+    $estadoFiscal=static fn()=>[
+        fiscal_pf(),
+        q_pf('SELECT * FROM fc_timbrado_intento ORDER BY factura_id')->fetchAll(PDO::FETCH_ASSOC),
+    ];
+    $revisionGuardada=static fn()=>[
+        q_pf('SELECT * FROM fc_prefactura_validacion_solicitud ORDER BY id')->fetchAll(PDO::FETCH_ASSOC),
+        q_pf('SELECT * FROM fc_prefactura_validacion_evento ORDER BY id')->fetchAll(PDO::FETCH_ASSOC),
+        q_pf('SELECT * FROM fc_factura_revision_adenda ORDER BY id')->fetchAll(PDO::FETCH_ASSOC),
+    ];
+    $verificaResumen=static function(bool $puedeCancelar)use($fid,$servicio):void {
+        $r=$servicio->resumen($fid);
+        check_pf($r['pos_timbrado']===true&&$r['puede_cancelar']===$puedeCancelar,
+            'La orientación posterior al timbrado desconoce el estado fiscal o los permisos');
+        check_pf(!$r['puede_proponer']&&!$r['puede_reenviar_original']&&!$r['puede_enviar']&&!$r['puede_adenda']
+            &&$r['partidas_propuesta']===[]&&$r['solicitud_devuelta_id']===null&&$r['puede_ver_expediente'],
+            'El resumen ofrece acciones RF-04 o retira la consulta del expediente de la factura con UUID');
+    };
+    try {
+        q_pf('UPDATE fc_factura SET folio_fiscal=?,fecha_update=fecha_update WHERE id=?',[$folio,$fid]);
+        $verificaResumen(false);
+        foreach(array_keys($acciones) as $accion){
+            $id=(int)q_pf('SELECT MAX(id)+1 FROM adm_accion')->fetchColumn();
+            $codigo='QA-FR-'.$accion;
+            clonar_validacion_pf('adm_accion',3,$id,['descripcion'=>$accion,'codigo'=>$codigo,'codigo_bis'=>$codigo,
+                'alias'=>$codigo,'descripcion_select'=>$codigo]);
+            $acciones[$accion]=$id;
+            q_pf('INSERT INTO adm_accion_grupo(adm_accion_id,adm_grupo_id,codigo,descripcion) VALUES(?,1,?,?)',[$id,$codigo,$accion]);
+            $verificaResumen($accion==='cancela_bd');
+        }
+        $sinPermiso=revision_qa(2)->resumen($fid);
+        check_pf($sinPermiso['pos_timbrado']===true&&!$sinPermiso['puede_cancelar']&&$sinPermiso['puede_ver_expediente'],
+            'El revisor sin permiso de cancelar perdió el expediente o recibió una acción fiscal');
+
+        q_pf("UPDATE fc_factura SET etapa='TIMBRADO',fecha_update=fecha_update WHERE id=?",[$fid]);
+        $verificaResumen(true);
+        q_pf("UPDATE adm_accion_grupo SET status='inactivo' WHERE adm_accion_id=?",[$acciones['cancela_bd']]);
+        $verificaResumen(false);
+        q_pf("UPDATE adm_accion_grupo SET status='activo' WHERE adm_accion_id=?",[$acciones['cancela_bd']]);
+        q_pf("UPDATE fc_factura SET folio_fiscal='SIN UUID',fecha_update=fecha_update WHERE id=?",[$fid]);
+        $verificaResumen(false);
+        q_pf("UPDATE fc_factura SET etapa='CANCELADO',folio_fiscal=?,fecha_update=fecha_update WHERE id=?",[$folio,$fid]);
+        $verificaResumen(false);
+
+        q_pf("UPDATE fc_factura SET etapa='ALTA',fecha_update=fecha_update WHERE id=?",[$fid]);
+        $antesFiscal=$estadoFiscal();
+        $antesRevision=$revisionGuardada();
+        rechaza_pf(fn()=>enviar_propuesta_qa($f),'El servidor admitió una propuesta para una factura con UUID');
+        rechaza_pf(fn()=>reenviar_original_qa($f,$sid),'El servidor admitió un reenvío para una factura con UUID');
+        rechaza_pf(fn()=>$servicio->enviar($fid,$revisionPF),'El servidor admitió una revisión ordinaria para una factura con UUID');
+        check_pf($estadoFiscal()===$antesFiscal&&$revisionGuardada()===$antesRevision&&!$p->inTransaction(),
+            'Los rechazos escribieron en la factura, su expediente o sus registros fiscales');
+
+        configurar_revision_qa('adenda');
+        $antesRevision=$revisionGuardada();
+        $verificaResumen(true);
+        rechaza_pf(fn()=>$servicio->autorizar_adenda($fid,$revisionPF,'Rectificación documentada de prueba sin emisión fiscal.'),
+            'El servidor admitió una adenda para una factura con UUID');
+        check_pf($estadoFiscal()===$antesFiscal&&$revisionGuardada()===$antesRevision&&!$p->inTransaction(),
+            'La adenda rechazada escribió en la factura, su expediente o sus registros fiscales');
+
+        configurar_reenvio_original_qa(true);
+        q_pf("UPDATE fc_factura SET folio_fiscal='SIN UUID',fecha_update=fecha_update WHERE id=?",[$fid]);
+        $insert('fc_cfdi_sellado',['id'=>$selloId,'fc_factura_id'=>$fid,'uuid'=>$folio]);
+        $antesFiscal=$estadoFiscal();
+        $antesRevision=$revisionGuardada();
+        $verificaResumen(false);
+        rechaza_pf(fn()=>enviar_propuesta_qa($f),'El servidor admitió una propuesta con UUID sólo en el registro de sellado');
+        check_pf($estadoFiscal()===$antesFiscal&&$revisionGuardada()===$antesRevision&&!$p->inTransaction(),
+            'La inconsistencia de sellado o el rechazo alteraron los datos de la factura o su expediente');
+    } finally {
+        q_pf("UPDATE fc_factura SET etapa='ALTA',folio_fiscal='SIN UUID',fecha_update=fecha_update WHERE id=?",[$fid]);
+        q_pf('DELETE FROM fc_cfdi_sellado WHERE id=?',[$selloId]);
+        foreach(array_filter($acciones) as $id){
+            q_pf('DELETE FROM adm_accion_grupo WHERE adm_accion_id=?',[$id]);
+            q_pf('DELETE FROM adm_accion WHERE id=?',[$id]);
+        }
+        configurar_revision_qa();
+    }
+    check_pf(fiscal_pf()===$fiscalBorrador,'El UUID ficticio alteró los registros fiscales del borrador original');
+});
+
 $clases=$baseline['clases_reales'];
 foreach([_factura_revision::class,_factura_revision_reglas::class,\gamboamartin\facturacion\models\_factura_propuesta::class]as$clase){$f=(new ReflectionClass($clase))->getFileName();check_pf(is_string($f)&&str_starts_with($f,'/var/www/html/facturacion/'),'Clase nueva fuera de aplicación real');$clases[$clase]=['archivo'=>$f,'sha256'=>hash_file('sha256',$f)];}
 echo json_encode(['estado'=>'PASS_PREFACTURA_SQL_CASOS','suite'=>'factura_revision_integracion','baseline_casos'=>count($baseline['casos']),'casos'=>$casos,'aserciones'=>$aserciones,'pac_real'=>false,'clases_reales'=>$clases],JSON_THROW_ON_ERROR);

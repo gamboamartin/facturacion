@@ -20,7 +20,8 @@ class ValidacionesGuiadasUI(unittest.TestCase):
         for mode in ('versions','capture','proposal','versions_reenvio','capture_returned','capture_returned_disabled',
                      'reenvio_pending','reenvio_approved','asignacion_admin','sin_revisor','sin_revisor_consulta',
                      'sin_candidatos','factura_sin_revisor','avisos_asignacion','avisos_reasignacion','avisos_devolucion',
-                     'avisos_prefactura','avisos_factura','avisos_envio_factura'):
+                     'avisos_prefactura','avisos_factura','avisos_envio_factura',
+                     'factura_con_uuid','factura_con_uuid_sin_permiso','factura_con_uuid_cancelada'):
             rendered=subprocess.run(['php',str(HERE/'renderizar_versiones.php'),str(ROOT),mode],capture_output=True)
             self.assertEqual(rendered.returncode,0,rendered.stdout+rendered.stderr)
             self.assertEqual(rendered.stderr,b'')

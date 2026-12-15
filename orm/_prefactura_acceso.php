@@ -55,6 +55,13 @@ final class _prefactura_acceso
         return $out;
     }
 
+    /** El acceso a revisión no concede los permisos del flujo fiscal. */
+    public function puede_cancelar_factura(): bool
+    {
+        $acciones=$this->acciones('fc_factura');
+        return in_array('cancela',$acciones,true) && in_array('cancela_bd',$acciones,true);
+    }
+
     /** Convertir o ligar una prefactura no concede acceso adicional a facturas. */
     public function exigir_factura(string $accion = 'alta_bd'): void
     {

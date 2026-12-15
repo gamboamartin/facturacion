@@ -70,14 +70,29 @@ final class _factura_revision
         $fp=$this->acceso()->permisos_factura();$p=$this->acceso()->permisos();
         $this->exigir($fp['consulta']||$fp['modifica']||$p['procesos_validacion']||$this->puede_expediente($ctx['solicitud']),'No tienes acceso a esta factura.',403);
     }
-    private function es_borrador(int $facturaId,bool $lock=false):bool
+    private function estado_fiscal(int $facturaId, bool $lock=false): array
     {
-        $r=$this->sql('SELECT etapa,status,folio_fiscal FROM fc_factura WHERE id=?'.($lock?' FOR UPDATE':''),[$facturaId])->fetch(PDO::FETCH_ASSOC);
-        return $r&&$r['status']==='activo'&&strtoupper(trim((string)$r['etapa']))==='ALTA'&&in_array(trim((string)$r['folio_fiscal']),['','SIN UUID'],true);
+        $r=$this->sql('SELECT f.etapa,f.status,f.folio_fiscal,
+            EXISTS(SELECT 1 FROM fc_cfdi_sellado s WHERE s.fc_factura_id=f.id) AS tiene_sello
+            FROM fc_factura f WHERE f.id=?'.($lock?' FOR UPDATE':''),[$facturaId])->fetch(PDO::FETCH_ASSOC);
+        $this->exigir((bool)$r,'No existe la factura.',404);
+        $etapa=strtoupper(trim((string)$r['etapa']));
+        $folio=trim((string)$r['folio_fiscal']);
+        $tieneFolio=$folio!=='' && strcasecmp($folio,'SIN UUID')!==0;
+        $activo=$r['status']==='activo';
+        $posTimbrado=$tieneFolio || (bool)$r['tiene_sello'] || in_array($etapa,['TIMBRADO','CANCELADO'],true);
+        return [
+            'borrador'=>$activo && $etapa==='ALTA' && !$posTimbrado,
+            'pos_timbrado'=>$posTimbrado,
+            'cancelada'=>$etapa==='CANCELADO',
+            'admite_cancelacion'=>$activo && $etapa!=='CANCELADO'
+                && preg_match('/\A[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}\z/i',$folio)===1,
+        ];
     }
     private function mutable(array $fc):void
     {
-        $this->exigir($this->es_borrador((int)$fc['documento']['id'],true),'Sólo puede revisarse un borrador activo, sin timbrar.');
+        $estado=$this->estado_fiscal((int)$fc['documento']['id'],true);
+        $this->exigir($estado['borrador'],'Sólo puede revisarse un borrador activo, sin timbrar.');
     }
     private function adenda(array $ctx):?array
     {
@@ -118,20 +133,22 @@ final class _factura_revision
             elseif($permisos['consulta']||$permisos['modifica'])$dto=(new _prefactura_validacion($this->link,$this->usuario))->resumen((int)$p['registro']['id'])['solicitud'];
             else$dto=['solicitud'=>['id'=>(int)$r['id'],'estado'=>$r['estado'],'tipo_documento'=>$r['tipo_documento'],'factura_id'=>$r['factura_id']===null?null:(int)$r['factura_id']],'etapas'=>[]];
         }
-        $adenda=$this->adenda($c);$permisos=$this->acceso()->permisos();$fp=$this->acceso()->permisos_factura();
-        $editable=strtoupper(trim((string)$doc['estado']))==='ALTA'&&($doc['cabecera']['status']??'')==='activo';$origenCompatible=_factura_revision_reglas::comparable($p['captura'],true)===_factura_revision_reglas::comparable($doc);
+        $adenda=$this->adenda($c);$acceso=$this->acceso();$permisos=$acceso->permisos();$fp=$acceso->permisos_factura();
+        $fiscal=$this->estado_fiscal($fid);
+        $editable=$fiscal['borrador'];$origenCompatible=_factura_revision_reglas::comparable($p['captura'],true)===_factura_revision_reglas::comparable($doc);
         $puedeEnviar=$editable&&$permisos['enviar_validacion']&&$fp['modifica'];
         $aprobacionVigente=$modoPropuesta&&$this->aprobacion_vigente($p,$c['factura']);
         $puedeProponer=$puedeEnviar&&$aprobacionVigente&&($r['estado']??null)!=='en_revision';
         $puedeReenviar=$politica['permitir_reenvio_original']&&$puedeProponer
-            &&self::es_propuesta_devuelta($r,$propuesta,$p['registro'],(int)$doc['id'],$hash)
-            &&$this->es_borrador($fid);
+            &&self::es_propuesta_devuelta($r,$propuesta,$p['registro'],(int)$doc['id'],$hash);
         $propuestaPendiente=self::propuesta_impide_edicion($r,$snapshot??[]);
         return['habilitado'=>true,'factura_id'=>$fid,'prefactura'=>['id'=>(int)$p['registro']['id'],'codigo'=>$p['registro']['codigo'],'revision'=>(int)$p['registro']['revision']],
             'control_revision'=>['exigir_prefactura'=>(bool)$politicaGeneral['exigir_prefactura'],'permitir_excepciones'=>(bool)$politicaGeneral['permitir_excepciones'],'modo_proceso'=>$modoProceso,'proteccion_cambios'=>$proteccionCambios],
             'politica'=>$politica,'estado'=>$requiere?'requiere_revision':($r['estado']??'sin_revision'),'cambio_cobro'=>(bool)$cambio,'verificacion_origen_pendiente'=>(bool)$verificacionOrigen,'huella_cobro'=>$hash,'solicitud'=>$dto,
             'puede_enviar'=>$puedeEnviar&&!$aprobacionVigente&&!$propuestaPendiente,
             'puede_proponer'=>$puedeProponer,'propuesta'=>$propuesta,
+            'pos_timbrado'=>$fiscal['pos_timbrado'],'cancelada'=>$fiscal['cancelada'],
+            'puede_cancelar'=>$fiscal['admite_cancelacion']&&$acceso->puede_cancelar_factura(),
             'sin_revisor'=>$dto['sin_revisor']??($r&&(new _prefactura_validacion($this->link,$this->usuario))->sin_revisor($r)),
             'puede_reenviar_original'=>$puedeReenviar,'solicitud_devuelta_id'=>$puedeReenviar?(int)$r['id']:null,
             'edicion_partidas_bloqueada'=>($modoPropuesta&&$aprobada)||$propuestaPendiente,

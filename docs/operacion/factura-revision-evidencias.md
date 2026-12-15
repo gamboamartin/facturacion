@@ -19,6 +19,12 @@ Con **Permitir reenviar los valores aprobados después de una devolución** habi
 
 Si falta un revisor habilitado, la propuesta queda pendiente de asignación y conserva el bloqueo. Una persona con acceso a **Procesos de revisión** puede ubicarla en **Revisores**, abrir el expediente y asignar un suplente con permisos vigentes y un motivo. En una etapa que exige a todos, se reemplazan los cupos faltantes y se conservan las decisiones ya registradas. La reasignación no completa la aprobación.
 
+## Facturas con evidencia de timbrado
+
+En **Evidencias y aprobación**, la factura vinculada con folio fiscal, sello registrado o etapa posterior al timbrado muestra **Corrección fiscal**. Si tienes los permisos vigentes para abrir y confirmar la cancelación y la factura tiene un UUID válido en su folio fiscal, puedes abrir el formulario de cancelación de esa factura. Abrirlo solo permite consultar el comprobante y seleccionar un motivo. Cuando la factura ya está cancelada, consulta el expediente y el comprobante sustituto, si corresponde.
+
+Si hay un sello pero el folio fiscal carece de un UUID válido, la tarjeta remite a una persona autorizada para revisar el comprobante. La corrección posterior usa el procedimiento de cancelación y sustitución de Facturación. Las propuestas, reenvíos y nuevas revisiones de RF-04 se reservan para borradores.
+
 ## Avisos de propuestas
 
 En **Procesos de revisión → Diseñar proceso**, configura por separado los avisos **Al asignar**, **Al reasignar** y **Al devolver**. Empiezan desactivados. Guarda y activa la versión para aplicar las reglas a las nuevas propuestas. Cada expediente conserva su versión al enviarse.

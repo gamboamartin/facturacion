@@ -299,5 +299,35 @@ const {chromium}=require('/home/em3/.cache/codex-runtimes/codex-primary-runtime/
  assert(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1));
  pass('avisos_abren_solicitud_o_factura_sin_duplicar');
 
+ const panelUuid=page.locator('#fc-revision-documental');
+ const enlaceCorreccion=panelUuid.getByRole('link',{name:'Abrir pantalla de cancelación',exact:true});
+ for(const modo of ['factura_con_uuid','factura_con_uuid_sin_permiso','factura_con_uuid_cancelada']){
+  await page.goto('http://validaciones.test/index.php?fixture='+modo);
+  const cancelada = modo==='factura_con_uuid_cancelada';
+  assert.equal(await panelUuid.locator('[data-fcr-status]').innerText(),cancelada?'Cancelada':'Corrección fiscal');
+  assert.match(await panelUuid.locator('.fcr-guidance').innerText(),/corrección posterior al timbrado/);
+  assert.equal(await panelUuid.getByRole('button',{name:/Proponer ajuste|Reenviar importes|Solicitar revisión/}).count(),0);
+  assert.equal(await panelUuid.locator('form,[data-fcr-request],.fcr-amendment').count(),0);
+  assert(await panelUuid.getByRole('link',{name:/Abrir revisión/}).isVisible());
+  await panelUuid.getByRole('link',{name:/Ver evidencia/}).click();
+  assert(await panelUuid.getByRole('link',{name:/Abrir expediente completo/}).isVisible());
+  assert.equal(await enlaceCorreccion.count(),modo==='factura_con_uuid'?1:0);
+  if(modo==='factura_con_uuid_sin_permiso')assert.match(await panelUuid.locator('.fcr-guidance').innerText(),/persona autorizada/);
+  if(cancelada)assert.match(await panelUuid.locator('.fcr-guidance').innerText(),/comprobante sustituto/);
+ }
+ await page.setViewportSize({width:390,height:900});
+ await page.goto('http://validaciones.test/index.php?fixture=factura_con_uuid');
+ assert(await enlaceCorreccion.isVisible());
+ assert(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1));
+ const esPantallaDeCancelacion = url => url.hostname==='validaciones.test'
+  && url.searchParams.get('seccion')==='fc_factura' && url.searchParams.get('accion')==='cancela';
+ await page.route(esPantallaDeCancelacion,route=>route.fulfill({body:'Pantalla de cancelación simulada'}));
+ const llegada=page.waitForRequest(request=>esPantallaDeCancelacion(new URL(request.url())));
+ await enlaceCorreccion.click();
+ const solicitudCorreccion=await llegada;
+ assert.equal(solicitudCorreccion.method(),'GET');
+ assert.equal(new URL(solicitudCorreccion.url()).searchParams.get('registro_id'),'49');
+ pass('factura_con_uuid_orienta_a_correccion_segun_permiso');
+
  assert.deepEqual(errors,[]);assert.equal(external,0);const report={estado:'PASS_VALIDACIONES_UX',casos:cases,solicitudes_externas:external,errores_javascript:errors};fs.writeFileSync(path.join(out,'resultado.json'),JSON.stringify(report,null,2));console.log(JSON.stringify(report));await browser.close();
 })().catch(error=>{console.error(error);process.exit(1);});
