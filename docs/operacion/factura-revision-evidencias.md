@@ -3,16 +3,23 @@
 ## Para quien prepara la factura
 
 1. Abre la factura vinculada con una prefactura. La tarjeta **Revisión y evidencias** muestra su estado.
-2. Guarda primero los cambios en la cabecera y en los conceptos. La revisión siempre captura los datos guardados, nunca un formulario pendiente.
+2. Si la política exige una propuesta de ajuste para la factura aprobada, sigue el flujo de propuesta por partida de la sección siguiente. Para las demás modalidades, guarda primero los cambios en la cabecera y en los conceptos.
 3. Abre **Ver evidencias** para distinguir los soportes del origen y los de las revisiones de factura. Los archivos anteriores son antecedentes; no sustituyen el mínimo de la nueva etapa.
 4. Si cambió el cobro, pulsa **Solicitar revisión**, explica el motivo y confirma. Se conserva la solicitud anterior en el historial.
 5. Espera la aprobación de los responsables. La emisión manual y el timbrado masivo comprueban la versión aprobada antes de contactar al PAC.
+
+## Propuesta de ajuste por partida
+
+1. En **Revisión y evidencias**, abre **Capturar una propuesta de ajuste** en el borrador vinculado. Ajusta la cantidad, el precio unitario o el descuento de las partidas existentes y registra el motivo.
+2. Envía la propuesta para revisión. La factura conserva los importes aprobados. El expediente muestra el valor anterior, el propuesto y la diferencia por partida, junto con los totales calculados por Facturación.
+3. El responsable abre el expediente en **Mis validaciones**, comprueba la comparación, reúne las evidencias exigidas por el proceso y registra su decisión.
+4. La aprobación final incorpora los valores propuestos a la factura y habilita la comprobación de esa versión para emitir. Si la propuesta se devuelve o se rechaza, se conservan los importes anteriores.
 
 Una factura sin prefactura vinculada conserva su procedimiento habitual. Las políticas generales o los procesos restrictivos existentes siguen aplicando.
 
 ## Para quien aprueba
 
-En **Mis revisiones**, abre la solicitud asignada. El encabezado distingue una revisión de prefactura de la revisión de una factura vinculada.
+En **Mis validaciones**, abre la solicitud asignada. El encabezado distingue una revisión de prefactura de la revisión de una factura vinculada.
 
 - Comprueba cliente, conceptos, impuestos, forma de pago e importes de la copia registrada.
 - Busca y filtra los adjuntos por origen. Fotos y PDF se abren en un visor privado con navegación y descarga. Word, Excel y correos se descargan para abrirlos en su aplicación; no se envían a visores externos.
@@ -30,6 +37,7 @@ En **Prefacturas → Procesos de revisión → Política de emisión**, el bloqu
 | Revisar cambios en la factura | Conserva la prefactura original y revisa la factura modificada. |
 | Exigir coincidencia con la prefactura | Requiere corregir el cobro de la factura para que coincida con el origen antes de enviarla a revisión. No permite una adenda para omitir esta regla. |
 | Exigir rectificación documentada | Un administrador registra el motivo y una copia de la rectificación. Después se solicita y aprueba otra revisión. El origen histórico no se sobrescribe. |
+| Exigir una propuesta de ajuste por partida | Aplica el flujo de propuesta separada a los borradores vinculados con una aprobación previa. Usa los responsables, las reglas y las evidencias del proceso de revisión. |
 
 **Exigir nueva revisión tras cambios de cobro** activa la protección posterior a una aprobación también para procesos informativos. Desactivarla no elimina las restricciones de los procesos o de la política general. Guardar configuración requiere su revisión vigente: si otra persona la modifica, debe recargarse antes de guardar.
 

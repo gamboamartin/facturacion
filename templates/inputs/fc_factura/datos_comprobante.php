@@ -20,6 +20,9 @@ if ($fcEsModificacion) {
         'subtotal' => 'importe', 'descuento' => 'importe', 'impuestos_trasladados' => 'importe',
         'impuestos_retenidos' => 'importe', 'total' => 'total']];
 }
+if ($fcEdicionPartidasBloqueada ?? false) {
+    unset($fcSecciones['pago'][2]['observaciones']);
+}
 $fcPaso = 0;
 foreach ($fcSecciones as $fcClave => [$fcTitulo, $fcAyuda, $fcCampos]):
     $fcPaso++;

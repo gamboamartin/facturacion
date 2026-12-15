@@ -375,6 +375,28 @@ final class _timbrado_guardia
         }
     }
 
+    /** La validación ya mantiene sus locks de BD mientras revisa o escribe el borrador. */
+    public function exigir_ajuste_disponible(int $id): void
+    {
+        if (!$this->link->inTransaction()) {
+            throw new RuntimeException('La comprobación del ajuste requiere una transacción.');
+        }
+        $base=$this->consulta('SELECT DATABASE()')->fetchColumn();
+        if (!is_string($base)||$base===''||(int)$this->consulta(
+            'SELECT IS_FREE_LOCK(?)', [$this->nombre_bloqueo($base,$id)]
+        )->fetchColumn()!==1) {
+            throw new RuntimeException('La factura tiene un timbrado en curso. Consulta su estado antes de ajustar.',409);
+        }
+
+        $existe=$this->consulta("SELECT 1 FROM information_schema.TABLES WHERE TABLE_SCHEMA=DATABASE() AND TABLE_NAME='fc_timbrado_intento'")->fetchColumn();
+        if ($existe) {
+            $estado=$this->consulta('SELECT estado FROM fc_timbrado_intento WHERE factura_id=? FOR UPDATE',[$id])->fetchColumn();
+            if ($estado!==false&&!in_array($estado,['preparando','rechazado'],true)) {
+                throw new RuntimeException('La factura tiene un intento de timbrado que requiere revisión antes de ajustar.',409);
+            }
+        }
+    }
+
     private function nombre_bloqueo(string $base, int $id): string
     {
         return 'fc_timbra_'.substr(hash('sha256', $base.':'.$id), 0, 52);

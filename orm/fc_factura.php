@@ -208,6 +208,18 @@ class fc_factura extends _transacciones_fc
     public function modifica_bd(array $registro, int $id, bool $reactiva = false,
                                 bool $verifica_permite_transaccion = true): array|stdClass
     {
+        $cobro = [..._prefactura::CABECERA_IDS,'fecha','exportacion','global_periodicidad','global_meses',
+            'global_anio','com_tipo_producto_id','sub_total_base','sub_total','total_descuento','total_traslados',
+            'total_retenciones','total'];
+        if (array_intersect($cobro,array_keys($registro)) === []) {
+            return $this->modifica_factura($registro,$id,$reactiva,$verifica_permite_transaccion);
+        }
+        return _factura_propuesta::editar($this->link, fn(): array => [$id],
+            fn(): array|stdClass => $this->modifica_factura($registro,$id,$reactiva,$verifica_permite_transaccion), $this->error);
+    }
+
+    private function modifica_factura(array $registro, int $id, bool $reactiva, bool $verifica_permite_transaccion): array|stdClass
+    {
         if (array_intersect(['global_periodicidad', 'global_meses', 'global_anio'], array_keys($registro)) !== []) {
             $registro = (new _informacion_global())->normaliza_registro($registro);
             if (errores::$error) {

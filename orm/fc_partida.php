@@ -40,6 +40,13 @@ class fc_partida extends _partida
 
     public function alta_bd(array $keys_integra_ds = array('codigo', 'descripcion')): array|stdClass
     {
+        return _factura_propuesta::editar($this->link,
+            fn(): array => [(int)($this->registro['fc_factura_id'] ?? 0)],
+            fn(): array|stdClass => $this->alta_partida($keys_integra_ds), $this->error);
+    }
+
+    private function alta_partida(array $keys_integra_ds): array|stdClass
+    {
         $this->modelo_entidad = new fc_factura(link: $this->link);
         $this->modelo_retencion = new fc_retenido(link: $this->link);
         $this->modelo_traslado = new fc_traslado(link: $this->link);
@@ -55,6 +62,13 @@ class fc_partida extends _partida
 
     public function elimina_bd(int $id): array|stdClass
     {
+        return _factura_propuesta::editar($this->link,
+            fn(): array => [_factura_propuesta::factura_partida($this->link,$id)],
+            fn(): array|stdClass => $this->elimina_partida($id), $this->error);
+    }
+
+    private function elimina_partida(int $id): array|stdClass
+    {
         $this->modelo_entidad = new fc_factura(link: $this->link);
         $this->modelo_retencion = new fc_retenido(link: $this->link);
         $this->modelo_traslado = new fc_traslado(link: $this->link);
@@ -69,6 +83,13 @@ class fc_partida extends _partida
     }
 
     public function modifica_bd(array $registro, int $id, bool $reactiva = false, array $keys_integra_ds = array('codigo', 'descripcion')): array|stdClass
+    {
+        return _factura_propuesta::editar($this->link,
+            fn(): array => [_factura_propuesta::factura_partida($this->link,$id),(int)($registro['fc_factura_id'] ?? 0)],
+            fn(): array|stdClass => $this->modifica_partida($registro,$id,$reactiva,$keys_integra_ds), $this->error);
+    }
+
+    private function modifica_partida(array $registro, int $id, bool $reactiva, array $keys_integra_ds): array|stdClass
     {
         $this->modelo_entidad = new fc_factura(link: $this->link);
         $this->modelo_traslado = new fc_traslado(link: $this->link);

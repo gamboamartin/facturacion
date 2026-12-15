@@ -48,6 +48,8 @@ final class _prefactura_baja_factura
         }
         $invocada = false;
         try {
+            // Mantiene el mismo orden de bloqueo de la edición de partidas.
+            (new _prefactura_validacion($this->link))->bloquear_operacion_documento();
             // La vinculación toma el mismo bloqueo: no puede aparecer entre la revisión y la baja.
             $q = $this->link->prepare('SELECT id FROM fc_factura WHERE id=? FOR UPDATE');
             if (!$q || !$q->execute([$facturaId])) {

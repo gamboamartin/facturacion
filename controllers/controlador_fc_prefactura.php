@@ -288,6 +288,16 @@ final class controlador_fc_prefactura extends controler
                         $_SESSION['fc_prefactura_exito']='Rectificación registrada con evidencia. Aún se necesita solicitar y aprobar la revisión de esta factura.';
                         header('Location: '.($this->url_factura_vinculada($fid) ?: $this->url_prefactura('mis_validaciones')),true,303); exit;
                     }
+                    if ($op==='proponer_ajuste') {
+                        $huella=$_POST['huella_cobro']??null;
+                        $partidas=$_POST['partidas']??null;
+                        if (!is_string($huella)||!is_array($partidas)) {
+                            throw new InvalidArgumentException('Completa los valores de la propuesta de ajuste.');
+                        }
+                        $resultado=$revisionFactura->proponer($fid,$revisionPf,$motivo,$huella,$partidas);
+                        $_SESSION['fc_prefactura_exito']='Propuesta enviada a revisión.';
+                        header('Location: '.($this->url_factura_vinculada($fid) ?: $this->url_prefactura('mis_validaciones')),true,303); exit;
+                    }
                     if ($op!=='enviar') { throw new InvalidArgumentException('Selecciona una operación válida.'); }
                     $resultado=$revisionFactura->enviar($fid,$revisionPf,$motivo);
                 } else {

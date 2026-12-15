@@ -55,7 +55,8 @@ const {chromium}=require('/home/em3/.cache/codex-runtimes/codex-primary-runtime/
  assert.equal(await saveButton.innerText(),'Guardar inactivo');await activeFlag.check();assert.equal(await saveButton.innerText(),'Guardar y activar');await activeFlag.uncheck();assert.equal(await saveButton.innerText(),'Guardar inactivo');pass('checklist_responsables_sin_permiso_y_guardado_explicito');
  await open('versions','#pv-config-politica');
  const originOptions=page.locator('[name=politica_origen]'),originForm=page.locator('form').filter({has:originOptions.first()});
- assert.equal(await originOptions.count(),3);
+ // RF04 añade una política sin quitar las tres opciones existentes.
+ assert.deepEqual(await originOptions.evaluateAll(options=>options.map(option=>option.value)),['conservar','coincidir','adenda','propuesta']);
  for(const width of [1440,390]){
   await page.setViewportSize({width,height:900});
   for(const rootFont of ['10px','16px']){
@@ -69,12 +70,39 @@ const {chromium}=require('/home/em3/.cache/codex-runtimes/codex-primary-runtime/
   }
   await page.screenshot({path:path.join(out,'politica-'+width+'.png'),fullPage:true});
  }
- for(const value of ['coincidir','adenda','conservar']){await page.locator('[name=politica_origen][value='+value+']').check();assert.equal(await originForm.evaluate(form=>new FormData(form).get('politica_origen')),value);}
+ for(const value of ['coincidir','adenda','propuesta','conservar']){await page.locator('[name=politica_origen][value='+value+']').check();assert.equal(await originForm.evaluate(form=>new FormData(form).get('politica_origen')),value);}
  assert.equal(await originForm.locator('[name=revisar_cambios]').isChecked(),false);assert.equal(await originForm.locator('[name=revision_configuracion]').inputValue(),'7');
  await page.locator('[name=politica_origen][value=conservar]').focus();await page.keyboard.press('ArrowDown');assert.equal(await page.locator('[name=politica_origen][value=coincidir]').isChecked(),true);
  pass('politica_origen_radios_compactos_sin_desbordamiento_y_configuracion_conservada');
  await page.evaluate(()=>document.documentElement.style.fontSize='');
  await page.setViewportSize({width:390,height:844});for(const id of ['pv-config-catalogo','pv-config-editor','pv-config-politica','pv-config-revisores']){await open('admin','#'+id);assert(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1),id);}
  for(const mode of ['review','readonly','inbox']){await open(mode);assert(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1),mode);}pass('configuracion_y_revision_operables_a_390_pixeles');
+ await page.goto('http://validaciones.test/index.php?fixture=capture');
+ await page.waitForFunction(()=>document.querySelector('[data-fcr-panel]')?.dataset.fcrReady==='1');
+ await page.getByRole('button',{name:'Proponer ajuste',exact:true}).click();
+ const proposalForm=page.locator('[data-fcr-proposal]');
+ const adjustment=proposalForm.locator('[data-fcr-proposal-line]').first();
+ await adjustment.getByRole('checkbox',{name:'Ajustar esta partida'}).check();
+ await adjustment.locator('[name="partidas[57][cantidad]"]').fill('2');
+ assert((await adjustment.locator('output').innerText()).includes('+100.00'));
+ await proposalForm.locator('[name=motivo]').fill('Evidencia ficticia de la cantidad ajustada');
+ await page.evaluate(()=>document.querySelector('[data-fcr-proposal]').addEventListener('submit',event=>{
+  event.preventDefault();
+  window.propuestaEnviada=Object.fromEntries(new FormData(event.target));
+ }));
+ assert(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1),'La captura de ajustes desborda la pantalla');
+ await proposalForm.getByRole('button',{name:'Enviar propuesta a revisión'}).click();
+ assert.deepEqual(await page.evaluate(()=>window.propuestaEnviada),{
+  csrf:'a'.repeat(64),op:'proponer_ajuste',factura_id:'49',revision_prefactura:'7',huella_cobro:'b'.repeat(64),
+  'partidas[57][cantidad]':'2','partidas[57][valor_unitario]':'100.000000','partidas[57][descuento]':'0.000000',
+  motivo:'Evidencia ficticia de la cantidad ajustada'
+ });
+ await open('proposal');
+ const proposalComparison=page.locator('#pv-review-proposal');
+ const totalRow=proposalComparison.getByRole('table',{name:'Cambios propuestos por partida'}).getByRole('row').filter({hasText:'Total con impuestos'});
+ assert.deepEqual(await totalRow.getByRole('cell').allTextContents(),['116.00','232.00','116.00']);
+ assert((await proposalComparison.innerText()).includes('Evidencia ficticia de la cantidad ajustada'));
+ assert(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1),'La revisión del ajuste desborda la pantalla');
+ pass('propuesta_se_envia_separada_y_muestra_diferencias');
  assert.deepEqual(errors,[]);assert.equal(external,0);const report={estado:'PASS_VALIDACIONES_UX',casos:cases,solicitudes_externas:external,errores_javascript:errors};fs.writeFileSync(path.join(out,'resultado.json'),JSON.stringify(report,null,2));console.log(JSON.stringify(report));await browser.close();
 })().catch(error=>{console.error(error);process.exit(1);});

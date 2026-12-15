@@ -24,12 +24,17 @@ $fcEditorEscape = static fn ($valor): string => htmlspecialchars((string)$valor,
         <div class="fc-editor-overview-total"><span class="fc-editor-eyebrow">TOTAL DE LA FACTURA</span><strong id="fc-summary-total">—</strong>
             <span id="fc-summary-count" class="fc-editor-muted">Conceptos de la factura</span></div>
     </section>
-    <?php include __DIR__ . '/../../templates/fc_factura/revision_documental.php'; ?>
+    <?php
+    include __DIR__ . '/../../templates/fc_factura/revision_documental.php';
+    $fcEdicionPartidasBloqueada = ($fcr['edicion_partidas_bloqueada'] ?? false) === true;
+    ?>
     <p id="fc-editor-status" class="fc-editor-feedback" role="status" aria-live="polite" hidden></p>
+    <?php if (!$fcEdicionPartidasBloqueada): ?>
     <div id="fc-header-dirty" class="fc-editor-notice" role="status" hidden>
         <strong>Tienes cambios en los datos de la factura.</strong> Guárdalos antes de continuar.
         <button type="submit" form="fc-header-form" class="btn btn-success">Guardar cambios</button>
     </div>
+    <?php endif; ?>
 
     <details id="fc-document-details" class="fc-editor-disclosure" open>
         <summary><span class="fc-editor-section-icon" aria-hidden="true">01</span><span><strong>Datos de la factura</strong>
@@ -40,10 +45,24 @@ $fcEditorEscape = static fn ($valor): string => htmlspecialchars((string)$valor,
                     <?php include (new views())->ruta_templates . "head/title.php"; ?>
                     <?php include (new views())->ruta_templates . "head/subtitulo.php"; ?>
                     <?php include (new views())->ruta_templates . "mensajes.php"; ?>
+                    <?php if ($fcEdicionPartidasBloqueada): ?>
+                    <p class="fc-editor-inline-help">Los datos fiscales aprobados están protegidos. Puedes guardar las observaciones.</p>
+                    <fieldset disabled>
+                    <?php endif; ?>
                     <?php $fcEsModificacion = true; include __DIR__ . '/../../templates/inputs/fc_factura/datos_comprobante.php'; ?>
                     <?php include __DIR__ . '/../../templates/inputs/fc_factura/informacion_global.php'; ?>
+                    <?php if ($fcEdicionPartidasBloqueada): ?>
+                    </fieldset>
+                    <?php if (!empty($controlador->inputs->observaciones)): ?>
+                    <div class="fc-editor-save">
+                        <?= $controlador->inputs->observaciones ?>
+                        <button type="submit" class="btn btn-success">Guardar observaciones</button>
+                    </div>
+                    <?php endif; ?>
+                    <?php else: ?>
                     <div class="fc-editor-save"><p>Guarda aquí los cambios de cliente, pago o información fiscal.</p>
                         <button type="submit" class="btn btn-success">Guardar cambios</button></div>
+                    <?php endif; ?>
                 </form>
             </div>
         </div>
@@ -52,13 +71,18 @@ $fcEditorEscape = static fn ($valor): string => htmlspecialchars((string)$valor,
     <section class="fc-editor-lines" aria-labelledby="fc-lines-title">
         <div class="fc-editor-section-heading"><div><span class="fc-editor-eyebrow">02 · CONCEPTOS</span>
             <h2 id="fc-lines-title">¿Qué vas a facturar? <span id="fc-partida-count" class="fc-editor-count"><?php echo count($controlador->partidas->registros); ?></span></h2>
-            <p>Agrega productos o servicios. Puedes editar la descripción y los importes de cada concepto.</p></div>
-            <button type="button" class="btn btn-success" data-fc-open-partida hidden><span aria-hidden="true">＋</span> Agregar concepto</button></div>
+            <p><?= $fcEdicionPartidasBloqueada ? 'Los ajustes de cantidad, precio y descuento se tramitan desde Evidencias y aprobación.' : 'Agrega productos o servicios. Puedes editar la descripción y los importes de cada concepto.' ?></p></div>
+            <?php if (!$fcEdicionPartidasBloqueada): ?>
+                <button type="button" class="btn btn-success" data-fc-open-partida hidden><span aria-hidden="true">＋</span> Agregar concepto</button>
+            <?php endif; ?>
+        </div>
+        <?php if (!$fcEdicionPartidasBloqueada): ?>
         <div class="fc-editor-empty" id="fc-lines-empty"<?php echo count($controlador->partidas->registros) > 0 ? ' hidden' : ''; ?>>
             <span class="fc-editor-empty-icon" aria-hidden="true">＋</span><strong>Tu factura comienza con un concepto</strong>
             <p>Selecciona un producto, ajusta su descripción e indica la cantidad.</p>
             <button type="button" class="btn btn-success" data-fc-open-partida hidden>Agregar el primer concepto</button>
         </div>
+        <?php endif; ?>
         <div class="table table-responsive" id="row-partida">
             <?php foreach ($controlador->partidas->registros as $partida) { ?>
 
@@ -68,7 +92,7 @@ $fcEditorEscape = static fn ($valor): string => htmlspecialchars((string)$valor,
                         <td colspan='5' class="td_fc_partida_descripcion"
                             data-fc_partida_factura_id="<?php echo $fcEditorEscape($partida['fc_partida_id']); ?>">
                             <input type="text" class="form-control form-control-sm fc_partida_descripcion"
-                                   name="descripcion"
+                                   name="descripcion" <?= $fcEdicionPartidasBloqueada ? 'readonly' : '' ?>
                                    value="<?php echo $fcEditorEscape($partida['fc_partida_descripcion']); ?>"/>
                         </td>
                     </tr>
@@ -90,11 +114,11 @@ $fcEditorEscape = static fn ($valor): string => htmlspecialchars((string)$valor,
                     <tr class="tr_data_partida">
                         <td class="td_fc_partida_cantidad">
                             <input type="text" class="form-control form-control-sm fc_partida_cantidad"
-                                   name="cantidad" value="<?php echo $fcEditorEscape($partida['fc_partida_cantidad']); ?>"/>
+                                   name="cantidad" <?= $fcEdicionPartidasBloqueada ? 'readonly' : '' ?> value="<?php echo $fcEditorEscape($partida['fc_partida_cantidad']); ?>"/>
                         </td>
                         <td class="td_fc_partida_valor_unitario">
                             <input type="text" class="form-control form-control-sm fc_partida_valor_unitario"
-                                   name="valor_unitario"
+                                   name="valor_unitario" <?= $fcEdicionPartidasBloqueada ? 'readonly' : '' ?>
                                    value="<?php echo $fcEditorEscape($partida['fc_partida_valor_unitario']); ?>"/>
                         </td>
                         <td class="td_fc_partida_sub_total_base">
@@ -103,7 +127,7 @@ $fcEditorEscape = static fn ($valor): string => htmlspecialchars((string)$valor,
                         </td>
                         <td class="td_fc_partida_descuento">
                             <input type="text" class="form-control form-control-sm fc_partida_descuento"
-                                   name="descuento" value="<?php echo $fcEditorEscape($partida['fc_partida_descuento']); ?>"/>
+                                   name="descuento" <?= $fcEdicionPartidasBloqueada ? 'readonly' : '' ?> value="<?php echo $fcEditorEscape($partida['fc_partida_descuento']); ?>"/>
                         </td>
 
                     </tr>
@@ -118,6 +142,7 @@ $fcEditorEscape = static fn ($valor): string => htmlspecialchars((string)$valor,
                         <td class="td_fc_partida_total">
                             <b>Total: </b><?php echo $fcEditorEscape($partida['fc_partida_total']); ?></td>
                     </tr>
+                    <?php if (!$fcEdicionPartidasBloqueada): ?>
                     <tr class='tr_elimina_partida'>
                         <td colspan='5' class='td_elimina_partida'>
                             <button type='button' class='btn btn-danger col-md-12 elimina_partida'
@@ -126,6 +151,7 @@ $fcEditorEscape = static fn ($valor): string => htmlspecialchars((string)$valor,
                             </button>
                         </td>
                     </tr>
+                    <?php endif; ?>
                     </tbody>
                 </table>
 
@@ -134,9 +160,12 @@ $fcEditorEscape = static fn ($valor): string => htmlspecialchars((string)$valor,
 
 
         </div>
+        <?php if (!$fcEdicionPartidasBloqueada): ?>
         <p class="fc-editor-inline-help">Los cambios en las partidas se guardan al editar cada campo.</p>
+        <?php endif; ?>
     </section>
 
+    <?php if (!$fcEdicionPartidasBloqueada): ?>
     <div class="partidas fc-editor-add-inline">
         <div class="widget widget-box box-container form-main widget-form-cart" id="fc-partida-panel">
             <div class="fc-editor-dialog-heading"><div><span class="fc-editor-eyebrow">NUEVO CONCEPTO</span><h2 id="fc-partida-title">Agregar partida</h2></div>
@@ -168,6 +197,8 @@ $fcEditorEscape = static fn ($valor): string => htmlspecialchars((string)$valor,
             </form>
         </div>
     </div>
+
+    <?php endif; ?>
 
     <div class="fc-editor-secondary-grid">
         <details class="fc-editor-disclosure" id="fc-secondary-actions" open>

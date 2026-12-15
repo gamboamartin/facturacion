@@ -9,6 +9,8 @@ final class PrefacturaBajaFacturaTest extends TestCase
 {
     protected function setUp(): void {
         require_once __DIR__.'/dobles_baja.php';
+        require_once RAIZ_REPOSITORIO_PRUEBAS.'/orm/_prefactura_acceso.php';
+        require_once RAIZ_REPOSITORIO_PRUEBAS.'/orm/_prefactura_validacion.php';
         require_once RAIZ_REPOSITORIO_PRUEBAS.'/orm/_prefactura_baja_factura.php';
         errores::$error=false;
     }
@@ -28,10 +30,14 @@ final class PrefacturaBajaFacturaTest extends TestCase
         self::assertSame(0,$calls);self::assertSame(1,$p->rollbacks);self::assertSame(0,$p->commits);
     }
     public function testSinVinculoBloqueaAntesDeEliminarYConfirmaSoloSuTransaccion(): void {
-        $p=new PrefacturaBajaPDO();$observado=[];
+        $p=new PrefacturaBajaPDO();$p->validacionInstalada=true;$observado=[];
         (new _prefactura_baja_factura($p))->ejecutar(13,function()use($p,&$observado){$observado=$p->eventos;return(object)['registro_id'=>13];});
         self::assertSame(1,$p->inicios);self::assertSame(1,$p->commits);self::assertSame(0,$p->rollbacks);
-        self::assertCount(2,array_filter($observado,static fn($v)=>is_string($v)&&str_contains($v,'FOR UPDATE')));
+        $bloqueos=array_values(array_filter($observado,static fn($v)=>is_string($v)&&str_contains($v,'FOR UPDATE')));
+        self::assertCount(3,$bloqueos);
+        self::assertStringContainsString('FROM fc_prefactura_validacion_config',$bloqueos[0]);
+        self::assertStringContainsString('FROM fc_factura ',$bloqueos[1]);
+        self::assertStringContainsString('FROM fc_prefactura_factura ',$bloqueos[2]);
     }
     public function testExcepcionRevierteTransaccionPropia(): void {
         $p=new PrefacturaBajaPDO();

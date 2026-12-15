@@ -6,7 +6,7 @@ use InvalidArgumentException;
 /** Sólo datos que determinan el cobro. No firma correo, folio, estado ni auditoría técnica. */
 final class _factura_revision_reglas
 {
-    public const POLITICAS = ['conservar','coincidir','adenda'];
+    public const POLITICAS = ['conservar','coincidir','adenda','propuesta'];
     public static function politica(mixed $valor): string
     {
         if(!is_string($valor)||!in_array($valor,self::POLITICAS,true))throw new InvalidArgumentException('Selecciona cómo tratar la prefactura de origen.',422);

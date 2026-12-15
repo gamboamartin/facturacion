@@ -20,6 +20,16 @@ class _data_impuestos extends _base{
 
     public function alta_bd(array $keys_integra_ds = array('codigo', 'descripcion')): array|stdClass
     {
+        if (!in_array($this->tabla,['fc_traslado','fc_retenido'],true)) {
+            return $this->alta_impuesto($keys_integra_ds);
+        }
+        return _factura_propuesta::editar($this->link,
+            fn(): array => _factura_propuesta::facturas_detalle($this->link,$this->tabla,0,(int)($this->registro['fc_partida_id']??0)),
+            fn(): array|stdClass => $this->alta_impuesto($keys_integra_ds),$this->error);
+    }
+
+    private function alta_impuesto(array $keys_integra_ds): array|stdClass
+    {
         $registro = $this->init_alta_bd();
         if (errores::$error) {
             return $this->error->error(mensaje: 'Error al inicializar campos base', data: $registro);
@@ -111,6 +121,16 @@ class _data_impuestos extends _base{
     }
 
     public function elimina_bd(int $id): array|stdClass
+    {
+        if (!in_array($this->tabla,['fc_traslado','fc_retenido'],true)) {
+            return $this->elimina_impuesto($id);
+        }
+        return _factura_propuesta::editar($this->link,
+            fn(): array => _factura_propuesta::facturas_detalle($this->link,$this->tabla,$id,0),
+            fn(): array|stdClass => $this->elimina_impuesto($id),$this->error);
+    }
+
+    private function elimina_impuesto(int $id): array|stdClass
     {
 
         $init = $this->init_del(id: $id,modelo_entidad:  $this->modelo_entidad,modelo_etapa:  $this->modelo_etapa,
@@ -310,6 +330,16 @@ class _data_impuestos extends _base{
 
     public function modifica_bd(array $registro, int $id, bool $reactiva = false,
                                 array $keys_integra_ds = array('codigo', 'descripcion')): array|stdClass
+    {
+        if (!in_array($this->tabla,['fc_traslado','fc_retenido'],true)) {
+            return $this->modifica_impuesto($registro,$id,$reactiva,$keys_integra_ds);
+        }
+        return _factura_propuesta::editar($this->link,
+            fn(): array => _factura_propuesta::facturas_detalle($this->link,$this->tabla,$id,(int)($registro['fc_partida_id']??0)),
+            fn(): array|stdClass => $this->modifica_impuesto($registro,$id,$reactiva,$keys_integra_ds),$this->error);
+    }
+
+    private function modifica_impuesto(array $registro, int $id, bool $reactiva, array $keys_integra_ds): array|stdClass
     {
         $traslado = $this->get_data_row(registro_id: $id);
         if(errores::$error){

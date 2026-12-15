@@ -16,15 +16,20 @@ function configurar_revision_qa(string $politica='conservar',bool $revisar=true)
     $c=revision_qa()->configuracion();
     return revision_qa()->guardar_configuracion(['revision'=>$c['revision'],'politica_origen'=>$politica,'revisar_cambios'=>$revisar]);
 }
-function nueva_factura_revision_qa(int $minimo=0,string $modo='informativa'):array
+function nueva_factura_revision_qa(int $minimo=0,string $modo='informativa',?int $segundoRevisor=null,?array $datos=null):array
 {
     static $n=0;$n++;
     $d=proceso_validacion_pf(['modo'=>$modo]);$d['codigo']='FRQA'.$n;$d['prioridad']=100000;
     $d['config']['etapas'][0]['evidencia']=['minimo'=>$minimo,'instrucciones'=>'Documento de soporte del cobro'];
+    if($segundoRevisor!==null){
+        $d['config']['etapas'][0]['regla']='todos';
+        $d['config']['etapas'][0]['responsables']=[2,$segundoRevisor];
+    }
     validacion_pf()->guardar_proceso($d);
-    $pf=nuevo_pf()->crear(datos_validacion_pf());$s=validacion_pf()->enviar($pf['id'],$pf['revision']);
+    $pf=nuevo_pf()->crear($datos??datos_validacion_pf());$s=validacion_pf()->enviar($pf['id'],$pf['revision']);
     if($minimo){$files=[];for($i=0;$i<$minimo;$i++)$files[]=archivo_evidencia_qa('Soporte'.$i.'.pdf');$s=subir_evidencia_qa($s,$files);}
     $s=aprobar_evidencia_qa($s);
+    if($segundoRevisor!==null)$s=aprobar_evidencia_qa($s,$segundoRevisor);
     $f=convertir_pf($pf['id'],$pf['revision'],'2026-12-07');$pf=nuevo_pf()->obtener($pf['id']);
     return ['prefactura'=>$pf,'factura_id'=>$f['fc_factura_id'],'solicitud'=>$s];
 }
@@ -221,6 +226,212 @@ caso_pf('prefactura_orientacion_sin_solicitud_csd_inactivo_conserva_consulta',fu
         rechaza_pf(fn()=>validacion_pf()->enviar($pf['id'],$pf['revision']),'La orientación relajó el envío de documentos con certificado inactivo');
     }finally{q_pf('UPDATE fc_csd SET status=? WHERE id=?',[$antes,$csd]);}
 });
+
+function captura_propuesta_qa(int $facturaId):array
+{
+    return [
+        'factura'=>q_pf('SELECT * FROM fc_factura WHERE id=?',[$facturaId])->fetch(PDO::FETCH_ASSOC),
+        'partidas'=>q_pf('SELECT * FROM fc_partida WHERE fc_factura_id=? ORDER BY id',[$facturaId])->fetchAll(PDO::FETCH_ASSOC),
+    ];
+}
+
+function partida_propuesta_qa(int $id):array
+{
+    return [$id=>['cantidad'=>'2','valor_unitario'=>'125.00','descuento'=>'10.00']];
+}
+
+function enviar_propuesta_qa(array $f,?string $huella=null,int $usuario=1,?array $partidas=null):array
+{
+    $id=$f['factura_id'];
+    $huella??=revision_qa()->resumen($id)['huella_cobro'];
+    $partidas??=partida_propuesta_qa((int)captura_propuesta_qa($id)['partidas'][0]['id']);
+    return revision_qa($usuario)->proponer($id,$f['prefactura']['revision'],
+        'Ajuste de cantidad y precio respaldado por el servicio entregado.',$huella,$partidas);
+}
+
+caso_pf('factura_propuesta_conserva_original_hasta_aprobacion_final',function()use($p){
+    configurar_revision_qa();
+    $revisor=(int)q_pf('SELECT MAX(id)+1 FROM adm_usuario')->fetchColumn();
+    clonar_validacion_pf('adm_usuario',2,$revisor,['user'=>'qa_propuesta_'.$revisor]);
+    $f=nueva_factura_revision_qa(1,'bloquear_timbrado',$revisor);
+    $id=$f['factura_id'];
+    $antes=captura_propuesta_qa($id);
+    $origen=q_pf('SELECT * FROM fc_prefactura WHERE id=?',[$f['prefactura']['id']])->fetch(PDO::FETCH_ASSOC);
+    $idOrigen=$f['solicitud']['solicitud']['id'];
+    $solicitudOrigen=q_pf('SELECT * FROM fc_prefactura_validacion_solicitud WHERE id=?',[$idOrigen])->fetch(PDO::FETCH_ASSOC);
+    $sellados=q_pf('SELECT COUNT(*) FROM fc_cfdi_sellado')->fetchColumn();
+    $config=configurar_revision_qa('propuesta');
+    check_pf($config['politica_origen']==='propuesta','La política no se activó desde la configuración');
+    check_pf(FacturaRevisionMigracion::preparar($p)['estado']==='PLAN_SOLO_LECTURA','No se puede verificar la instalación con la política de propuestas activa');
+    check_pf(guardia_validacion_pf($id)===true,'Activar la política invalidó una factura íntegra antes de la propuesta');
+
+    $s=enviar_propuesta_qa($f);
+    $sid=$s['solicitud']['id'];
+    check_pf($s['solicitud']['estado']==='en_revision'&&$s['solicitud']['factura_id']===$id,'No generó revisión separada de la factura');
+    $detalle=validacion_evidencia_qa()->detalle($sid);
+    $propuesta=$detalle['propuesta'];
+    $ids=array_column($propuesta['partidas'],'id');
+    check_pf($ids===[(int)$antes['partidas'][0]['id']],'La propuesta perdió la asociación a la partida original');
+    $partida=$propuesta['partidas'][0];
+    check_pf((float)$partida['anterior']['cantidad']===1.0&&(float)$partida['propuesto']['cantidad']===2.0&&
+        (float)$partida['diferencia']['cantidad']===1.0&&(float)$partida['diferencia']['valor_unitario']===25.0&&
+        (float)$partida['diferencia']['descuento']===10.0,'El detalle no presentó valores y diferencias correctos');
+    check_pf((float)$propuesta['totales']['anterior']['total']===100.0&&(float)$propuesta['totales']['propuesto']['total']===240.0&&
+        (float)$propuesta['totales']['diferencia']['total']===140.0,'La proyección no calculó el importe neto anterior, nuevo y su diferencia');
+    check_pf(revision_qa(2)->resumen($id)['propuesta']['partidas']===$propuesta['partidas'],'El expediente y el resumen muestran propuestas distintas');
+    check_pf(captura_propuesta_qa($id)===$antes,'Enviar la propuesta modificó la factura o sus partidas');
+    rechaza_pf(fn()=>guardia_validacion_pf($id),'La guardia permitió timbrar una factura con propuesta pendiente');
+    rechaza_pf(fn()=>enviar_propuesta_qa($f),'Una segunda propuesta sustituyó la que estaba en revisión');
+    rechaza_pf(fn()=>aprobar_evidencia_qa($s),'El origen suplió la evidencia que corresponde a la propuesta');
+    configurar_revision_qa('conservar',false);
+    rechaza_pf(fn()=>guardia_validacion_pf($id),'Cambiar la política permitió emitir mientras una propuesta seguía en revisión');
+
+    $s=subir_evidencia_qa($s,[archivo_evidencia_qa('Ajuste propuesto.pdf')]);
+    $s=aprobar_evidencia_qa($s);
+    check_pf($s['solicitud']['estado']==='en_revision'&&captura_propuesta_qa($id)===$antes,'Una aprobación parcial aplicó el ajuste');
+    rechaza_pf(fn()=>guardia_validacion_pf($id),'Una aprobación parcial permitió timbrar');
+
+    $s=aprobar_evidencia_qa($s,$revisor);
+    $final=captura_propuesta_qa($id);
+    check_pf($s['solicitud']['estado']==='aprobada','El último revisor no cerró la solicitud');
+    check_pf((float)$final['factura']['total']===240.0&&(float)$final['partidas'][0]['cantidad']===2.0&&
+        (float)$final['partidas'][0]['valor_unitario']===125.0&&(float)$final['partidas'][0]['descuento']===10.0,'La factura no adoptó los valores aprobados');
+    check_pf(guardia_validacion_pf($id)===true,'El ajuste aprobado quedó bloqueado para timbrado');
+    check_pf(q_pf('SELECT * FROM fc_prefactura WHERE id=?',[$f['prefactura']['id']])->fetch(PDO::FETCH_ASSOC)===$origen&&
+        q_pf('SELECT * FROM fc_prefactura_validacion_solicitud WHERE id=?',[$idOrigen])->fetch(PDO::FETCH_ASSOC)===$solicitudOrigen,
+        'La propuesta alteró la prefactura o su captura aprobada anterior');
+    check_pf(q_pf('SELECT COUNT(*) FROM fc_cfdi_sellado')->fetchColumn()===$sellados&&$final['factura']['folio_fiscal']===$antes['factura']['folio_fiscal'],
+        'La propuesta generó un timbre o modificó su folio fiscal');
+    importe_factura_revision_qa($id,'245.00');
+    check_pf(revision_qa()->resumen($id)['puede_enviar'],'Desactivar propuestas dejó sin vía de revisión un nuevo cambio');
+});
+
+caso_pf('factura_propuesta_valida_politica_permiso_y_captura_base',function(){
+    configurar_revision_qa();
+    $f=nueva_factura_revision_qa();
+    $otra=nueva_factura_revision_qa();
+    $id=$f['factura_id'];
+    $antes=captura_propuesta_qa($id);
+    $huella=revision_qa()->resumen($id)['huella_cobro'];
+    rechaza_pf(fn()=>enviar_propuesta_qa($f,$huella),'Envió propuesta con la política de conservar');
+    configurar_revision_qa('propuesta');
+    rechaza_pf(fn()=>enviar_propuesta_qa($f,$huella,2),'Un revisor sin permiso de edición propuso un ajuste');
+    $ajena=(int)captura_propuesta_qa($otra['factura_id'])['partidas'][0]['id'];
+    rechaza_pf(fn()=>enviar_propuesta_qa($f,$huella,1,partida_propuesta_qa($ajena)),'Aceptó una partida de otra factura');
+    $partida=(int)$antes['partidas'][0]['id'];
+    rechaza_pf(fn()=>enviar_propuesta_qa($f,$huella,1,[$partida=>['cantidad'=>'1','valor_unitario'=>'100','descuento'=>'0']]),
+        'Creó una propuesta que no cambia la factura');
+    check_pf(captura_propuesta_qa($id)===$antes,'Una propuesta inválida alteró la factura actual');
+    importe_factura_revision_qa($id,'101.00');
+    rechaza_pf(fn()=>enviar_propuesta_qa($f,$huella),'Aceptó una pantalla obsoleta después de cambiar la factura');
+    check_pf((int)q_pf('SELECT COUNT(*) FROM fc_prefactura_validacion_solicitud WHERE prefactura_id=?',[$f['prefactura']['id']])->fetchColumn()===1,
+        'Una propuesta no autorizada creó una solicitud');
+});
+
+caso_pf('factura_propuesta_obsoleta_y_fallo_de_auditoria_no_aplican',function()use($p){
+    configurar_revision_qa();
+    $f=nueva_factura_revision_qa();
+    configurar_revision_qa('propuesta');
+    $id=$f['factura_id'];
+    $s=enviar_propuesta_qa($f);
+    $sid=$s['solicitud']['id'];
+    importe_factura_revision_qa($id,'101.00');
+    rechaza_pf(fn()=>aprobar_evidencia_qa($s),'Aprobó una propuesta con captura base obsoleta');
+    check_pf((float)captura_propuesta_qa($id)['factura']['total']===101.0,'La aprobación obsoleta modificó la factura');
+    $devuelta=validacion_evidencia_qa()->resolver($sid,'REV','devolver','La factura cambió y debe revisarse otra vez.',$s['solicitud']['revision']);
+    check_pf($devuelta['solicitud']['estado']==='devuelta'&&(float)captura_propuesta_qa($id)['factura']['total']===101.0,
+        'La propuesta obsoleta no se pudo devolver sin modificar la factura');
+    importe_factura_revision_qa($id,'100.00');
+    $s=enviar_propuesta_qa($f);
+    $sid=$s['solicitud']['id'];
+    $antes=captura_propuesta_qa($id);
+
+    $p->exec("CREATE TRIGGER qa_propuesta_auditoria_falla BEFORE INSERT ON fc_prefactura_validacion_evento FOR EACH ROW SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT='Auditoría sintética interrumpida'");
+    try{
+        rechaza_pf(fn()=>aprobar_evidencia_qa($s),'Una propuesta se aplicó sin guardar su auditoría');
+    }finally{
+        $p->exec('DROP TRIGGER qa_propuesta_auditoria_falla');
+    }
+    check_pf(captura_propuesta_qa($id)===$antes,'El fallo de auditoría dejó una parte del ajuste aplicada');
+    check_pf((int)q_pf('SELECT COUNT(*) FROM fc_prefactura_validacion_decision WHERE solicitud_id=?',[$sid])->fetchColumn()===0&&
+        q_pf('SELECT estado FROM fc_prefactura_validacion_solicitud WHERE id=?',[$sid])->fetchColumn()==='en_revision',
+        'Una aprobación fallida dejó una decisión o cambió el estado');
+    $s=validacion_evidencia_qa()->resolver($sid,'REV','devolver','La propuesta requiere otra justificación.',$s['solicitud']['revision']);
+    check_pf($s['solicitud']['estado']==='devuelta'&&captura_propuesta_qa($id)===$antes,'La devolución aplicó una propuesta sin aprobar');
+    $s=enviar_propuesta_qa($f);
+    check_pf($s['solicitud']['id']!==$sid&&$s['solicitud']['estado']==='en_revision'&&captura_propuesta_qa($id)===$antes,
+        'La devolución impidió enviar una nueva propuesta');
+});
+
+caso_pf('factura_propuesta_recalcula_impuestos_y_conserva_partida_inalterada',function(){
+    configurar_revision_qa();
+    $datos=datos_validacion_pf();
+    $datos['partidas'][0]['cat_sat_obj_imp_id']=2;
+    $datos['partidas'][0]['traslados']=[['cat_sat_tipo_factor_id'=>1,'cat_sat_factor_id'=>1,'cat_sat_tipo_impuesto_id'=>1]];
+    $datos['partidas'][1]=datos_validacion_pf()['partidas'][0];
+    $datos['partidas'][1]['descripcion']='Partida fuera del ajuste';
+    $datos['partidas'][1]['valor_unitario']='50.00';
+    $f=nueva_factura_revision_qa(datos:$datos);
+    $id=$f['factura_id'];
+    $antes=captura_propuesta_qa($id);
+    $partida=(int)$antes['partidas'][0]['id'];
+    $traslados=q_pf('SELECT * FROM fc_traslado WHERE fc_partida_id=?',[$partida])->fetchAll(PDO::FETCH_ASSOC);
+    configurar_revision_qa('propuesta');
+    $s=enviar_propuesta_qa($f);
+    $totales=$s['propuesta']['totales'];
+    check_pf((float)$totales['anterior']['traslados']===16.0&&(float)$totales['propuesto']['traslados']===38.4&&
+        (float)$totales['propuesto']['total']===328.4,'La proyección difiere del cálculo de impuestos o del importe acumulado');
+    check_pf(q_pf('SELECT * FROM fc_traslado WHERE fc_partida_id=?',[$partida])->fetchAll(PDO::FETCH_ASSOC)===$traslados&&
+        captura_propuesta_qa($id)===$antes,'Proyectar cambió impuestos o partidas vigentes');
+    aprobar_evidencia_qa($s);
+    $despues=captura_propuesta_qa($id);
+    check_pf((float)$despues['factura']['total']===328.4&&(float)$despues['partidas'][0]['total_traslados']===38.4&&
+        $despues['partidas'][1]===$antes['partidas'][1],'El ajuste no recalculó el impuesto o cambió una partida fuera de la propuesta');
+});
+
+caso_pf('factura_propuesta_impide_editar_directamente_la_partida_aprobada',function()use($p){
+    configurar_revision_qa();
+    $f=nueva_factura_revision_qa();
+    configurar_revision_qa('propuesta');
+    $id=$f['factura_id'];
+    $antes=captura_propuesta_qa($id);
+    $partida=(int)$antes['partidas'][0]['id'];
+    $modelo=new \gamboamartin\facturacion\models\fc_partida($p);
+    $directo=$modelo->modifica_bd(['cantidad'=>'2'],$partida);
+    check_pf(\gamboamartin\errores\errores::$error&&is_array($directo)&&captura_propuesta_qa($id)===$antes,
+        'La edición ordinaria cambió una partida de la factura aprobada');
+});
+
+caso_pf('factura_propuesta_respeta_timbrado_en_curso_o_incierto',function()use($p){
+    configurar_revision_qa();
+    $f=nueva_factura_revision_qa();
+    configurar_revision_qa('propuesta');
+    $id=$f['factura_id'];
+    $antes=captura_propuesta_qa($id);
+    $base=q_pf('SELECT DATABASE()')->fetchColumn();
+    $cerrojo='fc_timbra_'.substr(hash('sha256',$base.':'.$id),0,52);
+    $otro=conexion_pf();
+    $tomar=$otro->prepare('SELECT GET_LOCK(?,0)');
+    $liberar=$otro->prepare('SELECT RELEASE_LOCK(?)');
+    $tomar->execute([$cerrojo]);
+    check_pf((int)$tomar->fetchColumn()===1,'No se pudo simular la exclusión concurrente del timbrado');
+    try{
+        rechaza_pf(fn()=>enviar_propuesta_qa($f),'Permitió enviar una propuesta durante el timbrado');
+    }finally{
+        $liberar->execute([$cerrojo]);
+        $liberar->closeCursor();
+    }
+
+    $s=enviar_propuesta_qa($f);
+    $p->exec(file_get_contents('/var/www/html/facturacion/tools/migrations/sql/fc_timbrado_masivo.sql'));
+    q_pf("INSERT INTO fc_timbrado_intento(factura_id,intento,estado) VALUES(?,?,'enviado')",[$id,str_repeat('0',32)]);
+    rechaza_pf(fn()=>aprobar_evidencia_qa($s),'Aplicó la propuesta con un intento de timbrado sin resolver');
+    check_pf(captura_propuesta_qa($id)===$antes&&
+        q_pf('SELECT estado FROM fc_prefactura_validacion_solicitud WHERE id=?',[$s['solicitud']['id']])->fetchColumn()==='en_revision'&&
+        q_pf('SELECT estado FROM fc_timbrado_intento WHERE factura_id=?',[$id])->fetchColumn()==='enviado',
+        'La decisión fallida alteró la factura, la solicitud o el intento de timbrado');
+});
+
 $clases=$baseline['clases_reales'];
-foreach([_factura_revision::class,_factura_revision_reglas::class]as$clase){$f=(new ReflectionClass($clase))->getFileName();check_pf(is_string($f)&&str_starts_with($f,'/var/www/html/facturacion/'),'Clase nueva fuera de aplicación real');$clases[$clase]=['archivo'=>$f,'sha256'=>hash_file('sha256',$f)];}
+foreach([_factura_revision::class,_factura_revision_reglas::class,\gamboamartin\facturacion\models\_factura_propuesta::class]as$clase){$f=(new ReflectionClass($clase))->getFileName();check_pf(is_string($f)&&str_starts_with($f,'/var/www/html/facturacion/'),'Clase nueva fuera de aplicación real');$clases[$clase]=['archivo'=>$f,'sha256'=>hash_file('sha256',$f)];}
 echo json_encode(['estado'=>'PASS_PREFACTURA_SQL_CASOS','suite'=>'factura_revision_integracion','baseline_casos'=>count($baseline['casos']),'casos'=>$casos,'aserciones'=>$aserciones,'pac_real'=>false,'clases_reales'=>$clases],JSON_THROW_ON_ERROR);

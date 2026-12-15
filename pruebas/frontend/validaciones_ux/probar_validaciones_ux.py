@@ -17,10 +17,11 @@ class ValidacionesGuiadasUI(unittest.TestCase):
             self.assertEqual(rendered.returncode,0,rendered.stdout+rendered.stderr)
             self.assertEqual(rendered.stderr,b'')
             (output/(mode+'.html')).write_bytes(rendered.stdout)
-        rendered=subprocess.run(['php',str(HERE/'renderizar_versiones.php'),str(ROOT)],capture_output=True)
-        self.assertEqual(rendered.returncode,0,rendered.stdout+rendered.stderr)
-        self.assertEqual(rendered.stderr,b'')
-        (output/'versions.html').write_bytes(rendered.stdout)
+        for mode in ('versions','capture','proposal'):
+            rendered=subprocess.run(['php',str(HERE/'renderizar_versiones.php'),str(ROOT),mode],capture_output=True)
+            self.assertEqual(rendered.returncode,0,rendered.stdout+rendered.stderr)
+            self.assertEqual(rendered.stderr,b'')
+            (output/(mode+'.html')).write_bytes(rendered.stdout)
         node='/home/em3/.cache/codex-runtimes/codex-primary-runtime/dependencies/node/bin/node'
         result=subprocess.run([node,str(HERE/'probar_navegador.js'),str(ROOT),str(output)],capture_output=True,text=True,timeout=120)
         (output/'navegador.log').write_text(result.stdout+result.stderr)

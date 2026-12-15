@@ -107,19 +107,56 @@ final class _prefactura_validacion
     {$r=$this->sql('SELECT * FROM fc_prefactura_validacion_solicitud WHERE id=?'.($lock?' FOR UPDATE':''),[$id])->fetch(PDO::FETCH_ASSOC);$this->exigir((bool)$r,'La solicitud no existe.',404);return $r;}
     private function datos_pf(int $id):array{return (new _prefactura_validacion_documento($this->link))->prefactura($id,true);}
     private function pf_dto(array $p):array{return ['id'=>(int)$p['registro']['id'],'revision'=>(int)$p['registro']['revision'],'huella'=>$p['registro']['huella'],'estado'=>$p['registro']['estado'],'fc_factura_id'=>$p['vinculo']?(int)$p['vinculo']['factura_id']:null]+$p['captura'];}
-    public function enviar(int $pfId,int $revision,string $motivoFactura=''):array
+    public function enviar(int $pfId,int $revision,string $motivoFactura='',?array $ajuste=null):array
     {
-        return $this->tx(function()use($pfId,$revision,$motivoFactura){$this->acceso()->exigir('enviar_validacion');$politica=$this->politica(true);$p=$this->datos_pf($pfId);$r=$p['registro'];$this->exigir((int)$r['revision']===$revision&&$r['estado']!=='anulada','La prefactura cambió o está anulada.');$d=new _prefactura_validacion_documento($this->link);
-            $fid=$p['vinculo']?(int)$p['vinculo']['factura_id']:null;$fc=$fid?$d->factura($fid):null;$documento=$fc?$fc['documento']:$p['captura'];$identidad=$fc?$fc['identidad']:$d->identidad($documento['cabecera']);$documento['identidad_validada']=$identidad;
-            $revisionFactura=$fc&&_factura_revision::disponible($this->link)?(new _factura_revision($this->link,$this->usuarioId))->preparar_envio($p,$fc,$motivoFactura):null;
-            $proceso=$this->seleccion($documento,$identidad);$this->exigir($proceso!==null,'No existe un proceso activo aplicable a este documento.');$this->responsables($proceso['config'],$this->usuarioId);$anterior=$this->ultima($pfId,true);
-            if($anterior){
-                $igual=hash_equals($anterior['huella_prefactura'],$r['huella'])&&(int)$anterior['revision_prefactura']===$revision&&($anterior['huella_factura']??null)===($fc['huella']??null);
+        return $this->tx(function()use($pfId,$revision,$motivoFactura,$ajuste){
+            $this->acceso()->exigir('enviar_validacion');
+            $politica=$this->politica(true);
+            $p=$this->datos_pf($pfId);
+            $r=$p['registro'];
+            $this->exigir((int)$r['revision']===$revision&&$r['estado']!=='anulada','La prefactura cambió o está anulada.');
+            $d=new _prefactura_validacion_documento($this->link);
+            $fid=$p['vinculo']?(int)$p['vinculo']['factura_id']:null;
+            $anterior=$this->ultima($pfId,true);
+            $fc=$fid?$d->factura($fid):null;
+            $servicioRevision=$fc&&_factura_revision::disponible($this->link)?new _factura_revision($this->link,$this->usuarioId):null;
+            $propuesta=null;
+            if ($ajuste!==null) {
+                $this->exigir($servicioRevision!==null,'La propuesta necesita una factura vinculada con revisión habilitada.');
+                $this->exigir(($anterior['estado']??null)!=='en_revision','Ya existe una solicitud pendiente de revisión de esta factura.');
+                $captura=$servicioRevision->preparar_propuesta($p,$fc,$ajuste,$motivoFactura);
+                $fc=$captura['factura'];
+                $propuesta=$captura['propuesta'];
+            }
+            $documento=$fc?$fc['documento']:$p['captura'];
+            $identidad=$fc?$fc['identidad']:$d->identidad($documento['cabecera']);
+            $documento['identidad_validada']=$identidad;
+            $revisionFactura=$servicioRevision?->preparar_envio($p,$fc,$motivoFactura,$propuesta!==null);
+            $proceso=$this->seleccion($documento,$identidad);
+            $this->exigir($proceso!==null,'No existe un proceso activo aplicable a este documento.');
+            if ($propuesta!==null) {
+                $proceso['config']['permitir_autovalidacion']=false;
+            }
+            $this->responsables($proceso['config'],$this->usuarioId);
+            if ($anterior&&$propuesta===null) {
+                $igual=hash_equals($anterior['huella_prefactura'],$r['huella'])&&(int)$anterior['revision_prefactura']===(int)$r['revision']&&($anterior['huella_factura']??null)===($fc['huella']??null);
                 if($anterior['estado']==='en_revision')$this->exigir(!$igual,'Ya existe una revisión pendiente de esta captura.');
                 if($anterior['estado']==='aprobada'||($anterior['estado']==='exceptuada'&&$politica['permitir_excepciones']))$this->exigir(!$igual,'Esta captura ya fue autorizada. Consulta su revisión; no es necesario enviarla otra vez.');
-                if(in_array($anterior['estado'],['en_revision','aprobada','exceptuada'],true)){$this->sql("UPDATE fc_prefactura_validacion_solicitud SET estado='invalidada',revision=revision+1 WHERE id=?",[$anterior['id']]);$this->evento((int)$anterior['id'],'sustituida',['nueva_revision_prefactura'=>$revision]);}}
-            $snapshot=['proceso'=>$proceso,'documento'=>$documento,'identidad'=>$identidad];if($revisionFactura!==null)$snapshot['revision_factura']=$revisionFactura;
-            $this->sql('INSERT INTO fc_prefactura_validacion_solicitud(prefactura_id,proceso_id,revision_prefactura,huella_prefactura,factura_id,huella_factura,tipo_documento,snapshot,solicitante_id) VALUES(?,?,?,?,?,?,?,?,?)',[$pfId,$proceso['id'],$revision,$r['huella'],$fid,$fc?$fc['huella']:null,$fid?'factura':'prefactura',$this->json($snapshot),$this->usuarioId]);$id=(int)$this->link->lastInsertId();$this->evento($id,'enviada',['revision_prefactura'=>$revision,'tipo_documento'=>$fid?'factura':'prefactura','proceso_id'=>$proceso['id']]);return $this->detalle_interno($this->solicitud($id));});
+                if(in_array($anterior['estado'],['en_revision','aprobada','exceptuada'],true)){
+                    $this->sql("UPDATE fc_prefactura_validacion_solicitud SET estado='invalidada',revision=revision+1 WHERE id=?",[$anterior['id']]);
+                    $this->evento((int)$anterior['id'],'sustituida',['nueva_revision_prefactura'=>(int)$r['revision']]);
+                }
+            }
+            $snapshot=['proceso'=>$proceso,'documento'=>$documento,'identidad'=>$identidad];
+            if($revisionFactura!==null)$snapshot['revision_factura']=$revisionFactura;
+            if($propuesta!==null)$snapshot['propuesta']=$propuesta;
+            $this->sql('INSERT INTO fc_prefactura_validacion_solicitud(prefactura_id,proceso_id,revision_prefactura,huella_prefactura,factura_id,huella_factura,tipo_documento,snapshot,solicitante_id) VALUES(?,?,?,?,?,?,?,?,?)',
+                [$pfId,$proceso['id'],(int)$r['revision'],$r['huella'],$fid,$fc?$fc['huella']:null,$fid?'factura':'prefactura',$this->json($snapshot),$this->usuarioId]);
+            $id=(int)$this->link->lastInsertId();
+            $this->evento($id,'enviada',['revision_prefactura'=>(int)$r['revision'],'tipo_documento'=>$fid?'factura':'prefactura','proceso_id'=>$proceso['id']]);
+            if($propuesta!==null)$this->evento($id,'factura_propuesta_enviada',['factura_id'=>$fid,'partidas'=>array_column($propuesta['partidas'],'id')]);
+            return $this->detalle_interno($this->solicitud($id));
+        });
     }
     private function asignado(array $snapshot,int $usuario):bool
     {foreach($snapshot['proceso']['config']['etapas']as$e)if(in_array($usuario,$e['responsables'],true))return true;return false;}
@@ -137,7 +174,7 @@ final class _prefactura_validacion
         }unset($e);
         $historial=$this->sql('SELECT e.tipo,e.usuario_id,u.descripcion AS usuario_nombre,e.datos,e.fecha FROM fc_prefactura_validacion_evento e LEFT JOIN adm_usuario u ON u.id=e.usuario_id WHERE e.solicitud_id=? ORDER BY e.id',[$r['id']])->fetchAll(PDO::FETCH_ASSOC);foreach($historial as&$h){$h['usuario_id']=(int)$h['usuario_id'];$h['datos']=$this->decode($h['datos']);}unset($h);
         return ['solicitud'=>['id'=>(int)$r['id'],'prefactura_id'=>(int)$r['prefactura_id'],'tipo_documento'=>$r['tipo_documento'],'estado'=>$r['estado'],'revision'=>(int)$r['revision'],'revision_prefactura'=>(int)$r['revision_prefactura'],'huella_prefactura'=>$r['huella_prefactura'],'factura_id'=>$r['factura_id']===null?null:(int)$r['factura_id'],'huella_factura'=>$r['huella_factura'],'solicitante_id'=>(int)$r['solicitante_id'],'proceso'=>$s['proceso']],
-            'documento'=>$s['documento'],'etapas'=>$etapas,'historial'=>$historial,'permisos'=>['resolver'=>(bool)array_filter($etapas,static fn($e)=>$e['puede_resolver']),'exceptuar'=>$permisos['validacion_excepcion']&&$this->politica()['permitir_excepciones']&&in_array($r['estado'],['en_revision','devuelta'],true)]];
+            'documento'=>$s['documento'],'propuesta'=>$s['propuesta']??null,'etapas'=>$etapas,'historial'=>$historial,'permisos'=>['resolver'=>(bool)array_filter($etapas,static fn($e)=>$e['puede_resolver']),'exceptuar'=>!isset($s['propuesta'])&&$permisos['validacion_excepcion']&&$this->politica()['permitir_excepciones']&&in_array($r['estado'],['en_revision','devuelta'],true)]];
     }
     public function detalle(int $solicitudId):array
     {
@@ -164,14 +201,30 @@ final class _prefactura_validacion
         $rows=$this->sql('SELECT * FROM fc_prefactura_validacion_solicitud'.($estado==='todos'?'':' WHERE estado=?').' ORDER BY id DESC',$estado==='todos'?[]:[$estado])->fetchAll(PDO::FETCH_ASSOC);
         foreach($rows as$r){$s=$this->decode($r['snapshot']);if($this->asignado($s,$this->usuarioId))$registros[]=$this->detalle_interno($r);}return ['registros'=>$registros,'total'=>count($registros)];
     }
-    private function bloquear_solicitud(int $id,int $revision):array
+    private function bloquear_solicitud(int $id,int $revision,bool $devolver=false):array
     {
-        $r=$this->solicitud($id);$this->datos_pf((int)$r['prefactura_id']);$r=$this->solicitud($id,true);$this->exigir((int)$r['revision']===$revision,'La revisión cambió; vuelve a cargarla.');if(_factura_revision::disponible($this->link))(new _factura_revision($this->link,$this->usuarioId))->exigir_captura_vigente($r);return $r;
+        $r=$this->solicitud($id);
+        $p=$this->datos_pf((int)$r['prefactura_id']);
+        $r=$this->solicitud($id,true);
+        $this->exigir((int)$r['revision']===$revision,'La revisión cambió; vuelve a cargarla.');
+        $esPropuesta=isset($this->decode($r['snapshot'])['propuesta']);
+        if ($esPropuesta&&!$devolver) {
+            $base=$p['registro'];
+            $this->exigir($base['estado']!=='anulada'
+                &&(int)$base['revision']===(int)$r['revision_prefactura']
+                &&hash_equals($base['huella'],$r['huella_prefactura'])
+                &&(int)($p['vinculo']['factura_id']??0)===(int)$r['factura_id'],
+                'La prefactura vinculada cambió. Actualiza el expediente antes de aprobar.');
+        }
+        if (!($esPropuesta&&$devolver)&&_factura_revision::disponible($this->link)) {
+            (new _factura_revision($this->link,$this->usuarioId))->exigir_captura_vigente($r);
+        }
+        return $r;
     }
     public function resolver(int $solicitudId,string $etapa,string $decision,string $observacion,int $revision,string $storageRoot=''):array
     {
         $etapa=_prefactura_validacion_reglas::codigo($etapa);$this->exigir(in_array($decision,['aprobar','devolver'],true),'Selecciona aprobar o devolver.',422);$observacion=_prefactura_validacion_reglas::texto($observacion,500,$decision==='devolver');
-        return $this->tx(function()use($solicitudId,$etapa,$decision,$observacion,$revision,$storageRoot){$this->acceso()->exigir('validar_prefactura');$this->acceso()->exigir('consulta_validacion');$this->politica(true);$r=$this->bloquear_solicitud($solicitudId,$revision);$this->exigir($r['estado']==='en_revision','Esta solicitud ya no admite decisiones.');$dto=$this->detalle_interno($r);$e=array_values(array_filter($dto['etapas'],static fn($e)=>$e['codigo']===$etapa));$this->exigir(count($e)===1&&$e[0]['puede_resolver'],'La etapa está bloqueada, ya fue resuelta o no estás autorizado.',403);
+        return $this->tx(function()use($solicitudId,$etapa,$decision,$observacion,$revision,$storageRoot){$this->acceso()->exigir('validar_prefactura');$this->acceso()->exigir('consulta_validacion');$this->politica(true);$r=$this->bloquear_solicitud($solicitudId,$revision,$decision==='devolver');$this->exigir($r['estado']==='en_revision','Esta solicitud ya no admite decisiones.');$dto=$this->detalle_interno($r);$e=array_values(array_filter($dto['etapas'],static fn($e)=>$e['codigo']===$etapa));$this->exigir(count($e)===1&&$e[0]['puede_resolver'],'La etapa está bloqueada, ya fue resuelta o no estás autorizado.',403);
             if($decision==='aprobar'){
                 $this->exigir($e[0]['evidencia']['faltantes']===0,'Adjunta las evidencias mínimas de esta etapa antes de aprobar.',422);
                 if($e[0]['evidencia']['actuales']>0){
@@ -180,6 +233,11 @@ final class _prefactura_validacion
                 }
             }
             $this->sql('INSERT INTO fc_prefactura_validacion_decision(solicitud_id,etapa,usuario_id,decision,observacion) VALUES(?,?,?,?,?)',[$solicitudId,$etapa,$this->usuarioId,$decision,$observacion]);$dto=$this->detalle_interno($r);$estado='aprobada';foreach($dto['etapas']as$e){if($e['estado']==='devuelta'){$estado='devuelta';break;}if($e['obligatoria']&&$e['estado']!=='aprobada')$estado='en_revision';}
+            $snapshot=$this->decode($r['snapshot']);
+            if ($estado==='aprobada'&&isset($snapshot['propuesta'])) {
+                (new _factura_revision($this->link,$this->usuarioId))->aplicar_propuesta($r,$snapshot);
+                $this->evento($solicitudId,'factura_propuesta_aplicada',['factura_id'=>(int)$r['factura_id']]);
+            }
             $this->sql('UPDATE fc_prefactura_validacion_solicitud SET estado=?,revision=revision+1 WHERE id=? AND revision=?',[$estado,$solicitudId,$revision]);$this->evento($solicitudId,'decision',['etapa'=>$etapa,'decision'=>$decision,'observacion'=>$observacion,'estado'=>$estado]);return $this->detalle_interno($this->solicitud($solicitudId));});
     }
     private function almacen_evidencias(string $storageRoot): _prefactura_evidencia_archivo
@@ -240,7 +298,7 @@ final class _prefactura_validacion
     public function exceptuar(int $solicitudId,string $motivo,int $revision):array
     {
         $motivo=_prefactura_validacion_reglas::texto($motivo,500);$this->exigir(mb_strlen($motivo,'UTF-8')>=20,'Explica el motivo con al menos veinte caracteres.',422);
-        return $this->tx(function()use($solicitudId,$motivo,$revision){$this->acceso()->exigir('validacion_excepcion');$p=$this->politica(true);$this->exigir($p['permitir_excepciones'],'La política no permite excepciones.',403);$r=$this->bloquear_solicitud($solicitudId,$revision);$this->exigir(in_array($r['estado'],['en_revision','devuelta'],true),'La solicitud no admite una excepción.');$this->sql("UPDATE fc_prefactura_validacion_solicitud SET estado='exceptuada',revision=revision+1 WHERE id=? AND revision=?",[$solicitudId,$revision]);$this->evento($solicitudId,'exceptuada',['motivo'=>$motivo,'estado_anterior'=>$r['estado']]);return $this->detalle_interno($this->solicitud($solicitudId));});
+        return $this->tx(function()use($solicitudId,$motivo,$revision){$this->acceso()->exigir('validacion_excepcion');$p=$this->politica(true);$this->exigir($p['permitir_excepciones'],'La política no permite excepciones.',403);$r=$this->bloquear_solicitud($solicitudId,$revision);$this->exigir(!isset($this->decode($r['snapshot'])['propuesta']),'Las propuestas de ajuste requieren las decisiones de sus revisores.',403);$this->exigir(in_array($r['estado'],['en_revision','devuelta'],true),'La solicitud no admite una excepción.');$this->sql("UPDATE fc_prefactura_validacion_solicitud SET estado='exceptuada',revision=revision+1 WHERE id=? AND revision=?",[$solicitudId,$revision]);$this->evento($solicitudId,'exceptuada',['motivo'=>$motivo,'estado_anterior'=>$r['estado']]);return $this->detalle_interno($this->solicitud($solicitudId));});
     }
     private function motores_acl():void
     {

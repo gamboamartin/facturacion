@@ -86,7 +86,11 @@ final class _factura_revision
         if(!self::disponible($this->link))return['habilitado'=>false,'puede_ver_expediente'=>false];
         $c=$this->contexto($fid);$this->autorizar_consulta($c);$p=$c['prefactura'];$r=$c['solicitud'];$politica=$this->configuracion();$doc=$c['factura']['documento'];$hash=_factura_revision_reglas::huella($doc);
         $snapshot=$r?json_decode($r['snapshot'],true,64,JSON_THROW_ON_ERROR):null;$base=$snapshot['documento']??null;
+        $propuesta=$snapshot['propuesta']??null;
         $cambio=$r&&($r['tipo_documento']==='factura'? !hash_equals(_factura_revision_reglas::huella($base),$hash):_factura_revision_reglas::comparable($base,true)!==_factura_revision_reglas::comparable($doc));
+        if ($propuesta && $r['estado']!=='aprobada') {
+            $cambio=!hash_equals($propuesta['huella_anterior'],$hash);
+        }
         $verificacionOrigen=$r&&$r['tipo_documento']==='prefactura'&&((int)$r['factura_id']!==$fid||!is_string($r['huella_factura'])||!hash_equals($r['huella_factura'],$c['factura']['huella']));
         $politicaGeneral=$this->sql('SELECT exigir_prefactura,permitir_excepciones FROM fc_prefactura_validacion_config WHERE id=1')->fetch(PDO::FETCH_ASSOC);
         $modoProceso=$snapshot['proceso']['config']['modo']??null;
@@ -95,7 +99,9 @@ final class _factura_revision
             $modoProceso=(new _prefactura_validacion($this->link,$this->usuario))->modalidad_consultada($p['captura'],$identidad);
         }
         $restriccionAnterior=(bool)$politicaGeneral['exigir_prefactura']||in_array($modoProceso,['bloquear_creacion','bloquear_timbrado'],true);
-        $proteccionCambios=$politica['revisar_cambios']&&$this->aprobacion_previa((int)$p['registro']['id']);
+        $modoPropuesta=$politica['politica_origen']==='propuesta';
+        $aprobada=($modoPropuesta||$politica['revisar_cambios'])&&$this->aprobacion_previa((int)$p['registro']['id']);
+        $proteccionCambios=$propuesta!==null||$aprobada;
         $requiere=($cambio||$verificacionOrigen)&&($restriccionAnterior||$proteccionCambios);
         $puede=$this->puede_expediente($r);$dto=null;
         if($r){$permisos=$this->acceso()->permisos();
@@ -105,11 +111,18 @@ final class _factura_revision
         }
         $adenda=$this->adenda($c);$permisos=$this->acceso()->permisos();$fp=$this->acceso()->permisos_factura();
         $editable=strtoupper(trim((string)$doc['estado']))==='ALTA'&&($doc['cabecera']['status']??'')==='activo';$origenCompatible=_factura_revision_reglas::comparable($p['captura'],true)===_factura_revision_reglas::comparable($doc);
+        $puedeEnviar=$editable&&$permisos['enviar_validacion']&&$fp['modifica'];
+        $aprobacionVigente=$modoPropuesta&&$this->aprobacion_vigente($p,$c['factura']);
+        $puedeProponer=$puedeEnviar&&$aprobacionVigente&&($r['estado']??null)!=='en_revision';
+        $propuestaPendiente=self::propuesta_impide_edicion($r,$snapshot??[]);
         return['habilitado'=>true,'factura_id'=>$fid,'prefactura'=>['id'=>(int)$p['registro']['id'],'codigo'=>$p['registro']['codigo'],'revision'=>(int)$p['registro']['revision']],
             'control_revision'=>['exigir_prefactura'=>(bool)$politicaGeneral['exigir_prefactura'],'permitir_excepciones'=>(bool)$politicaGeneral['permitir_excepciones'],'modo_proceso'=>$modoProceso,'proteccion_cambios'=>$proteccionCambios],
             'politica'=>$politica,'estado'=>$requiere?'requiere_revision':($r['estado']??'sin_revision'),'cambio_cobro'=>(bool)$cambio,'verificacion_origen_pendiente'=>(bool)$verificacionOrigen,'huella_cobro'=>$hash,'solicitud'=>$dto,
-            'puede_enviar'=>$editable&&$permisos['enviar_validacion']&&$fp['modifica'],'puede_adenda'=>$editable&&!$origenCompatible&&$permisos['procesos_validacion']&&$politica['politica_origen']==='adenda','puede_ver_expediente'=>$puede,
-            'cambios'=>$base?($r['tipo_documento']==='factura'?_factura_revision_reglas::diferencias($base,$doc):($cambio?[['campo'=>'origen','titulo'=>'Datos distintos de la prefactura original','anterior'=>null,'actual'=>null]]:[])):[],
+            'puede_enviar'=>$puedeEnviar&&!$aprobacionVigente&&!$propuestaPendiente,
+            'puede_proponer'=>$puedeProponer,'propuesta'=>$propuesta,
+            'edicion_partidas_bloqueada'=>($modoPropuesta&&$aprobada)||$propuestaPendiente,
+            'partidas_propuesta'=>$puedeProponer?array_values(_factura_propuesta::filas($doc)):[],'puede_adenda'=>$editable&&!$origenCompatible&&$permisos['procesos_validacion']&&$politica['politica_origen']==='adenda','puede_ver_expediente'=>$puede,
+            'cambios'=>$base&&($propuesta===null||$r['estado']==='aprobada')?($r['tipo_documento']==='factura'?_factura_revision_reglas::diferencias($base,$doc):($cambio?[['campo'=>'origen','titulo'=>'Datos distintos de la prefactura original','anterior'=>null,'actual'=>null]]:[])):[],
             'adenda'=>$adenda?array_intersect_key($adenda,array_flip(['id','motivo','usuario_id','fecha','huella_cobro'])):null,
             'adenda_revisada'=>$adenda&&($snapshot['revision_factura']['adenda_id']??null)===(int)$adenda['id'],
             'adenda_vigente'=>$adenda&&hash_equals($adenda['huella_cobro'],$hash)&&hash_equals($adenda['huella_prefactura'],$p['registro']['huella'])&&(int)$adenda['revision_prefactura']===(int)$p['registro']['revision'],
@@ -120,19 +133,99 @@ final class _factura_revision
         $this->acceso()->exigir_factura('modifica');$v=$this->sql('SELECT prefactura_id FROM fc_prefactura_factura WHERE factura_id=?',[$fid])->fetchColumn();$this->exigir((bool)$v,'La factura no tiene prefactura vinculada.');
         return(new _prefactura_validacion($this->link,$this->usuario))->enviar((int)$v,$revisionPF,$motivo);
     }
+    public function proponer(int $fid, int $revisionPF, string $motivo, string $huellaCobro, array $partidas): array
+    {
+        $this->acceso()->exigir_factura('modifica');
+        $v=$this->sql('SELECT prefactura_id FROM fc_prefactura_factura WHERE factura_id=?',[$fid])->fetchColumn();
+        $this->exigir((bool)$v,'La factura no tiene prefactura vinculada.');
+        return (new _prefactura_validacion($this->link,$this->usuario))->enviar(
+            (int)$v,$revisionPF,$motivo,['factura_id'=>$fid,'huella_cobro'=>$huellaCobro,'partidas'=>$partidas]
+        );
+    }
+
+    private function aprobacion_vigente(array $p, array $fc): bool
+    {
+        $r=$this->sql("SELECT * FROM fc_prefactura_validacion_solicitud WHERE prefactura_id=? AND estado='aprobada' ORDER BY id DESC LIMIT 1".($this->link->inTransaction()?' FOR UPDATE':''),
+            [$p['registro']['id']])->fetch(PDO::FETCH_ASSOC);
+        if (!$r || (int)$r['factura_id']!==(int)$fc['documento']['id'] || !hash_equals($r['huella_prefactura'],$p['registro']['huella'])) {
+            return false;
+        }
+        $revision=$r['tipo_documento']==='prefactura'?(int)$p['vinculo']['revision_prefactura']:(int)$p['registro']['revision'];
+        if ((int)$r['revision_prefactura']!==$revision) {
+            return false;
+        }
+        if ($r['tipo_documento']==='prefactura') {
+            return is_string($r['huella_factura'])&&hash_equals($r['huella_factura'],$fc['huella']);
+        }
+        $s=json_decode($r['snapshot'],true,64,JSON_THROW_ON_ERROR);
+        return hash_equals(_factura_revision_reglas::huella($s['documento']),_factura_revision_reglas::huella($fc['documento']));
+    }
+
+    public function preparar_propuesta(array $p, array $fc, array $datos, string $motivo): array
+    {
+        $this->exigir($this->link->inTransaction(),'La propuesta necesita la transacción del documento.');
+        $this->acceso()->exigir_factura('modifica');
+        $this->exigir($this->configuracion(true)['politica_origen']==='propuesta','La política actual no admite propuestas.');
+        $this->mutable($fc);
+        (new _timbrado_guardia($this->link))->exigir_ajuste_disponible((int)$fc['documento']['id']);
+        $this->exigir((int)$fc['documento']['id']===$datos['factura_id']
+            &&hash_equals(_factura_revision_reglas::huella($fc['documento']),$datos['huella_cobro']),
+            'La factura cambió. Actualiza antes de preparar el ajuste.');
+        $this->exigir($this->aprobacion_vigente($p,$fc),'La factura necesita una aprobación vigente para preparar un ajuste.');
+        return (new _factura_propuesta($this->link))->proyectar($fc,$datos['partidas'],_factura_revision_reglas::motivo($motivo));
+    }
+
+    public function aplicar_propuesta(array $r, array $snapshot): void
+    {
+        $this->exigir_captura_vigente($r);
+        $documento=new _prefactura_validacion_documento($this->link);
+        $this->mutable($documento->factura((int)$r['factura_id']));
+        (new _timbrado_guardia($this->link))->exigir_ajuste_disponible((int)$r['factura_id']);
+        (new _factura_propuesta($this->link))->aplicar($r,$snapshot);
+    }
+
+    public function protege_edicion(int $fid): bool
+    {
+        if (!self::disponible($this->link)) {
+            return false;
+        }
+        // Serializa las ediciones normales con el cambio de política y la validación.
+        $lock=$this->link->inTransaction()?' FOR UPDATE':'';
+        $modo=$this->configuracion($lock!=='')['politica_origen'];
+        $pf=$this->sql('SELECT prefactura_id FROM fc_prefactura_factura WHERE factura_id=?'.$lock,[$fid])->fetchColumn();
+        if (!$pf) {
+            return false;
+        }
+        $r=$this->sql('SELECT estado,snapshot FROM fc_prefactura_validacion_solicitud WHERE prefactura_id=? ORDER BY id DESC LIMIT 1'.$lock,[$pf])->fetch(PDO::FETCH_ASSOC);
+        $snapshot=$r?json_decode($r['snapshot'],true,64,JSON_THROW_ON_ERROR):[];
+        return self::propuesta_impide_edicion($r?:null,$snapshot)||($modo==='propuesta'&&$this->aprobacion_previa((int)$pf));
+    }
+
+    private static function propuesta_impide_edicion(?array $r, array $snapshot): bool
+    {
+        return isset($snapshot['propuesta']) && ($r['estado']??null)==='en_revision';
+    }
+
     /** Se invoca dentro de la transacción canónica, antes de sustituir una solicitud anterior. */
-    public function preparar_envio(array $p,array $fc,string $motivo):array
+    public function preparar_envio(array $p,array $fc,string $motivo,bool $esPropuesta=false):array
     {
         $this->exigir($this->link->inTransaction(),'La captura de revisión necesita la transacción del documento.');$politica=$this->configuracion(true);$this->mutable($fc);$doc=$fc['documento'];$hash=_factura_revision_reglas::huella($doc);
         $igual=_factura_revision_reglas::comparable($p['captura'],true)===_factura_revision_reglas::comparable($doc);$adenda=null;
         if($politica['politica_origen']==='coincidir')$this->exigir($igual,'La política exige corregir la factura para que coincida con su prefactura original. No se modificó el origen.');
         if($politica['politica_origen']==='adenda'&&!$igual){$adenda=$this->adenda(['prefactura'=>$p,'factura'=>$fc]);$this->exigir($adenda&&hash_equals($adenda['huella_cobro'],$hash)&&hash_equals($adenda['huella_prefactura'],$p['registro']['huella'])&&(int)$adenda['revision_prefactura']===(int)$p['registro']['revision'],'Un administrador debe registrar la adenda de estos cambios antes de enviarlos a revisión.');}
         $prev=$this->sql('SELECT * FROM fc_prefactura_validacion_solicitud WHERE prefactura_id=? ORDER BY id DESC LIMIT 1 FOR UPDATE',[$p['registro']['id']])->fetch(PDO::FETCH_ASSOC);
-        $anterior=$prev?json_decode($prev['snapshot'],true,64,JSON_THROW_ON_ERROR)['documento']:null;
+        $snapshotAnterior=$prev?json_decode($prev['snapshot'],true,64,JSON_THROW_ON_ERROR):[];
+        $anterior=$snapshotAnterior['documento']??null;
+        $aprobada=$this->aprobacion_previa((int)$p['registro']['id']);
+        if (!$esPropuesta) {
+            $this->exigir(!($politica['politica_origen']==='propuesta'&&$this->aprobacion_vigente($p,$fc))
+                &&!self::propuesta_impide_edicion($prev?:null,$snapshotAnterior),
+                'Envía un ajuste mediante una propuesta desde la factura.');
+        }
         $cambio=$anterior&&($prev['tipo_documento']==='factura'?!hash_equals(_factura_revision_reglas::huella($anterior),$hash):((int)$prev['factura_id']!==(int)$doc['id']||!is_string($prev['huella_factura'])||!hash_equals($prev['huella_factura'],$fc['huella'])));
-        if($cambio&&$this->aprobacion_previa((int)$p['registro']['id']))$motivo=_factura_revision_reglas::motivo($motivo);
+        if(($cambio&&$aprobada)||$esPropuesta)$motivo=_factura_revision_reglas::motivo($motivo);
         elseif($motivo!=='')$motivo=_prefactura_validacion_reglas::texto($motivo,500,true);
-        return['factura_id'=>(int)$doc['id'],'huella_cobro'=>$hash,'politica_origen'=>$politica['politica_origen'],'adenda_id'=>$adenda?(int)$adenda['id']:null,'motivo'=>$motivo,'requiere_revision'=>$this->aprobacion_previa((int)$p['registro']['id']),
+        return['factura_id'=>(int)$doc['id'],'huella_cobro'=>$hash,'politica_origen'=>$politica['politica_origen'],'adenda_id'=>$adenda?(int)$adenda['id']:null,'motivo'=>$motivo,'requiere_revision'=>$aprobada,
             'cambios'=>$anterior&&$prev['tipo_documento']==='factura'?_factura_revision_reglas::diferencias($anterior,$doc):[]];
     }
     public function autorizar_adenda(int $fid,int $revisionPF,string $motivo):array
@@ -168,20 +261,27 @@ final class _factura_revision
     {
         if($r['tipo_documento']!=='factura'||!$r['factura_id'])return;
         $s=json_decode($r['snapshot'],true,64,JSON_THROW_ON_ERROR);$actual=(new _prefactura_validacion_documento($this->link))->factura((int)$r['factura_id']);
-        $this->exigir(hash_equals(_factura_revision_reglas::huella($s['documento']),_factura_revision_reglas::huella($actual['documento'])),'La factura cambió después de enviar esta captura. Solicita una nueva revisión antes de decidir.');
+        $huella=isset($s['propuesta'])&&$r['estado']!=='aprobada'
+            ?$s['propuesta']['huella_anterior']:_factura_revision_reglas::huella($s['documento']);
+        $this->exigir(hash_equals($huella,_factura_revision_reglas::huella($actual['documento'])),'La factura cambió después de enviar esta captura. Solicita una nueva revisión antes de decidir.');
     }
     /** Extiende, nunca reduce, la política histórica. El llamador conserva los locks hasta preparar XML. */
     public function exigir_emision(array $p,?array $r,array $fc,array $politicaAnterior):bool
     {
+        $s=$r?json_decode($r['snapshot'],true,64,JSON_THROW_ON_ERROR):[];
         $politica=$this->configuracion(true);$adendaNecesaria=false;$igual=_factura_revision_reglas::comparable($p['captura'],true)===_factura_revision_reglas::comparable($fc['documento']);
         if($politica['politica_origen']==='coincidir')$this->exigir($igual,'La política exige que la factura coincida con su prefactura original antes de timbrar.');
         if($politica['politica_origen']==='adenda'&&!$igual){
-            $adendaNecesaria=true;$adenda=$this->adenda(['prefactura'=>$p,'factura'=>$fc]);$s=$r?json_decode($r['snapshot'],true,64,JSON_THROW_ON_ERROR):[];
+            $adendaNecesaria=true;$adenda=$this->adenda(['prefactura'=>$p,'factura'=>$fc]);
             $this->exigir($adenda&&hash_equals($adenda['huella_cobro'],_factura_revision_reglas::huella($fc['documento']))&&hash_equals($adenda['huella_prefactura'],$p['registro']['huella'])&&(int)$adenda['revision_prefactura']===(int)$p['registro']['revision']&&($s['revision_factura']['adenda_id']??null)===(int)$adenda['id'],'Falta una revisión posterior a la adenda vigente antes de timbrar.');
         }
-        $proteger=$adendaNecesaria||($politica['revisar_cambios']&&$this->aprobacion_previa((int)$p['registro']['id']));if(!$proteger)return false;
+        if (isset($s['propuesta'])) {
+            $this->exigir($r['estado']==='aprobada','La propuesta de ajuste requiere aprobación antes de timbrar.');
+        }
+        $proteger=$adendaNecesaria||isset($s['propuesta'])
+            ||(($politica['revisar_cambios']||$politica['politica_origen']==='propuesta')&&$this->aprobacion_previa((int)$p['registro']['id']));
+        if(!$proteger)return false;
         $this->exigir($r!==null&&($r['estado']==='aprobada'||($r['estado']==='exceptuada'&&$politicaAnterior['permitir_excepciones'])),'La factura requiere una nueva revisión aprobada antes de timbrar.');
-        $s=json_decode($r['snapshot'],true,64,JSON_THROW_ON_ERROR);
         $this->exigir(hash_equals($r['huella_prefactura'],$p['registro']['huella']),'La prefactura de origen cambió después de aprobar. Revisa nuevamente.');
         $revision=(int)$p['registro']['revision'];if($p['vinculo']&&$r['tipo_documento']==='prefactura')$revision=(int)$p['vinculo']['revision_prefactura'];
         $this->exigir($revision===(int)$r['revision_prefactura'],'La revisión no corresponde a la prefactura vigente.');

@@ -83,6 +83,10 @@ final class _revision_factura_presentacion
                 :($mensajes[$r['estado']] ?? 'Consulta el estado de la revisión.'),
             'politica_origen'=>$r['politica']['politica_origen'] ?? 'conservar',
             'solicitud'=>$solicitud,'cambios'=>$r['cambios'] ?? [],'adenda'=>$r['adenda'] ?? null,
+            'puede_proponer'=>(bool)($r['puede_proponer'] ?? false),
+            'partidas_propuesta'=>$r['partidas_propuesta'] ?? [],'propuesta'=>$r['propuesta'] ?? null,
+            'huella_cobro'=>$r['huella_cobro'] ?? '',
+            'edicion_partidas_bloqueada'=>(bool)($r['edicion_partidas_bloqueada'] ?? false),
             'evidencias'=>_revision_factura_presentacion::archivos($archivos,(int)$r['factura_id'],$sesion),
             'csrf'=>$csrf,'puede_solicitar'=>$puedeSolicitar,'puede_ver_evidencias'=>$puedeVer,
             'puede_adenda'=>(bool)($r['puede_adenda'] ?? false),'puede_configurar'=>$permisos['procesos_validacion'],
@@ -109,6 +113,12 @@ final class _revision_factura_presentacion
             || in_array($control['modo_proceso'] ?? '', ['bloquear_creacion','bloquear_timbrado'], true)
             || !empty($control['proteccion_cambios']);
         $detalle = 'La emisión vuelve a comprobar la revisión, los permisos y los demás requisitos fiscales.';
+        if (!empty($r['propuesta']) && $estado === 'en_revision') {
+            return ['mensaje'=>'Los responsables deben aprobar la propuesta. La factura conserva sus valores aprobados durante la revisión.', 'detalle'=>$detalle];
+        }
+        if (!empty($r['puede_proponer'])) {
+            return ['mensaje'=>'Prepara una propuesta para ajustar los importes de las partidas y envíala a revisión.', 'detalle'=>$detalle];
+        }
         if ($politica === 'coincidir' && empty($r['origen_compatible'])) {
             return ['mensaje'=>'Corrige los datos de cobro para que coincidan con la prefactura antes de solicitar revisión.', 'detalle'=>$detalle];
         }

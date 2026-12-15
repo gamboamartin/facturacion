@@ -7,11 +7,12 @@
         <input type="hidden" name="csrf" value="<?= $pf_csrf ?>">
         <input type="hidden" name="op" value="guardar_revision_factura">
         <input type="hidden" name="revision_configuracion" value="<?= (int)($fr_politica['revision'] ?? 0) ?>">
-        <fieldset><legend>Elige el tratamiento del documento de origen</legend>
+        <fieldset><legend>Elige cómo se autorizan los cambios de la factura</legend>
         <?php foreach ([
             'conservar'=>['Revisar los cambios en la factura','La prefactura permanece intacta. Se solicita una nueva revisión de la factura actual con su evidencia.'],
             'coincidir'=>['Exigir coincidencia con la prefactura','Antes de solicitar revisión, deben corregirse los datos de cobro de la factura para que coincidan con el origen. No admite una rectificación para omitir esta regla.'],
-            'adenda'=>['Exigir rectificación documentada','Si cambia el cobro, un administrador registra una rectificación con motivo y copia de los cambios. Después se solicita y aprueba una nueva revisión. La rectificación por sí sola no autoriza el timbrado.']
+            'adenda'=>['Exigir rectificación documentada','Si cambia el cobro, un administrador registra una rectificación con motivo y copia de los cambios. Después se solicita y aprueba una nueva revisión. La rectificación por sí sola no autoriza el timbrado.'],
+            'propuesta'=>['Exigir una propuesta de ajuste por partida','Las cantidades, precios y descuentos se presentan en una solicitud separada con sus importes anteriores y propuestos. La factura conserva sus importes hasta la aprobación final.']
         ] as $fr_codigo=>[$fr_nombre,$fr_ayuda]): ?>
         <label class="pv-check"><input type="radio" name="politica_origen" value="<?= $fr_codigo ?>" required <?= ($fr_politica['politica_origen'] ?? '')===$fr_codigo?'checked':'' ?>> <strong><?= $pf_escape($fr_nombre) ?></strong></label>
         <p class="pv-setting-hint"><?= $pf_escape($fr_ayuda) ?></p>

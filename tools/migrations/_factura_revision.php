@@ -37,7 +37,7 @@ final class FacturaRevisionMigracion
     private static function validarConfiguracion(PDO $p):void
     {
         $r=self::filas($p,'SELECT * FROM fc_factura_revision_config');
-        if(count($r)!==1||(int)$r[0]['id']!==1||!in_array($r[0]['politica_origen'],['conservar','coincidir','adenda'],true)||!in_array((string)$r[0]['revisar_cambios'],['0','1'],true)||(int)$r[0]['revision']<1)throw new RuntimeException('La configuración de revisión es incompatible.');
+        if(count($r)!==1||(int)$r[0]['id']!==1||!in_array($r[0]['politica_origen'],['conservar','coincidir','adenda','propuesta'],true)||!in_array((string)$r[0]['revisar_cambios'],['0','1'],true)||(int)$r[0]['revision']<1)throw new RuntimeException('La configuración de revisión es incompatible.');
     }
     private static function validarTabla(PDO $p,string $t):void
     {
