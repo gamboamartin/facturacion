@@ -21,7 +21,11 @@ $controlador->prefactura_config=['revision_factura_politica'=>['habilitado'=>tru
  'politica'=>['exigir_prefactura'=>false,'permitir_excepciones'=>false,'revision'=>1]]];
 $vista = '/views/fc_prefactura/procesos_validacion.php';
 $modo = $argv[2] ?? 'versions';
-if ($modo === 'capture' || $modo === 'proposal') {
+if ($modo === 'versions_reenvio') {
+    $controlador->prefactura_config['revision_factura_politica']['politica_origen'] = 'propuesta';
+    $controlador->prefactura_config['revision_factura_politica']['permitir_reenvio_original'] = true;
+}
+if (in_array($modo, ['capture', 'proposal', 'capture_returned', 'capture_returned_disabled', 'reenvio_pending', 'reenvio_approved'], true)) {
     $antes = ['cantidad'=>'1.000000', 'valor_unitario'=>'100.000000', 'descuento'=>'0.000000', 'total'=>'116.000000'];
     $despues = array_replace($antes, ['cantidad'=>'2.000000', 'total'=>'232.000000']);
     $delta = array_replace($antes, ['valor_unitario'=>'0.000000']);
@@ -32,7 +36,7 @@ if ($modo === 'capture' || $modo === 'proposal') {
         'partidas'=>[$partida + ['anterior'=>$antes, 'propuesto'=>$despues, 'diferencia'=>$delta]],
         'totales'=>['anterior'=>$totales, 'propuesto'=>array_replace($totales, ['sub_total'=>'200.000000', 'traslados'=>'32.000000', 'total'=>'232.000000']), 'diferencia'=>$totales]
     ];
-    if ($modo === 'capture') {
+    if (str_starts_with($modo, 'capture')) {
         $controlador->revision_factura_config = [
             'habilitado'=>true, 'politica_origen'=>'propuesta', 'estado'=>'aprobada', 'factura_id'=>49,
             'revision_prefactura'=>7, 'csrf'=>str_repeat('a',64), 'huella_cobro'=>str_repeat('b',64),
@@ -40,6 +44,12 @@ if ($modo === 'capture' || $modo === 'proposal') {
             'enlaces'=>['solicitar'=>'index.php?accion=enviar_validacion'],
             'partidas_propuesta'=>[$partida + $antes, ['id'=>58, 'descripcion'=>'Partida sin cambios'] + $antes]
         ];
+        if ($modo !== 'capture') {
+            $controlador->revision_factura_config['estado'] = 'devuelta';
+            $controlador->revision_factura_config['solicitud_devuelta_id'] = 25;
+            $controlador->revision_factura_config['puede_reenviar_original'] = $modo === 'capture_returned';
+            $controlador->revision_factura_config['propuesta'] = $comparacion;
+        }
         $vista = '/templates/fc_factura/revision_documental.php';
     } else {
         $controlador->prefactura_config = ['validacion_detalle'=>[
@@ -47,6 +57,25 @@ if ($modo === 'capture' || $modo === 'proposal') {
             'documento'=>['partidas'=>[$partida + $despues], 'totales'=>['total'=>'232.00'], 'snapshot'=>['moneda'=>['codigo'=>'MXN']]],
             'propuesta'=>$comparacion
         ]];
+        if (str_starts_with($modo, 'reenvio_')) {
+            $aprobado = $modo === 'reenvio_approved';
+            $etapaReenvio = array_replace($stage,[
+                'estado'=>$aprobado ? 'aprobada' : 'pendiente',
+                'puede_resolver'=>!$aprobado,
+                'puede_aprobar'=>$aprobado,
+                'evidencia'=>['minimo'=>1,'faltantes'=>$aprobado ? 0 : 1,'actuales'=>$aprobado ? 1 : 0]
+            ]);
+            $controlador->prefactura_config['csrf'] = str_repeat('a',64);
+            $controlador->prefactura_config['permisos'] = ['validar_prefactura'=>true];
+            $controlador->prefactura_config['validacion_detalle'] = [
+                'solicitud'=>['id'=>26, 'revision'=>1, 'estado'=>$aprobado ? 'aprobada' : 'en_revision', 'tipo_documento'=>'factura'],
+                'documento'=>['partidas'=>[$partida + $antes], 'totales'=>['total'=>'116.00'], 'snapshot'=>['moneda'=>['codigo'=>'MXN']]],
+                'propuesta'=>['reenvio_de'=>25, 'motivo'=>'Conservar los importes tras comprobar el expediente', 'partidas'=>[]],
+                'etapas'=>[$etapaReenvio],
+                'permisos'=>['resolver'=>!$aprobado],
+                'historial'=>[['tipo'=>$aprobado ? 'factura_reenvio_original_aprobado' : 'factura_reenvio_original_enviado','datos'=>[]]]
+            ];
+        }
         $vista = '/views/fc_prefactura/consulta_validacion.php';
     }
 }

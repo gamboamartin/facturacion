@@ -1,6 +1,20 @@
 (() => {
 'use strict';
 const root=document.getElementById('fc-prefactura'); if(!root || root.dataset.pvReady)return; root.dataset.pvReady='1';
+const facturaPolicy=root.querySelector('[data-pv-factura-policy]');
+if (facturaPolicy) {
+ const mode=facturaPolicy.querySelector('[name="politica_origen"][value="propuesta"]');
+ const option=facturaPolicy.querySelector('[data-pv-reenvio-option]');
+ const reenvio=option.querySelector('input');
+ const actualizarReenvio=()=>{
+  option.hidden=!mode.checked;
+  reenvio.disabled=!mode.checked;
+ };
+ facturaPolicy.addEventListener('change',event=>{
+  if (event.target.name==='politica_origen') actualizarReenvio();
+ });
+ actualizarReenvio();
+}
 // Plain links remain usable without JavaScript. Enhancement presents one task at a time.
 const workspace=root.querySelector('[data-pv-workspace]');
 if(workspace){

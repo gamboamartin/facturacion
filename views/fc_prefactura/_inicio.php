@@ -41,7 +41,7 @@ $pf_estado_visible = static fn(string $comercial, mixed $validacion): string => 
 <link rel="stylesheet" href="css/fc_prefactura/prefactura.css?v=1">
 <?php if (isset($pf_config['validacion_resumen']) || isset($pf_config['validacion_admin']) || isset($pf_config['validacion_detalle']) || isset($pf_config['validacion_bandeja'])): ?>
 <link rel="stylesheet" href="css/fc_prefactura/validacion.css?v=6">
-<script defer src="js/fc_prefactura/validacion.js?v=5"></script>
+<script defer src="js/fc_prefactura/validacion.js?v=6"></script>
 <?php endif; ?>
 <section id="fc-prefactura" class="pf-app" aria-labelledby="pf-titulo">
     <header class="pf-heading">

@@ -20,7 +20,9 @@
     "evidencia_por_etapa_con_previsualizacion_y_envio",
     "politica_origen_radios_compactos_sin_desbordamiento_y_configuracion_conservada",
     "configuracion_y_revision_operables_a_390_pixeles",
-    "propuesta_se_envia_separada_y_muestra_diferencias"
+    "propuesta_se_envia_separada_y_muestra_diferencias",
+    "reenvio_se_configura_en_politica_de_propuesta",
+    "reenvio_solicita_revisar_importes_aprobados_sin_datos_editables"
   ],
   "limites": "Vistas y JavaScript reales con DTO sintéticos. Navegador sin HTTP externo, configuración privada, BD, PAC ni envío real de formularios. Se interceptan las solicitudes dentro del laboratorio."
 }

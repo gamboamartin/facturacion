@@ -17,7 +17,7 @@ class ValidacionesGuiadasUI(unittest.TestCase):
             self.assertEqual(rendered.returncode,0,rendered.stdout+rendered.stderr)
             self.assertEqual(rendered.stderr,b'')
             (output/(mode+'.html')).write_bytes(rendered.stdout)
-        for mode in ('versions','capture','proposal'):
+        for mode in ('versions','capture','proposal','versions_reenvio','capture_returned','capture_returned_disabled','reenvio_pending','reenvio_approved'):
             rendered=subprocess.run(['php',str(HERE/'renderizar_versiones.php'),str(ROOT),mode],capture_output=True)
             self.assertEqual(rendered.returncode,0,rendered.stdout+rendered.stderr)
             self.assertEqual(rendered.stderr,b'')

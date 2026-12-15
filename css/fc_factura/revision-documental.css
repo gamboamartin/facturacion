@@ -3,6 +3,10 @@
 
 .fcr-change-values{display:block;font-size:.9rem;color:#746582;margin-top:2px}.fcr-panel a.fcr-primary{color:#fff;text-decoration:none}
 
+.fcr-request textarea {
+    box-sizing: border-box;
+}
+
 .fcr-status-attention{background:#fff0ed;color:#8b352c;border-color:#edc5bd}
 .fcr-status-pending{background:#eef2fd;color:#334f8f;border-color:#cbd7ef}
 .fcr-status-neutral{background:#f1edf7;color:#655375;border-color:#dcd2e8}

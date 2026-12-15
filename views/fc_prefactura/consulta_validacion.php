@@ -9,9 +9,10 @@ $pv_detalle=$pf_config['validacion_detalle'] ?? [];
 $pv_captura_obsoleta=($pf_config['factura_revision_estado']['requiere_revision'] ?? false) === true;
 $pv_estado_labels=['en_revision'=>'En revisión','pendiente'=>'Pendiente','bloqueada'=>'Espera otra etapa','aprobada'=>'Aprobada','devuelta'=>'Devuelta para corrección','invalidada'=>'Requiere nueva revisión','exceptuada'=>'Autorizada por excepción'];
 $pv_decisiones=['aprobar'=>'Aprobación registrada','devolver'=>'Devuelto para corrección'];
-$pv_eventos=['enviada'=>'Documento enviado a revisión','decision'=>'Decisión registrada','evidencias_adjuntas'=>'Evidencia adjuntada','evidencia_retirada'=>'Adjunto retirado','exceptuada'=>'Excepción autorizada','invalidada_por_cambio'=>'Revisión invalidada por cambios','vinculo_requiere_revision'=>'La factura vinculada requiere revisión','vinculo_aprobado'=>'Factura vinculada con revisión vigente','sustituida'=>'Solicitud sustituida por una nueva revisión','factura_propuesta_enviada'=>'Propuesta de ajuste enviada','factura_propuesta_aplicada'=>'Propuesta de ajuste aplicada'];
+$pv_eventos=['enviada'=>'Documento enviado a revisión','decision'=>'Decisión registrada','evidencias_adjuntas'=>'Evidencia adjuntada','evidencia_retirada'=>'Adjunto retirado','exceptuada'=>'Excepción autorizada','invalidada_por_cambio'=>'Revisión invalidada por cambios','vinculo_requiere_revision'=>'La factura vinculada requiere revisión','vinculo_aprobado'=>'Factura vinculada con revisión vigente','sustituida'=>'Solicitud sustituida por una nueva revisión','factura_propuesta_enviada'=>'Propuesta de ajuste enviada','factura_propuesta_aplicada'=>'Propuesta de ajuste aplicada','factura_reenvio_original_enviado'=>'Importes aprobados reenviados a revisión','factura_reenvio_original_aprobado'=>'Reenvío de importes aprobados autorizado'];
 $pv_bytes=static fn(mixed $n):string => (int)$n>=1048576 ? number_format((int)$n/1048576,1).' MB' : number_format((int)$n/1024,1).' KB';
 if ($pv_detalle): $pv_sol=$pv_detalle['solicitud']; $pv_propuesta=$pv_detalle['propuesta'] ?? []; $pv_id=(int)$pv_sol['id'];
+$pv_reenvio_original=!empty($pv_propuesta['reenvio_de']);
 $pv_todas_etapas=$pv_detalle['etapas'] ?? [];
 $pv_carga=$pf_config['evidencia_carga'] ?? [];
 $pv_almacen=($pv_carga['almacen_disponible'] ?? true) === true;
@@ -45,19 +46,20 @@ $pv_paso_texto=match(true) {
 $pv_modo=$pv_sol['proceso']['config']['modo'] ?? $pv_sol['proceso']['modo'] ?? '';
 $pv_modo_texto=['informativa'=>'Revisión informativa: este proceso registra decisiones. También se aplica la política general de emisión.','bloquear_timbrado'=>'La aprobación es necesaria antes de timbrar.','bloquear_creacion'=>'La aprobación es necesaria antes de crear la factura.'];
 $pv_aviso_propuesta = match ($pv_sol['estado']) {
-    'aprobada' => 'La aprobación aplicó los importes de esta propuesta.',
-    'devuelta' => 'La propuesta fue devuelta para corrección.',
+    'aprobada' => $pv_reenvio_original ? 'La nueva aprobación confirmó los importes que ya tenía la factura.' : 'La aprobación aplicó los importes de esta propuesta.',
+    'devuelta' => $pv_reenvio_original ? 'El reenvío fue devuelto para corrección.' : 'La propuesta fue devuelta para corrección.',
     'invalidada' => 'Esta versión de la propuesta requiere una nueva revisión.',
-    default => 'Los importes propuestos se aplican al completar la aprobación.'
+    default => $pv_reenvio_original ? 'Los importes aprobados se conservan durante la revisión.' : 'Los importes propuestos se aplican al completar la aprobación.'
 };
+$pv_titulo_propuesta=$pv_reenvio_original ? 'Reenvío de importes aprobados' : 'Propuesta de ajuste por partida';
 
 ?>
 <?php if ($pv_captura_obsoleta): ?><div class="ev-review-outdated" role="alert" data-fcr-outdated><strong>Esta captura requiere una nueva revisión</strong><p>La factura cambió después de esta captura o requiere actualizar su respaldo. No apruebes esta versión: solicita una nueva revisión.</p><?php if (!empty($pf_config['factura_revision_estado']['mensaje'])): ?><p><?= $pf_escape($pf_config['factura_revision_estado']['mensaje']) ?></p><?php endif; ?></div><?php endif; ?>
-<div class="pf-notice"><strong><?= $pv_propuesta ? 'Revisión de propuesta de ajuste' : (($pv_sol['tipo_documento'] ?? '') === 'factura' ? 'Revisión de la factura actual vinculada' : 'Revisión de prefactura') ?></strong><p>Solicitud <?= $pf_escape($pv_id) ?> · Estado <?= $pf_escape($pv_estado_labels[$pv_sol['estado']] ?? $pv_sol['estado']) ?> · Revisión <?= $pf_escape($pv_sol['revision']) ?></p><p><?= $pv_propuesta ? $pv_aviso_propuesta : 'La validación corresponde exclusivamente a esta copia. Cambios posteriores requieren una revisión nueva.' ?></p></div>
+<div class="pf-notice"><strong><?= $pv_propuesta ? ($pv_reenvio_original ? 'Reenvío de importes aprobados' : 'Revisión de propuesta de ajuste') : (($pv_sol['tipo_documento'] ?? '') === 'factura' ? 'Revisión de la factura actual vinculada' : 'Revisión de prefactura') ?></strong><p>Solicitud <?= $pf_escape($pv_id) ?> · Estado <?= $pf_escape($pv_estado_labels[$pv_sol['estado']] ?? $pv_sol['estado']) ?> · Revisión <?= $pf_escape($pv_sol['revision']) ?></p><p><?= $pv_propuesta ? $pv_aviso_propuesta : 'La validación corresponde exclusivamente a esta copia. Cambios posteriores requieren una revisión nueva.' ?></p></div>
 <section class="pv-review-overview" aria-labelledby="pv-next-title"><div><span class="pf-eyebrow">TU SIGUIENTE PASO</span><h2 id="pv-next-title"><?= $pv_etapa_siguiente ? 'Tu etapa: '.$pf_escape($pv_etapa_siguiente['nombre'] ?? $pv_etapa_siguiente['codigo']) : 'Consulta el avance de la revisión' ?></h2><p><?= $pf_escape($pv_paso_texto) ?></p><?php if ($pv_etapa_siguiente): ?><a class="pf-button pf-primary" href="#pv-stage-review-<?= (int)$pv_etapa_siguiente_id ?>">Ir a mi etapa</a><?php endif; ?></div><div class="pv-review-progress"><strong><?= $pv_aprobadas ?> <span>/ <?= count($pv_todas_etapas) ?></span></strong><span>etapas aprobadas</span><progress value="<?= $pv_aprobadas ?>" max="<?= max(1,count($pv_todas_etapas)) ?>" aria-label="Etapas aprobadas"><?= $pv_aprobadas ?> de <?= count($pv_todas_etapas) ?></progress><small><?= count($pv_mis_pendientes) ?> <?= count($pv_mis_pendientes)===1?'disponible':'disponibles' ?> para ti</small></div></section>
-<?php if ($pv_propuesta && $pv_sol['estado'] === 'en_revision'): ?><p class="pv-mode-note">La aprobación de la propuesta es necesaria antes de timbrar.</p>
+<?php if ($pv_propuesta && in_array($pv_sol['estado'], ['en_revision','devuelta'], true)): ?><p class="pv-mode-note">El timbrado requiere una nueva aprobación.</p>
 <?php elseif (!$pv_propuesta && isset($pv_modo_texto[$pv_modo])): ?><p class="pv-mode-note"><?= $pf_escape($pv_modo_texto[$pv_modo]) ?></p><?php endif; ?>
-<nav class="pv-quick-nav" aria-label="Revisar esta solicitud"><?php if ($pv_propuesta): ?><a href="#pv-review-proposal">Propuesta de ajuste</a><?php endif; ?><a href="#pv-review-document">1 · Datos del documento</a><a href="#pv-review-stages">2 · Evidencias y decisión</a><a href="#pv-review-history">Historial</a></nav>
+<nav class="pv-quick-nav" aria-label="Revisar esta solicitud"><?php if ($pv_propuesta): ?><a href="#pv-review-proposal"><?= $pv_reenvio_original ? 'Reenvío de importes aprobados' : 'Propuesta de ajuste' ?></a><?php endif; ?><a href="#pv-review-document">1 · Datos del documento</a><a href="#pv-review-stages">2 · Evidencias y decisión</a><a href="#pv-review-history">Historial</a></nav>
 
 <?php
 $pv_documento_resumen=$pv_detalle['documento'] ?? [];
@@ -67,7 +69,7 @@ $pv_moneda_resumen=$pv_snapshot_resumen['moneda']['codigo'] ?? $pv_snapshot_resu
 ?>
 <?php if ($pv_propuesta): ?>
 <section class="pf-card pv-panel pv-document-disclosure" id="pv-review-proposal" aria-labelledby="pv-proposal-title">
-    <h2 id="pv-proposal-title">Propuesta de ajuste por partida</h2>
+    <h2 id="pv-proposal-title"><?= $pf_escape($pv_titulo_propuesta) ?></h2>
     <p>Moneda de la factura <?= $pf_escape($pv_moneda_resumen) ?></p>
     <?php $fcp_propuesta=$pv_propuesta; $fcp_escape=$pf_escape; require __DIR__.'/../../templates/fc_factura/propuesta_comparacion.php'; ?>
 </section>
@@ -79,7 +81,7 @@ $pv_moneda_resumen=$pv_snapshot_resumen['moneda']['codigo'] ?? $pv_snapshot_resu
         <div><dt>Cliente</dt><dd><?= $pf_escape($pv_snapshot_resumen['receptor']['nombre'] ?? 'Sin dato de cliente') ?></dd></div>
         <div><dt>Total</dt><dd><?= isset($pv_documento_resumen['totales']['total']) ? $pf_escape($pf_importe($pv_documento_resumen['totales']['total'])) : 'Sin dato de importe' ?> <small><?= $pf_escape($pv_moneda_resumen) ?></small></dd></div>
     </dl>
-    <p><?= $pv_propuesta ? 'Esta copia muestra cómo quedaría la factura con el ajuste propuesto.' : 'Comprueba esta copia antes de decidir. La aprobación corresponde a los datos capturados para esta solicitud.' ?></p>
+    <p><?= $pv_propuesta && !$pv_reenvio_original ? 'Esta copia muestra cómo quedaría la factura con el ajuste propuesto.' : 'Comprueba esta copia antes de decidir. La aprobación corresponde a los datos capturados para esta solicitud.' ?></p>
 </section>
 <details open class="pv-document-disclosure" id="pv-review-document"><summary>Datos del documento <small>Comprueba cliente, conceptos e importes</small></summary><?php require __DIR__.'/_validacion_documento.php'; ?></details>
 <?php if (is_array($pf_config['factura_expediente'] ?? null)): ?>

@@ -432,6 +432,188 @@ caso_pf('factura_propuesta_respeta_timbrado_en_curso_o_incierto',function()use($
         'La decisión fallida alteró la factura, la solicitud o el intento de timbrado');
 });
 
+function configurar_reenvio_original_qa(bool $permitir): array
+{
+    $servicio=revision_qa();
+    return $servicio->guardar_configuracion([
+        'revision'=>$servicio->configuracion()['revision'],
+        'politica_origen'=>'propuesta',
+        'revisar_cambios'=>true,
+        'permitir_reenvio_original'=>$permitir,
+    ]);
+}
+
+function reenviar_original_qa(array $factura,int $devuelta,?string $huella=null,int $usuario=1,?int $revision=null): array
+{
+    $id=$factura['factura_id'];
+    return revision_qa($usuario)->reenviar_original(
+        $id,
+        $revision??$factura['prefactura']['revision'],
+        $devuelta,
+        'Conservar los importes aprobados con una nueva revisión de los respaldos.',
+        $huella??revision_qa()->resumen($id)['huella_cobro']
+    );
+}
+
+function devolver_propuesta_qa(array $solicitud): array
+{
+    return validacion_evidencia_qa()->resolver(
+        $solicitud['solicitud']['id'],'REV','devolver','Se requiere comprobar el respaldo original.',
+        $solicitud['solicitud']['revision']
+    );
+}
+
+caso_pf('factura_reenvio_original_configurable_y_restringido_a_la_ultima_devolucion',function()use($p){
+    configurar_revision_qa('conservar');
+    $f=nueva_factura_revision_qa(0,'bloquear_timbrado');
+    $otra=nueva_factura_revision_qa(0,'bloquear_timbrado');
+    $id=$f['factura_id'];
+    $config=configurar_revision_qa('propuesta');
+    check_pf($config['permitir_reenvio_original']===false,'Una política propuesta preexistente activó el reenvío automáticamente');
+    $devuelta=devolver_propuesta_qa(enviar_propuesta_qa($f));
+    $sid=$devuelta['solicitud']['id'];
+    $ajena=devolver_propuesta_qa(enviar_propuesta_qa($otra))['solicitud']['id'];
+    check_pf(revision_qa()->resumen($id)['puede_reenviar_original']===false,'El panel ofreció reenvío deshabilitado');
+    rechaza_pf(fn()=>reenviar_original_qa($f,$sid),'El servidor permitió reenviar con el ajuste deshabilitado');
+
+    $config=configurar_reenvio_original_qa(true);
+    check_pf($config['politica_origen']==='propuesta'&&$config['permitir_reenvio_original']===true,
+        'No se conservó el modo propuesta como política pública al activar reenvío');
+    check_pf(FacturaRevisionMigracion::preparar($p)['tablas_por_crear']===[],
+        'Una instalación existente con el reenvío activo requirió migrar o recrear sus tablas');
+    $resumen=revision_qa()->resumen($id);
+    check_pf($resumen['puede_reenviar_original']===true&&$resumen['solicitud_devuelta_id']===$sid&&$resumen['puede_proponer'],
+        'El panel no distingue reenvío de originales y propuesta de nuevos valores');
+    check_pf(revision_qa(2)->resumen($id)['puede_reenviar_original']===false,'Un revisor sin edición recibió la acción de reenvío');
+    rechaza_pf(fn()=>reenviar_original_qa($f,$sid,usuario:2),'Un revisor sin edición reenvió originales');
+    rechaza_pf(fn()=>reenviar_original_qa($f,$ajena),'Un expediente devuelto ajeno autorizó el reenvío');
+    rechaza_pf(fn()=>reenviar_original_qa($f,$sid,revision:$f['prefactura']['revision']+1),'El reenvío omitió la revisión vigente de la prefactura');
+    rechaza_pf(fn()=>reenviar_original_qa($f,$sid,str_repeat('0',64)),'El reenvío omitió la huella vigente');
+    rechaza_pf(fn()=>revision_qa()->reenviar_original($id,$f['prefactura']['revision'],$sid,'Breve',$resumen['huella_cobro']),
+        'El reenvío omitió el motivo de la revisión');
+    $uuidAnterior=q_pf('SELECT folio_fiscal FROM fc_factura WHERE id=?',[$id])->fetchColumn();
+    q_pf('UPDATE fc_factura SET folio_fiscal=? WHERE id=?',['00000000-0000-4000-8000-000000000001',$id]);
+    try {
+        check_pf(revision_qa()->resumen($id)['puede_reenviar_original']===false,'Un borrador con UUID ofrece reenvío');
+        rechaza_pf(fn()=>reenviar_original_qa($f,$sid),'El servidor admitió un reenvío para una factura con UUID');
+    } finally {
+        q_pf('UPDATE fc_factura SET folio_fiscal=? WHERE id=?',[$uuidAnterior,$id]);
+    }
+    importe_factura_revision_qa($id,'101.00');
+    check_pf(revision_qa()->resumen($id)['puede_reenviar_original']===false,'La factura alterada sigue ofreciendo reenvío de originales');
+    rechaza_pf(fn()=>reenviar_original_qa($f,$sid),'El reenvío permitió validar como originales los importes alterados');
+
+    check_pf((int)q_pf('SELECT COUNT(*) FROM fc_prefactura_validacion_solicitud WHERE prefactura_id=?',[$f['prefactura']['id']])->fetchColumn()===2
+        && q_pf('SELECT estado FROM fc_prefactura_validacion_solicitud WHERE id=?',[$sid])->fetchColumn()==='devuelta',
+        'Un reenvío inválido creó o sustituyó un expediente');
+    configurar_revision_qa();
+});
+
+caso_pf('factura_reenvio_original_exige_evidencia_y_aprobacion_sin_reescribir_importes',function()use($p){
+    configurar_revision_qa('conservar');
+    $segundo=(int)q_pf('SELECT MAX(id)+1 FROM adm_usuario')->fetchColumn();
+    clonar_validacion_pf('adm_usuario',2,$segundo,['user'=>'qa_reenvio_'.$segundo]);
+    $f=nueva_factura_revision_qa(1,'bloquear_timbrado',$segundo);
+    $id=$f['factura_id'];
+    configurar_reenvio_original_qa(true);
+    $s=enviar_propuesta_qa($f);
+    $s=subir_evidencia_qa($s,[archivo_evidencia_qa('Respaldo de la propuesta devuelta.pdf')]);
+    $devuelta=devolver_propuesta_qa($s);
+    $sid=$devuelta['solicitud']['id'];
+    $previa=q_pf('SELECT * FROM fc_prefactura_validacion_solicitud WHERE id=?',[$sid])->fetch(PDO::FETCH_ASSOC);
+    $fiscal=fiscal_pf();
+    $antes=captura_propuesta_qa($id);
+    rechaza_pf(fn()=>guardia_validacion_pf($id),'La devolución dejó habilitada la emisión');
+
+    $p->exec("CREATE TRIGGER qa_reenvio_sin_escritura_factura BEFORE UPDATE ON fc_factura FOR EACH ROW SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT='El reenvío no puede escribir la factura'");
+    try {
+        $p->exec("CREATE TRIGGER qa_reenvio_sin_escritura_partida BEFORE UPDATE ON fc_partida FOR EACH ROW SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT='El reenvío no puede escribir la partida'");
+        $s=reenviar_original_qa($f,$sid);
+        $nuevo=$s['solicitud']['id'];
+        check_pf($nuevo!==$sid&&$s['solicitud']['estado']==='en_revision'&&$s['propuesta']['reenvio_de']===$sid
+            && $s['propuesta']['partidas']===[],'El reenvío no conserva su origen, agrega cambios o autoriza al enviar');
+        check_pf($s['etapas'][0]['evidencia']['actuales']===0&&$s['etapas'][0]['evidencia']['faltantes']===1,
+            'Se contó la evidencia de la propuesta devuelta como evidencia propia');
+        check_pf(in_array('factura_reenvio_original_enviado',array_column($s['historial'],'tipo'),true),
+            'El historial no diferencia el envío de valores originales');
+        check_pf(captura_propuesta_qa($id)===$antes,'Enviar originales modificó la factura');
+        rechaza_pf(fn()=>reenviar_original_qa($f,$sid),'Se duplicó un reenvío mientras seguía abierto');
+        rechaza_pf(fn()=>guardia_validacion_pf($id),'El reenvío pendiente permitió emitir');
+        rechaza_pf(fn()=>aprobar_evidencia_qa($s),'Se aprobó sin el respaldo propio del reenvío');
+
+        $politica=validacion_pf()->administracion()['politica'];
+        validacion_pf()->guardar_politica(['revision'=>$politica['revision'],'exigir_prefactura'=>false,'permitir_excepciones'=>true]);
+        try {
+            $acceso=new \gamboamartin\facturacion\models\_prefactura_acceso($p,1);
+            check_pf($acceso->permisos()['validacion_excepcion']&&!validacion_pf()->detalle($nuevo)['permisos']['exceptuar'],
+                'El reenvío ofrece la excepción pese a tener que pasar siempre por aprobación');
+            $rechazo=null;
+            try {
+                validacion_pf()->exceptuar($nuevo,'La propuesta de prueba no se puede autorizar por excepción.',$s['solicitud']['revision']);
+            } catch (RuntimeException $e) {
+                $rechazo=$e;
+            }
+            check_pf($rechazo?->getCode()===403&&str_contains($rechazo->getMessage(),'propuestas de ajuste'),
+                'La excepción no fue rechazada por la revisión de propuesta');
+        } finally {
+            $politica=validacion_pf()->administracion()['politica'];
+            validacion_pf()->guardar_politica(['revision'=>$politica['revision'],'exigir_prefactura'=>false,'permitir_excepciones'=>false]);
+        }
+
+        configurar_reenvio_original_qa(false);
+        rechaza_pf(fn()=>guardia_validacion_pf($id),'Desactivar el reenvío desbloqueó una solicitud pendiente');
+        configurar_revision_qa('conservar',false);
+        rechaza_pf(fn()=>guardia_validacion_pf($id),'Cambiar la política eliminó el bloqueo de un reenvío pendiente');
+        $s=subir_evidencia_qa($s,[archivo_evidencia_qa('Soporte propio de la nueva revisión.pdf')]);
+        $s=aprobar_evidencia_qa($s);
+        check_pf($s['solicitud']['estado']==='en_revision','La primera decisión omitió la segunda aprobación obligatoria');
+        rechaza_pf(fn()=>guardia_validacion_pf($id),'Un voto parcial desbloqueó la emisión');
+        $s=aprobar_evidencia_qa($s,$segundo);
+        check_pf($s['solicitud']['estado']==='aprobada'&&guardia_validacion_pf($id)===true,
+            'El último voto y su evidencia no confirmaron la aprobación vigente');
+        check_pf(in_array('factura_reenvio_original_aprobado',array_column($s['historial'],'tipo'),true),
+            'El historial no diferencia la aprobación de valores originales');
+    } finally {
+        $p->exec('DROP TRIGGER IF EXISTS qa_reenvio_sin_escritura_partida');
+        $p->exec('DROP TRIGGER IF EXISTS qa_reenvio_sin_escritura_factura');
+    }
+    check_pf(fiscal_pf()===$fiscal&&captura_propuesta_qa($id)===$antes,'El reenvío aprobado cambió importes o generó registros fiscales');
+    check_pf(q_pf('SELECT * FROM fc_prefactura_validacion_solicitud WHERE id=?',[$sid])->fetch(PDO::FETCH_ASSOC)===$previa,
+        'El reenvío alteró el expediente devuelto');
+    configurar_revision_qa();
+});
+
+caso_pf('factura_reenvio_original_repetido_exige_nueva_revision_independiente',function(){
+    configurar_revision_qa('conservar');
+    $f=nueva_factura_revision_qa(0,'bloquear_timbrado');
+    $id=$f['factura_id'];
+    configurar_reenvio_original_qa(true);
+    $devuelta=devolver_propuesta_qa(enviar_propuesta_qa($f));
+    $primera=$devuelta['solicitud']['id'];
+    $datos=proceso_validacion_pf(['modo'=>'bloquear_timbrado','permitir_autovalidacion'=>true]);
+    $datos['codigo']='FRREENVIO';
+    $datos['prioridad']=100000;
+    $datos['config']['etapas'][0]['responsables']=[1,2];
+    validacion_pf()->guardar_proceso($datos);
+
+    $s=reenviar_original_qa($f,$primera);
+    check_pf($s['solicitud']['proceso']['codigo']==='FRREENVIO'&&!$s['solicitud']['proceso']['config']['permitir_autovalidacion'],
+        'El reenvío heredó autovalidación del proceso');
+    rechaza_pf(fn()=>aprobar_evidencia_qa($s,1),'El solicitante aprobó sus propios valores');
+    $devuelta=devolver_propuesta_qa($s);
+    $segunda=$devuelta['solicitud']['id'];
+    rechaza_pf(fn()=>guardia_validacion_pf($id),'Devolver un reenvío desbloqueó la emisión');
+    rechaza_pf(fn()=>reenviar_original_qa($f,$primera),'Se reutilizó una devolución sobrepasada por otra solicitud');
+    $s=reenviar_original_qa($f,$segunda);
+    check_pf($s['propuesta']['reenvio_de']===$segunda&&$s['solicitud']['estado']==='en_revision',
+        'El reenvío sucesivo no utilizó la última devolución');
+    aprobar_evidencia_qa($s);
+    rechaza_pf(fn()=>reenviar_original_qa($f,$segunda),'Se reutilizó una devolución después de la aprobación final');
+    check_pf(revision_qa()->resumen($id)['puede_reenviar_original']===false&&guardia_validacion_pf($id)===true,
+        'El panel conservó un reenvío sin devolución vigente o la aprobación no quedó vigente');
+    configurar_revision_qa();
+});
+
 $clases=$baseline['clases_reales'];
 foreach([_factura_revision::class,_factura_revision_reglas::class,\gamboamartin\facturacion\models\_factura_propuesta::class]as$clase){$f=(new ReflectionClass($clase))->getFileName();check_pf(is_string($f)&&str_starts_with($f,'/var/www/html/facturacion/'),'Clase nueva fuera de aplicación real');$clases[$clase]=['archivo'=>$f,'sha256'=>hash_file('sha256',$f)];}
 echo json_encode(['estado'=>'PASS_PREFACTURA_SQL_CASOS','suite'=>'factura_revision_integracion','baseline_casos'=>count($baseline['casos']),'casos'=>$casos,'aserciones'=>$aserciones,'pac_real'=>false,'clases_reales'=>$clases],JSON_THROW_ON_ERROR);

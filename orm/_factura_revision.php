@@ -8,6 +8,7 @@ use Throwable;
 /** Revisión de la factura vigente sin reescribir su prefactura ni los expedientes aprobados. */
 final class _factura_revision
 {
+    private const POLITICA_PROPUESTA_REENVIO = 'propuesta_reenvio';
     private readonly int $usuario;
     public function __construct(private readonly PDO $link,int $usuarioId=0)
     {$this->usuario=$usuarioId>0?$usuarioId:_prefactura_acceso::usuario_sesion();}
@@ -24,10 +25,12 @@ final class _factura_revision
     }
     public function configuracion(bool $lock=false):array
     {
-        if(!self::disponible($this->link))return['habilitado'=>false,'politica_origen'=>'conservar','revisar_cambios'=>false,'revision'=>0];
+        if(!self::disponible($this->link))return['habilitado'=>false,'politica_origen'=>'conservar','revisar_cambios'=>false,'permitir_reenvio_original'=>false,'revision'=>0];
         $r=$this->sql('SELECT * FROM fc_factura_revision_config WHERE id=1'.($lock?' FOR UPDATE':''))->fetch(PDO::FETCH_ASSOC);
         $this->exigir((bool)$r&&(int)$r['revision']>0&&in_array((string)$r['revisar_cambios'],['0','1'],true),'La política de revisión de facturas no es válida.');
-        return['habilitado'=>true,'politica_origen'=>_factura_revision_reglas::politica($r['politica_origen']),'revisar_cambios'=>(bool)$r['revisar_cambios'],'revision'=>(int)$r['revision']];
+        $reenvio=$r['politica_origen']===self::POLITICA_PROPUESTA_REENVIO;
+        return['habilitado'=>true,'politica_origen'=>_factura_revision_reglas::politica($reenvio?'propuesta':$r['politica_origen']),
+            'revisar_cambios'=>(bool)$r['revisar_cambios'],'permitir_reenvio_original'=>$reenvio,'revision'=>(int)$r['revision']];
     }
     private function tx(callable $f):mixed
     {
@@ -39,8 +42,10 @@ final class _factura_revision
     public function guardar_configuracion(array $d):array
     {
         $modo=_factura_revision_reglas::politica($d['politica_origen']??null);$vigilar=_prefactura_validacion_reglas::booleano($d['revisar_cambios']??true);$revision=_prefactura_validacion_reglas::entero($d['revision']??0);
-        return$this->tx(function()use($modo,$vigilar,$revision){$this->acceso()->exigir('procesos_validacion');$antes=$this->configuracion(true);$this->exigir($antes['revision']===$revision,'La política cambió. Actualiza antes de guardar.');
-            $this->sql('UPDATE fc_factura_revision_config SET politica_origen=?,revisar_cambios=?,revision=revision+1,usuario_update_id=? WHERE id=1 AND revision=?',[$modo,(int)$vigilar,$this->usuario,$revision]);
+        $reenvio=isset($d['permitir_reenvio_original'])?_prefactura_validacion_reglas::booleano($d['permitir_reenvio_original']):null;
+        return$this->tx(function()use($modo,$vigilar,$revision,$reenvio){$this->acceso()->exigir('procesos_validacion');$antes=$this->configuracion(true);$this->exigir($antes['revision']===$revision,'La política cambió. Actualiza antes de guardar.');
+            $almacenado=$modo==='propuesta'&&($reenvio??$antes['permitir_reenvio_original'])?self::POLITICA_PROPUESTA_REENVIO:$modo;
+            $this->sql('UPDATE fc_factura_revision_config SET politica_origen=?,revisar_cambios=?,revision=revision+1,usuario_update_id=? WHERE id=1 AND revision=?',[$almacenado,(int)$vigilar,$this->usuario,$revision]);
             $despues=$this->configuracion();$this->evento(null,'factura_politica_actualizada',['anterior'=>$antes,'actual'=>$despues]);return$despues;});
     }
     /** El orden de bloqueo coincide con la validación existente: política, PF, solicitud y factura. */
@@ -65,10 +70,14 @@ final class _factura_revision
         $fp=$this->acceso()->permisos_factura();$p=$this->acceso()->permisos();
         $this->exigir($fp['consulta']||$fp['modifica']||$p['procesos_validacion']||$this->puede_expediente($ctx['solicitud']),'No tienes acceso a esta factura.',403);
     }
+    private function es_borrador(int $facturaId,bool $lock=false):bool
+    {
+        $r=$this->sql('SELECT etapa,status,folio_fiscal FROM fc_factura WHERE id=?'.($lock?' FOR UPDATE':''),[$facturaId])->fetch(PDO::FETCH_ASSOC);
+        return $r&&$r['status']==='activo'&&strtoupper(trim((string)$r['etapa']))==='ALTA'&&in_array(trim((string)$r['folio_fiscal']),['','SIN UUID'],true);
+    }
     private function mutable(array $fc):void
     {
-        $r=$this->sql('SELECT etapa,status,folio_fiscal FROM fc_factura WHERE id=? FOR UPDATE',[$fc['documento']['id']])->fetch(PDO::FETCH_ASSOC);
-        $this->exigir($r&&$r['status']==='activo'&&strtoupper(trim((string)$r['etapa']))==='ALTA'&&in_array(trim((string)$r['folio_fiscal']),['','SIN UUID'],true),'Sólo puede revisarse un borrador activo, sin timbrar.');
+        $this->exigir($this->es_borrador((int)$fc['documento']['id'],true),'Sólo puede revisarse un borrador activo, sin timbrar.');
     }
     private function adenda(array $ctx):?array
     {
@@ -114,12 +123,16 @@ final class _factura_revision
         $puedeEnviar=$editable&&$permisos['enviar_validacion']&&$fp['modifica'];
         $aprobacionVigente=$modoPropuesta&&$this->aprobacion_vigente($p,$c['factura']);
         $puedeProponer=$puedeEnviar&&$aprobacionVigente&&($r['estado']??null)!=='en_revision';
+        $puedeReenviar=$politica['permitir_reenvio_original']&&$puedeProponer
+            &&self::es_propuesta_devuelta($r,$propuesta,$p['registro'],(int)$doc['id'],$hash)
+            &&$this->es_borrador($fid);
         $propuestaPendiente=self::propuesta_impide_edicion($r,$snapshot??[]);
         return['habilitado'=>true,'factura_id'=>$fid,'prefactura'=>['id'=>(int)$p['registro']['id'],'codigo'=>$p['registro']['codigo'],'revision'=>(int)$p['registro']['revision']],
             'control_revision'=>['exigir_prefactura'=>(bool)$politicaGeneral['exigir_prefactura'],'permitir_excepciones'=>(bool)$politicaGeneral['permitir_excepciones'],'modo_proceso'=>$modoProceso,'proteccion_cambios'=>$proteccionCambios],
             'politica'=>$politica,'estado'=>$requiere?'requiere_revision':($r['estado']??'sin_revision'),'cambio_cobro'=>(bool)$cambio,'verificacion_origen_pendiente'=>(bool)$verificacionOrigen,'huella_cobro'=>$hash,'solicitud'=>$dto,
             'puede_enviar'=>$puedeEnviar&&!$aprobacionVigente&&!$propuestaPendiente,
             'puede_proponer'=>$puedeProponer,'propuesta'=>$propuesta,
+            'puede_reenviar_original'=>$puedeReenviar,'solicitud_devuelta_id'=>$puedeReenviar?(int)$r['id']:null,
             'edicion_partidas_bloqueada'=>($modoPropuesta&&$aprobada)||$propuestaPendiente,
             'partidas_propuesta'=>$puedeProponer?array_values(_factura_propuesta::filas($doc)):[],'puede_adenda'=>$editable&&!$origenCompatible&&$permisos['procesos_validacion']&&$politica['politica_origen']==='adenda','puede_ver_expediente'=>$puede,
             'cambios'=>$base&&($propuesta===null||$r['estado']==='aprobada')?($r['tipo_documento']==='factura'?_factura_revision_reglas::diferencias($base,$doc):($cambio?[['campo'=>'origen','titulo'=>'Datos distintos de la prefactura original','anterior'=>null,'actual'=>null]]:[])):[],
@@ -135,11 +148,21 @@ final class _factura_revision
     }
     public function proponer(int $fid, int $revisionPF, string $motivo, string $huellaCobro, array $partidas): array
     {
+        return $this->enviar_ajuste($fid,$revisionPF,$motivo,['huella_cobro'=>$huellaCobro,'partidas'=>$partidas]);
+    }
+
+    public function reenviar_original(int $fid, int $revisionPF, int $solicitudDevueltaId, string $motivo, string $huellaCobro): array
+    {
+        return $this->enviar_ajuste($fid,$revisionPF,$motivo,['huella_cobro'=>$huellaCobro,'reenvio_de'=>$solicitudDevueltaId]);
+    }
+
+    private function enviar_ajuste(int $fid,int $revisionPF,string $motivo,array $datos): array
+    {
         $this->acceso()->exigir_factura('modifica');
         $v=$this->sql('SELECT prefactura_id FROM fc_prefactura_factura WHERE factura_id=?',[$fid])->fetchColumn();
         $this->exigir((bool)$v,'La factura no tiene prefactura vinculada.');
         return (new _prefactura_validacion($this->link,$this->usuario))->enviar(
-            (int)$v,$revisionPF,$motivo,['factura_id'=>$fid,'huella_cobro'=>$huellaCobro,'partidas'=>$partidas]
+            (int)$v,$revisionPF,$motivo,['factura_id'=>$fid]+$datos
         );
     }
 
@@ -161,26 +184,53 @@ final class _factura_revision
         return hash_equals(_factura_revision_reglas::huella($s['documento']),_factura_revision_reglas::huella($fc['documento']));
     }
 
-    public function preparar_propuesta(array $p, array $fc, array $datos, string $motivo): array
+    private static function es_propuesta_devuelta(?array $solicitud,?array $propuesta,array $prefactura,int $facturaId,string $huella): bool
+    {
+        return ($solicitud['estado']??null)==='devuelta'
+            && $solicitud['tipo_documento']==='factura'
+            && (int)$solicitud['factura_id']===$facturaId
+            && (int)$solicitud['revision_prefactura']===(int)$prefactura['revision']
+            && hash_equals($solicitud['huella_prefactura'],$prefactura['huella'])
+            && isset($propuesta['huella_anterior']) && hash_equals($propuesta['huella_anterior'],$huella);
+    }
+
+    public function preparar_propuesta(array $p, array $fc, array $datos, string $motivo, ?array $anterior=null): array
     {
         $this->exigir($this->link->inTransaction(),'La propuesta necesita la transacción del documento.');
         $this->acceso()->exigir_factura('modifica');
-        $this->exigir($this->configuracion(true)['politica_origen']==='propuesta','La política actual no admite propuestas.');
+        $politica=$this->configuracion(true);
+        $this->exigir($politica['politica_origen']==='propuesta','La política actual no admite propuestas.');
         $this->mutable($fc);
-        (new _timbrado_guardia($this->link))->exigir_ajuste_disponible((int)$fc['documento']['id']);
-        $this->exigir((int)$fc['documento']['id']===$datos['factura_id']
-            &&hash_equals(_factura_revision_reglas::huella($fc['documento']),$datos['huella_cobro']),
+        $facturaId=(int)$fc['documento']['id'];
+        $huella=_factura_revision_reglas::huella($fc['documento']);
+        (new _timbrado_guardia($this->link))->exigir_ajuste_disponible($facturaId);
+        $this->exigir($facturaId===$datos['factura_id'] && hash_equals($huella,$datos['huella_cobro']),
             'La factura cambió. Actualiza antes de preparar el ajuste.');
         $this->exigir($this->aprobacion_vigente($p,$fc),'La factura necesita una aprobación vigente para preparar un ajuste.');
-        return (new _factura_propuesta($this->link))->proyectar($fc,$datos['partidas'],_factura_revision_reglas::motivo($motivo));
+        $motivo=_factura_revision_reglas::motivo($motivo);
+        if (isset($datos['reenvio_de'])) {
+            $this->exigir($politica['permitir_reenvio_original'],'La política actual no permite reenviar los valores aprobados.');
+            $snapshot=$anterior?json_decode($anterior['snapshot'],true,64,JSON_THROW_ON_ERROR):[];
+            $this->exigir((int)($anterior['id']??0)===$datos['reenvio_de']
+                && self::es_propuesta_devuelta($anterior,$snapshot['propuesta']??null,$p['registro'],$facturaId,$huella),
+                'El reenvío requiere la última propuesta devuelta y sus valores originales vigentes.');
+            return _factura_propuesta::reenviar_original($fc,$datos['reenvio_de'],$motivo);
+        }
+        return (new _factura_propuesta($this->link))->proyectar($fc,$datos['partidas'],$motivo);
     }
 
     public function aplicar_propuesta(array $r, array $snapshot): void
     {
         $this->exigir_captura_vigente($r);
         $documento=new _prefactura_validacion_documento($this->link);
-        $this->mutable($documento->factura((int)$r['factura_id']));
+        $actual=$documento->factura((int)$r['factura_id']);
+        $this->mutable($actual);
         (new _timbrado_guardia($this->link))->exigir_ajuste_disponible((int)$r['factura_id']);
+        if (isset($snapshot['propuesta']['reenvio_de'])) {
+            $this->exigir(hash_equals(_factura_revision_reglas::huella($snapshot['documento']),_factura_revision_reglas::huella($actual['documento'])),
+                'Los valores de la factura ya no coinciden con los que se reenviaron.');
+            return;
+        }
         (new _factura_propuesta($this->link))->aplicar($r,$snapshot);
     }
 

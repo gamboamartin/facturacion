@@ -84,6 +84,8 @@ final class _revision_factura_presentacion
             'politica_origen'=>$r['politica']['politica_origen'] ?? 'conservar',
             'solicitud'=>$solicitud,'cambios'=>$r['cambios'] ?? [],'adenda'=>$r['adenda'] ?? null,
             'puede_proponer'=>(bool)($r['puede_proponer'] ?? false),
+            'puede_reenviar_original'=>(bool)($r['puede_reenviar_original'] ?? false),
+            'solicitud_devuelta_id'=>$r['solicitud_devuelta_id'] ?? null,
             'partidas_propuesta'=>$r['partidas_propuesta'] ?? [],'propuesta'=>$r['propuesta'] ?? null,
             'huella_cobro'=>$r['huella_cobro'] ?? '',
             'edicion_partidas_bloqueada'=>(bool)($r['edicion_partidas_bloqueada'] ?? false),

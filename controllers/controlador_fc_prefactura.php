@@ -153,6 +153,7 @@ final class controlador_fc_prefactura extends controler
                     (new \gamboamartin\facturacion\models\_factura_revision($this->link,_prefactura_acceso::usuario_sesion()))->guardar_configuracion([
                         'politica_origen'=>$_POST['politica_origen'] ?? '',
                         'revisar_cambios'=>($_POST['revisar_cambios'] ?? '')==='1',
+                        'permitir_reenvio_original'=>($_POST['permitir_reenvio_original'] ?? '')==='1',
                         'revision'=>$this->entero($_POST['revision_configuracion'] ?? null,'La revisión de la configuración')]);
                     $mensaje='Política de cambios de factura guardada. No se otorgaron aprobaciones.';
                 } elseif ($op === 'habilitar_revisor') {
@@ -279,6 +280,7 @@ final class controlador_fc_prefactura extends controler
     {
         $id = null;
         $etapaRetorno = null;
+        $urlReenvio = '';
         $mensajeExito = 'Operación registrada. Revisa el estado actualizado y su historial.';
         try {
             $this->validacion_post($accion);
@@ -308,6 +310,15 @@ final class controlador_fc_prefactura extends controler
                         $resultado=$revisionFactura->proponer($fid,$revisionPf,$motivo,$huella,$partidas);
                         $_SESSION['fc_prefactura_exito']='Propuesta enviada a revisión.';
                         header('Location: '.($this->url_factura_vinculada($fid) ?: $this->url_prefactura('mis_validaciones')),true,303); exit;
+                    }
+                    if ($op === 'reenviar_original') {
+                        $urlReenvio = $this->url_prefactura('enviar_validacion', (int)$contexto['prefactura']['id'], ['factura_id'=>$fid]);
+                        $huella = $_POST['huella_cobro'] ?? null;
+                        if (!is_string($huella)) { throw new InvalidArgumentException('Recarga la factura antes de reenviar sus valores.'); }
+                        $devuelta = $this->entero($_POST['solicitud_devuelta_id'] ?? null, 'La solicitud devuelta');
+                        $revisionFactura->reenviar_original($fid, $revisionPf, $devuelta, $motivo, $huella);
+                        $_SESSION['fc_prefactura_exito'] = 'Valores aprobados enviados a una nueva revisión. El timbrado sigue bloqueado.';
+                        header('Location: '.$urlReenvio, true, 303); exit;
                     }
                     if ($op!=='enviar') { throw new InvalidArgumentException('Selecciona una operación válida.'); }
                     $resultado=$revisionFactura->enviar($fid,$revisionPf,$motivo);
@@ -349,6 +360,9 @@ final class controlador_fc_prefactura extends controler
         } catch (Throwable $e) {
             $this->error($e);
             $_SESSION['fc_prefactura_error'] = $this->prefactura_config['error'];
+        }
+        if ($urlReenvio !== '') {
+            header('Location: '.$urlReenvio, true, 303); exit;
         }
         if ($id && ($this->prefactura_config['permisos']['consulta_validacion'] ?? false)) {
             $anclaEvidencia = '';

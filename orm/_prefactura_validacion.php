@@ -124,7 +124,7 @@ final class _prefactura_validacion
             if ($ajuste!==null) {
                 $this->exigir($servicioRevision!==null,'La propuesta necesita una factura vinculada con revisión habilitada.');
                 $this->exigir(($anterior['estado']??null)!=='en_revision','Ya existe una solicitud pendiente de revisión de esta factura.');
-                $captura=$servicioRevision->preparar_propuesta($p,$fc,$ajuste,$motivoFactura);
+                $captura=$servicioRevision->preparar_propuesta($p,$fc,$ajuste,$motivoFactura,$anterior);
                 $fc=$captura['factura'];
                 $propuesta=$captura['propuesta'];
             }
@@ -154,7 +154,11 @@ final class _prefactura_validacion
                 [$pfId,$proceso['id'],(int)$r['revision'],$r['huella'],$fid,$fc?$fc['huella']:null,$fid?'factura':'prefactura',$this->json($snapshot),$this->usuarioId]);
             $id=(int)$this->link->lastInsertId();
             $this->evento($id,'enviada',['revision_prefactura'=>(int)$r['revision'],'tipo_documento'=>$fid?'factura':'prefactura','proceso_id'=>$proceso['id']]);
-            if($propuesta!==null)$this->evento($id,'factura_propuesta_enviada',['factura_id'=>$fid,'partidas'=>array_column($propuesta['partidas'],'id')]);
+            if (isset($propuesta['reenvio_de'])) {
+                $this->evento($id,'factura_reenvio_original_enviado',['factura_id'=>$fid,'reenvio_de'=>$propuesta['reenvio_de']]);
+            } elseif ($propuesta!==null) {
+                $this->evento($id,'factura_propuesta_enviada',['factura_id'=>$fid,'partidas'=>array_column($propuesta['partidas'],'id')]);
+            }
             return $this->detalle_interno($this->solicitud($id));
         });
     }
@@ -236,7 +240,13 @@ final class _prefactura_validacion
             $snapshot=$this->decode($r['snapshot']);
             if ($estado==='aprobada'&&isset($snapshot['propuesta'])) {
                 (new _factura_revision($this->link,$this->usuarioId))->aplicar_propuesta($r,$snapshot);
-                $this->evento($solicitudId,'factura_propuesta_aplicada',['factura_id'=>(int)$r['factura_id']]);
+                $datos=['factura_id'=>(int)$r['factura_id']];
+                if (isset($snapshot['propuesta']['reenvio_de'])) {
+                    $datos['reenvio_de']=$snapshot['propuesta']['reenvio_de'];
+                    $this->evento($solicitudId,'factura_reenvio_original_aprobado',$datos);
+                } else {
+                    $this->evento($solicitudId,'factura_propuesta_aplicada',$datos);
+                }
             }
             $this->sql('UPDATE fc_prefactura_validacion_solicitud SET estado=?,revision=revision+1 WHERE id=? AND revision=?',[$estado,$solicitudId,$revision]);$this->evento($solicitudId,'decision',['etapa'=>$etapa,'decision'=>$decision,'observacion'=>$observacion,'estado'=>$estado]);return $this->detalle_interno($this->solicitud($solicitudId));});
     }

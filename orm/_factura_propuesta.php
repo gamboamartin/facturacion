@@ -60,6 +60,18 @@ final class _factura_propuesta
         ]];
     }
 
+    /** Captura para revisión los importes actuales sin proyectar escrituras en la factura. */
+    public static function reenviar_original(array $actual,int $solicitudDevueltaId,string $motivo): array
+    {
+        $doc=$actual['documento'];
+        $totales=self::totales($doc);
+        return ['factura'=>$actual,'propuesta'=>[
+            'huella_anterior'=>_factura_revision_reglas::huella($doc),
+            'motivo'=>$motivo,'reenvio_de'=>$solicitudDevueltaId,'partidas'=>[],
+            'totales'=>self::comparar($totales,$totales)
+        ]];
+    }
+
     public function aplicar(array $solicitud, array $snapshot): void
     {
         $id = (int)$solicitud['factura_id'];

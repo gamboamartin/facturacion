@@ -15,6 +15,8 @@
 3. El responsable abre el expediente en **Mis validaciones**, comprueba la comparación, reúne las evidencias exigidas por el proceso y registra su decisión.
 4. La aprobación final incorpora los valores propuestos a la factura y habilita la comprobación de esa versión para emitir. Si la propuesta se devuelve o se rechaza, se conservan los importes anteriores.
 
+Con **Permitir reenviar los valores aprobados después de una devolución** habilitado, el borrador devuelto muestra **Reenviar valores aprobados**. Indica el motivo para abrir una nueva revisión de los importes que la factura conserva. Los adjuntos del expediente previo quedan como antecedentes. La nueva revisión exige sus propios adjuntos según el proceso y mantiene el bloqueo de timbrado hasta completar la aprobación.
+
 Una factura sin prefactura vinculada conserva su procedimiento habitual. Las políticas generales o los procesos restrictivos existentes siguen aplicando.
 
 ## Para quien aprueba
@@ -38,6 +40,8 @@ En **Prefacturas → Procesos de revisión → Política de emisión**, el bloqu
 | Exigir coincidencia con la prefactura | Requiere corregir el cobro de la factura para que coincida con el origen antes de enviarla a revisión. No permite una adenda para omitir esta regla. |
 | Exigir rectificación documentada | Un administrador registra el motivo y una copia de la rectificación. Después se solicita y aprueba otra revisión. El origen histórico no se sobrescribe. |
 | Exigir una propuesta de ajuste por partida | Aplica el flujo de propuesta separada a los borradores vinculados con una aprobación previa. Usa los responsables, las reglas y las evidencias del proceso de revisión. |
+
+**Permitir reenviar los valores aprobados después de una devolución** se configura dentro de la política de propuesta. Empieza desactivada. Al desactivarla, las solicitudes que ya se enviaron siguen su recorrido de revisión.
 
 **Exigir nueva revisión tras cambios de cobro** activa la protección posterior a una aprobación también para procesos informativos. Desactivarla no elimina las restricciones de los procesos o de la política general. Guardar configuración requiere su revisión vigente: si otra persona la modifica, debe recargarse antes de guardar.
 

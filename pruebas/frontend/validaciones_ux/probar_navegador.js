@@ -144,5 +144,59 @@ const {chromium}=require('/home/em3/.cache/codex-runtimes/codex-primary-runtime/
  assert((await proposalComparison.innerText()).includes('Evidencia ficticia de la cantidad ajustada'));
  assert(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1),'La revisión del ajuste desborda la pantalla');
  pass('propuesta_se_envia_separada_y_muestra_diferencias');
+ await open('versions','#pv-config-politica');
+ const reenvioOption=originForm.locator('[name=permitir_reenvio_original]');
+ assert(!(await reenvioOption.isVisible()));
+ await originForm.locator('[name=politica_origen][value=propuesta]').check();
+ assert(await reenvioOption.isVisible());
+ assert(!(await reenvioOption.isChecked()));
+ await reenvioOption.check();
+ assert.equal(await originForm.evaluate(form=>new FormData(form).get('permitir_reenvio_original')),'1');
+ await originForm.locator('[name=politica_origen][value=coincidir]').check();
+ assert(!(await reenvioOption.isVisible()));
+ assert.equal(await originForm.evaluate(form=>new FormData(form).get('permitir_reenvio_original')),null);
+ await open('versions_reenvio','#pv-config-politica');
+ assert(await reenvioOption.isChecked());
+ pass('reenvio_se_configura_en_politica_de_propuesta');
+
+ await page.goto('http://validaciones.test/index.php?fixture=capture_returned');
+ await page.waitForFunction(()=>document.querySelector('[data-fcr-panel]')?.dataset.fcrReady==='1');
+ assert(await page.getByRole('button',{name:'Proponer ajuste',exact:true}).isVisible());
+ await page.getByRole('button',{name:'Reenviar importes aprobados',exact:true}).click();
+ const reenvioForm=page.locator('#fcr-reenviar-original form');
+ const motivoReenvio=reenvioForm.getByRole('textbox',{name:'Motivo del reenvío'});
+ assert(await motivoReenvio.evaluate(input=>document.activeElement===input));
+ assert.equal(await motivoReenvio.getAttribute('minlength'),'20');
+ assert.equal(await motivoReenvio.getAttribute('maxlength'),'500');
+ assert.match(await reenvioForm.innerText(),/solicitud 25/);
+ assert.match(await reenvioForm.innerText(),/timbrado seguirá bloqueado hasta la nueva aprobación/);
+ assert.equal(await reenvioForm.locator('input:not([type=hidden])').count(),0);
+ await motivoReenvio.fill('Conservar los importes tras comprobar el expediente');
+ await reenvioForm.evaluate(form=>form.addEventListener('submit',event=>{
+  event.preventDefault();
+  window.reenvioEnviado=Object.fromEntries(new FormData(event.target));
+ }));
+ await reenvioForm.getByRole('button',{name:'Enviar a nueva revisión'}).click();
+ assert.deepEqual(await page.evaluate(()=>window.reenvioEnviado),{
+  csrf:'a'.repeat(64),op:'reenviar_original',factura_id:'49',revision_prefactura:'7',
+  solicitud_devuelta_id:'25',huella_cobro:'b'.repeat(64),motivo:'Conservar los importes tras comprobar el expediente'
+ });
+ assert(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1),'El reenvío desborda la pantalla');
+ await page.goto('http://validaciones.test/index.php?fixture=capture_returned_disabled');
+ assert.equal(await page.getByRole('button',{name:'Reenviar importes aprobados',exact:true}).count(),0);
+ assert(await page.getByRole('button',{name:'Proponer ajuste',exact:true}).isVisible());
+ await open('reenvio_pending');
+ assert.match(await proposalComparison.innerText(),/La solicitud 25 fue devuelta/);
+ assert.match(await proposalComparison.innerText(),/Motivo del reenvío/);
+ assert.equal(await proposalComparison.getByRole('table').count(),0);
+ assert.match(await page.locator('.pv-mode-note').innerText(),/El timbrado requiere una nueva aprobación/);
+ assert(await page.locator('select[name=decision] option[value=aprobar]').evaluate(option=>option.disabled));
+ await page.getByRole('link',{name:'Historial',exact:true}).click();
+ assert.match(await page.locator('#pv-review-history').innerText(),/Importes aprobados reenviados a revisión/);
+ await open('reenvio_approved');
+ assert.match(await page.locator('.pf-notice').first().innerText(),/La nueva aprobación confirmó los importes/);
+ await page.getByRole('link',{name:'Historial',exact:true}).click();
+ assert.match(await page.locator('#pv-review-history').innerText(),/Reenvío de importes aprobados autorizado/);
+ pass('reenvio_solicita_revisar_importes_aprobados_sin_datos_editables');
  assert.deepEqual(errors,[]);assert.equal(external,0);const report={estado:'PASS_VALIDACIONES_UX',casos:cases,solicitudes_externas:external,errores_javascript:errors};fs.writeFileSync(path.join(out,'resultado.json'),JSON.stringify(report,null,2));console.log(JSON.stringify(report));await browser.close();
 })().catch(error=>{console.error(error);process.exit(1);});

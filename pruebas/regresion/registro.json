@@ -2322,7 +2322,7 @@
       "registro": "pruebas/prefactura_integracion/factura_revision_registro.json",
       "ejecutor": "pruebas/prefactura_integracion/pruebarevision_factura.py",
       "obligatoria_antes_commit": true,
-      "casos": 21
+      "casos": 30
     },
     {
       "id": "pdf_fuentes_aguaban",

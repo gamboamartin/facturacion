@@ -1,4 +1,14 @@
 <?php
+$fcp_reenvio_de = (int)($fcp_propuesta['reenvio_de'] ?? 0);
+if ($fcp_reenvio_de > 0): ?>
+<p>La solicitud <?= $fcp_reenvio_de ?> fue devuelta. Esta revisión conserva las partidas y los importes aprobados.</p>
+<?php if (!empty($fcp_propuesta['motivo'])): ?>
+<p><strong>Motivo del reenvío</strong> <?= $fcp_escape($fcp_propuesta['motivo']) ?></p>
+<?php endif; ?>
+<?php
+    return;
+endif;
+
 $fcp_columnas = ['anterior'=>'Anterior','propuesto'=>'Propuesto','diferencia'=>'Diferencia'];
 $fcp_campos = ['cantidad'=>'Cantidad','valor_unitario'=>'Precio unitario','descuento'=>'Descuento','total'=>'Total con impuestos'];
 $fcp_totales = ['sub_total'=>'Subtotal','descuento'=>'Descuento','traslados'=>'Impuestos trasladados','retenciones'=>'Impuestos retenidos','total'=>'Total con impuestos'];
