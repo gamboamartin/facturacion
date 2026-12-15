@@ -105,6 +105,7 @@ final class controlador_fc_prefactura extends controler
     public function procesos_validacion(bool $header = true, bool $ws = false): array
     {
         $captura = false;
+        $retornoReasignacion = '';
         try {
             $this->exigir('procesos_validacion');
             $servicio = $this->validaciones();
@@ -160,6 +161,22 @@ final class controlador_fc_prefactura extends controler
                     $habilitacion = $servicio->habilitar_revisor($this->entero($_POST['usuario_id'] ?? null, 'El usuario'));
                     $mensaje = 'Perfil revisado. Los accesos se aplican al perfil; cada usuario ve únicamente sus asignaciones.';
                     if (!empty($habilitacion['revocados_preservados'])) { $mensaje .= ' Se conservaron permisos revocados: '.implode(', ', $habilitacion['revocados_preservados']).'. Revisa la seguridad del perfil antes de asignarlo.'; }
+                } elseif ($op === 'reasignar_solicitud') {
+                    $solicitud = $this->entero($_POST['solicitud_id'] ?? null, 'La solicitud');
+                    $retornoReasignacion = ($this->prefactura_config['permisos']['consulta_validacion'] ?? false)
+                        ? $this->url_prefactura('consulta_validacion', $solicitud)
+                        : $this->url_prefactura('procesos_validacion').'#pv-config-revisores';
+                    $revision = $this->entero($_POST['revision_solicitud'] ?? null, 'La revisión');
+                    $etapa = $_POST['etapa'] ?? null;
+                    $motivo = $_POST['motivo'] ?? null;
+                    $responsables = $_POST['responsables'] ?? null;
+                    if (!is_string($etapa) || !is_string($motivo) || !is_array($responsables) || !array_is_list($responsables) || count($responsables) > 100) {
+                        throw new InvalidArgumentException('Selecciona los revisores y explica el motivo de la reasignación.');
+                    }
+                    $ids = array_map(fn($id): int => $this->entero($id, 'El revisor'), $responsables);
+                    $servicio->reasignar_responsables($solicitud, $etapa, $ids, $revision, $motivo);
+                    $_SESSION['fc_prefactura_exito'] = 'Revisores reasignados. La propuesta sigue pendiente de aprobación.';
+                    header('Location: '.$retornoReasignacion, true, 303); exit;
                 } else { throw new InvalidArgumentException('La operación no es válida.'); }
                 $_SESSION['fc_prefactura_exito'] = $mensaje;
                 header('Location: '.$this->url_prefactura('procesos_validacion'), true, 303); exit;
@@ -169,6 +186,10 @@ final class controlador_fc_prefactura extends controler
             $this->prefactura_config['revision_factura_politica'] = (new \gamboamartin\facturacion\models\_factura_revision($this->link,_prefactura_acceso::usuario_sesion()))->configuracion();
         } catch (Throwable $e) {
             $this->error($e);
+            if ($retornoReasignacion !== '') {
+                $_SESSION['fc_prefactura_error'] = $this->prefactura_config['error'];
+                header('Location: '.$retornoReasignacion, true, 303); exit;
+            }
             // Nunca recuperar datos enviados sin POST y CSRF válidos.
             try { $this->prefactura_config['validacion_admin'] = $this->validaciones()->administracion(); } catch (Throwable) {}
             if ($captura && is_array($_POST['proceso'] ?? null) && strlen(json_encode($_POST['proceso'])) <= 1048576) {

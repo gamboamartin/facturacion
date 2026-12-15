@@ -198,5 +198,56 @@ const {chromium}=require('/home/em3/.cache/codex-runtimes/codex-primary-runtime/
  await page.getByRole('link',{name:'Historial',exact:true}).click();
  assert.match(await page.locator('#pv-review-history').innerText(),/Reenvío de importes aprobados autorizado/);
  pass('reenvio_solicita_revisar_importes_aprobados_sin_datos_editables');
+
+ await page.goto('http://validaciones.test/index.php?fixture=factura_sin_revisor');
+ assert.equal(await page.locator('[data-fcr-status]').innerText(),'Pendiente de asignación');
+ assert.match(await page.locator('[data-fcr-panel]').innerText(),/timbrado sigue bloqueado/);
+ assert.match(await page.getByRole('link',{name:/Reasignar revisores/}).getAttribute('href'),/registro_id=43/);
+ await open('asignacion_admin','#pv-config-revisores');
+ const cola=page.getByRole('region',{name:'Propuestas pendientes de asignación'});
+ assert.match(await cola.innerText(),/FAC-TEST-043/);
+ assert.match(await cola.innerText(),/Validación <fiscal>/);
+ const expediente=new URL(await cola.getByRole('link',{name:'Abrir solicitud 43'}).getAttribute('href'),'http://validaciones.test');
+ assert.equal(expediente.searchParams.get('accion'),'consulta_validacion');
+ assert.equal(expediente.searchParams.get('registro_id'),'43');
+ assert.equal(expediente.hash,'#pv-review-stages');
+ assert(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1));
+ pass('propuesta_sin_revisor_visible_en_factura_y_lista_administrativa');
+
+ await open('sin_revisor');
+ const reasignacion=page.getByRole('region',{name:'Reasignar revisores'});
+ const reasignarForm=reasignacion.locator('form');
+ assert.match(await page.locator('.pf-notice').first().innerText(),/Pendiente de asignación/);
+ assert.match(await page.locator('.pv-mode-note').innerText(),/El timbrado requiere una nueva aprobación/);
+ assert.equal(await page.locator('[data-pv-decision]').count(),0);
+ await page.getByRole('link',{name:'Ir a la reasignación'}).click();
+ assert.equal(new URL(page.url()).hash,'#pv-review-reasignar-0');
+ assert.equal(await reasignarForm.getAttribute('method'),'post');
+ assert.equal(new URL(await reasignarForm.getAttribute('action'),'http://validaciones.test').searchParams.get('accion'),'procesos_validacion');
+ await reasignarForm.getByLabel('Revisor suplente 1',{exact:true}).selectOption('22');
+ await reasignarForm.getByLabel('Revisor suplente 2',{exact:true}).selectOption('23');
+ const motivoAsignacion='Disponibilidad confirmada de los revisores suplentes.';
+ await reasignarForm.getByRole('textbox',{name:'Motivo de la reasignación',exact:true}).fill(motivoAsignacion);
+ await reasignarForm.evaluate(form=>form.addEventListener('submit',event=>{
+  event.preventDefault();
+  window.reasignacionEnviada=[...new FormData(event.target)];
+ }));
+ await reasignarForm.getByRole('button',{name:'Guardar reasignación'}).click();
+ assert.deepEqual(await page.evaluate(()=>window.reasignacionEnviada),[
+  ['csrf','a'.repeat(64)],['op','reasignar_solicitud'],['solicitud_id','43'],['revision_solicitud','2'],
+  ['etapa','REV'],['responsables[]','22'],['responsables[]','23'],['motivo',motivoAsignacion]
+ ]);
+ assert(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1));
+ await page.getByRole('link',{name:'Historial',exact:true}).click();
+ assert.match(await page.locator('#pv-review-history').innerText(),/Revisores reasignados/);
+ assert.match(await page.locator('#pv-review-history').innerText(),/ID de revisores actuales · 22, 23/);
+ await open('sin_revisor_consulta');
+ assert.equal(await reasignarForm.count(),0);
+ assert.equal(await page.getByText('Suplente A',{exact:true}).count(),0);
+ assert.match(await page.locator('#pv-next-title').innerText(),/espera asignación/);
+ await open('sin_candidatos');
+ assert.equal(await reasignarForm.count(),0);
+ assert.match(await reasignacion.getByRole('link',{name:'Habilitar acceso a revisores'}).getAttribute('href'),/#pv-config-revisores$/);
+ pass('reasignacion_envia_cupos_y_motivo_solo_con_permiso');
  assert.deepEqual(errors,[]);assert.equal(external,0);const report={estado:'PASS_VALIDACIONES_UX',casos:cases,solicitudes_externas:external,errores_javascript:errors};fs.writeFileSync(path.join(out,'resultado.json'),JSON.stringify(report,null,2));console.log(JSON.stringify(report));await browser.close();
 })().catch(error=>{console.error(error);process.exit(1);});

@@ -3,6 +3,7 @@ $pf_titulo='Procesos de revisión'; $pf_subtitulo='Define quién revisa, en qué
 require __DIR__.'/_inicio.php';
 $pv_admin=$pf_config['validacion_admin'] ?? [];
 $pv_procesos=$pv_admin['procesos'] ?? []; $pv_usuarios=$pv_admin['usuarios'] ?? [];
+$pv_pendientes_asignacion=$pv_admin['pendientes_asignacion'] ?? [];
 $pv_editar=$pf_config['proceso_captura'] ?? null;
 foreach ($pv_procesos as $pv_p) { if (!$pv_editar && (string)($pv_p['id'] ?? '') === (string)($_GET['registro_id'] ?? '')) { $pv_editar=$pv_p; } }
 $pv_editar=$pv_editar ?? ['codigo'=>'','version_base'=>0,'activo'=>false,'prioridad'=>100,'config'=>['nombre'=>'','modo'=>'informativa','etapas'=>[]]];
@@ -11,7 +12,7 @@ $pv_edicion=isset($_GET['registro_id']) || isset($pf_config['proceso_captura']);
 $pv_panel_inicial=match ($_POST['op'] ?? '') {
     'guardar_proceso'=>'pv-config-editor',
     'guardar_politica','guardar_revision_factura'=>'pv-config-politica',
-    'habilitar_revisor'=>'pv-config-revisores',
+    'habilitar_revisor','reasignar_solicitud'=>'pv-config-revisores',
     default=>$pv_edicion?'pv-config-editor':'pv-config-catalogo'
 };
 $pv_modos=['informativa'=>'Revisión informativa','bloquear_timbrado'=>'Aprobación antes de timbrar','bloquear_creacion'=>'Aprobación antes de crear factura'];
@@ -63,7 +64,7 @@ $pv_stage=function(array $e, string $i) use($pf_escape,$pv_usuarios): void {
 <?php }; ?>
 <section class="pv-intro" aria-label="Cómo configurar las revisiones"><div><span class="pf-eyebrow">CONTROL CLARO, PASO A PASO</span><h2>Define el recorrido de aprobación</h2><p>Diseña las etapas, asigna personas y elige cuándo la aprobación será necesaria. Cada revisión conserva la configuración con la que inició.</p></div><ol class="pv-journey"><li><span>1</span>Diseña el proceso</li><li><span>2</span>Revisa responsables y evidencia</li><li><span>3</span>Guarda y activa</li></ol></section>
 <div data-pv-workspace data-pv-default="<?= $pv_panel_inicial ?>" data-pv-posted="<?= !empty($_POST)?'1':'0' ?>">
-<nav class="pv-workspace-nav" aria-label="Configurar revisiones"><a href="#pv-config-catalogo" data-pv-workspace-link><strong>Procesos</strong><small>Consultar y activar</small></a><a href="#pv-config-editor" data-pv-workspace-link><strong>Diseñar proceso</strong><small>Etapas y evidencias</small></a><a href="#pv-config-politica" data-pv-workspace-link><strong>Política de emisión</strong><small>Reglas generales</small></a><a href="#pv-config-revisores" data-pv-workspace-link><strong>Revisores</strong><small>Acceso por perfil</small></a></nav>
+<nav class="pv-workspace-nav" aria-label="Configurar revisiones"><a href="#pv-config-catalogo" data-pv-workspace-link><strong>Procesos</strong><small>Consultar y activar</small></a><a href="#pv-config-editor" data-pv-workspace-link><strong>Diseñar proceso</strong><small>Etapas y evidencias</small></a><a href="#pv-config-politica" data-pv-workspace-link><strong>Política de emisión</strong><small>Reglas generales</small></a><a href="#pv-config-revisores" data-pv-workspace-link><strong>Revisores</strong><small><?= $pv_pendientes_asignacion ? count($pv_pendientes_asignacion).' por asignar' : 'Acceso y asignación' ?></small></a></nav>
 <section class="pf-card pv-panel" id="pv-config-catalogo" data-pv-workspace-panel><div class="pv-heading"><div><span class="pf-eyebrow">TU CONFIGURACIÓN</span><h2>Procesos configurados</h2></div><span class="pv-badge"><?= count($pv_procesos) ?> versiones</span></div><p>Cada cambio crea una versión. Las solicitudes abiertas conservan la versión con la que comenzaron.</p><div class="pv-grid pv-process-catalog">
 <?php if (!$pv_procesos): ?><div class="pv-empty"><h3>Comienza con tu primer proceso</h3><p>Define quién revisa y qué necesita comprobar. Puedes guardarlo inactivo antes de ponerlo en uso.</p><a class="pf-button pf-primary" href="#pv-config-editor" data-pv-open-workspace>Diseñar mi primer proceso</a></div><?php endif; ?>
 <?php foreach ($pv_procesos as $pv_p): ?><article class="pv-stage pv-process-card"><div class="pv-heading"><span class="pv-state <?= ($pv_p['activo'] ?? false)?'pv-state-approved':'' ?>"><?= ($pv_p['activo'] ?? false)?'Activo':'Inactivo' ?></span><span class="pv-muted">Versión <?= $pf_escape($pv_p['version']) ?></span></div><h3><?= $pf_escape($pv_p['config']['nombre'] ?? $pv_p['codigo']) ?></h3><p><?= $pf_escape($pv_modos[$pv_p['config']['modo'] ?? ''] ?? 'Revisión configurada') ?> · <?= count($pv_p['config']['etapas'] ?? []) ?> etapas</p><p><?= $pf_escape($pv_p['codigo']) ?> · Versión <?= $pf_escape($pv_p['version']) ?> · <?= ($pv_p['activo'] ?? false)?'Activo':'Inactivo' ?></p><a class="pf-button pf-secondary" href="<?= $pf_escape($pf_url('procesos_validacion',(int)$pv_p['id'])) ?>">Editar nueva versión</a><?php if (($pv_p['activo'] ?? false) || (int)($pv_p['version'] ?? 0)===($pv_ultimas[(string)($pv_p['codigo'] ?? '')] ?? 0)): ?><form method="post" action="<?= $pf_escape($pf_url('procesos_validacion')) ?>" data-pv-submit data-pv-confirm="¿Cambiar el estado para nuevas solicitudes? Las revisiones abiertas se conservan."><input type="hidden" name="csrf" value="<?= $pf_csrf ?>"><input type="hidden" name="op" value="cambiar_estado"><input type="hidden" name="proceso_id" value="<?= $pf_escape($pv_p['id']) ?>"><input type="hidden" name="revision" value="<?= $pf_escape($pv_p['revision']) ?>"><input type="hidden" name="activo" value="<?= ($pv_p['activo'] ?? false)?'0':'1' ?>"><button class="pf-button pf-secondary"><?= ($pv_p['activo'] ?? false)?'Desactivar':'Activar' ?></button></form><?php else: ?><p class="pv-muted">Versión histórica · crea una nueva versión para volver a usar este diseño.</p><?php endif; ?></article><?php endforeach; ?>
@@ -87,4 +88,38 @@ $pv_stage=function(array $e, string $i) use($pf_escape,$pv_usuarios): void {
 </section><div class="pv-editor-save"><p>Revisa el orden y la evidencia solicitada antes de guardar.</p><button class="pf-button pf-primary" data-pv-save>Guardar versión del proceso</button></div><input type="hidden" name="pv_completo" value="1"></form>
 <template id="pv-stage-template"><?php $pv_stage(['obligatoria'=>true],'__INDEX__'); ?></template></section>
 <section class="pf-card pv-panel" id="pv-config-politica" data-pv-workspace-panel><span class="pf-eyebrow">REGLAS DE TODA LA INTERFAZ</span><h2>Política de emisión</h2><p>Estas opciones afectan a la emisión de facturas. Los administradores también deben cumplir la política; no hay aprobación automática.</p><form method="post" action="<?= $pf_escape($pf_url('procesos_validacion')) ?>" data-pv-submit data-pv-confirm="¿Guardar la política de emisión? Revisa su impacto antes de confirmar."><input type="hidden" name="csrf" value="<?= $pf_csrf ?>"><input type="hidden" name="op" value="guardar_politica"><input type="hidden" name="revision" value="<?= $pf_escape($pv_politica['revision'] ?? 1) ?>"><label class="pv-check"><input type="checkbox" name="exigir_prefactura" value="1" <?= ($pv_politica['exigir_prefactura'] ?? false)?'checked':'' ?>> Exigir prefactura para toda emisión</label><p class="pv-setting-hint">Activada: para timbrar se necesita una prefactura vinculada y la revisión exigida. Desactivada: no añade esta obligación general; se conservan las restricciones de cada proceso.</p><label class="pv-check"><input type="checkbox" name="permitir_excepciones" value="1" <?= ($pv_politica['permitir_excepciones'] ?? false)?'checked':'' ?>> Permitir excepciones justificadas y auditadas</label><p class="pv-setting-hint">Permite registrar una autorización especial con motivo e historial. No equivale a la aprobación de los revisores.</p><button class="pf-button pf-primary">Guardar política</button></form><?php require __DIR__.'/_revision_factura_politica.php'; ?></section>
-<section class="pf-card pv-panel" id="pv-config-revisores" data-pv-workspace-panel><span class="pf-eyebrow">ACCESO PARA REVISAR</span><h2>Habilitar acceso a revisores</h2><p>Habilita las tres acciones de revisión para el perfil del usuario seleccionado. Otros usuarios del mismo perfil podrán entrar a su propia bandeja, pero únicamente verán los documentos que tengan asignados. No se concede administración de facturas ni lectura general de prefacturas.</p><form method="post" action="<?= $pf_escape($pf_url('procesos_validacion')) ?>" data-pv-submit data-pv-confirm="¿Habilitar las acciones de revisión para el perfil del usuario seleccionado? Cada usuario verá solo sus asignaciones."><input type="hidden" name="csrf" value="<?= $pf_csrf ?>"><input type="hidden" name="op" value="habilitar_revisor"><label>Usuario y perfil<select name="usuario_id" required><option value="">Selecciona al revisor</option><?php foreach ($pv_usuarios as $u): ?><option value="<?= $pf_escape($u['id']) ?>"><?= $pf_escape($u['nombre'].' · '.$u['grupo'].(($u['puede_revisar'] ?? false)?' · Habilitado':'')) ?></option><?php endforeach; ?></select></label><button class="pf-button pf-secondary">Habilitar perfil para revisión</button></form></section></div></section>
+<section class="pf-card pv-panel" id="pv-config-revisores" data-pv-workspace-panel>
+    <h2>Revisores</h2>
+    <?php if ($pf_permite('consulta_validacion') && array_key_exists('pendientes_asignacion',$pv_admin)): ?>
+    <section class="pv-stage" aria-labelledby="pv-propuestas-sin-revisor">
+        <div class="pv-heading">
+            <h3 id="pv-propuestas-sin-revisor">Propuestas pendientes de asignación</h3>
+            <span class="pv-badge"><?= count($pv_pendientes_asignacion) ?></span>
+        </div>
+        <?php if (!$pv_pendientes_asignacion): ?>
+            <p>Todas las propuestas tienen revisores disponibles.</p>
+        <?php else: ?>
+            <p>Abre el expediente para asignar revisores. El timbrado permanece bloqueado hasta completar la aprobación.</p>
+            <ul class="pv-history">
+                <?php foreach ($pv_pendientes_asignacion as $pv_pendiente): ?>
+                <li>
+                    <strong><?= $pf_escape($pv_pendiente['folio']) ?></strong>
+                    <p>Solicitud <?= $pf_escape($pv_pendiente['id']) ?> · <?= $pf_escape(implode(', ',$pv_pendiente['etapas'])) ?></p>
+                    <a class="pf-button pf-secondary" href="<?= $pf_escape($pf_url('consulta_validacion',(int)$pv_pendiente['id'])) ?>#pv-review-stages">
+                        Abrir solicitud <?= $pf_escape($pv_pendiente['id']) ?>
+                    </a>
+                </li>
+                <?php endforeach; ?>
+            </ul>
+        <?php endif; ?>
+    </section>
+    <?php endif; ?>
+    <h3>Habilitar acceso por perfil</h3>
+    <p>Habilita la consulta y las decisiones de revisión para el perfil elegido. Cada persona verá únicamente sus documentos asignados.</p>
+    <form method="post" action="<?= $pf_escape($pf_url('procesos_validacion')) ?>" data-pv-submit data-pv-confirm="¿Habilitar las acciones de revisión para el perfil del usuario seleccionado? Cada usuario verá solo sus asignaciones.">
+        <input type="hidden" name="csrf" value="<?= $pf_csrf ?>">
+        <input type="hidden" name="op" value="habilitar_revisor">
+        <label>Usuario y perfil<select name="usuario_id" required><option value="">Selecciona al revisor</option><?php foreach ($pv_usuarios as $u): ?><option value="<?= $pf_escape($u['id']) ?>"><?= $pf_escape($u['nombre'].' · '.$u['grupo'].(($u['puede_revisar'] ?? false)?' · Habilitado':'')) ?></option><?php endforeach; ?></select></label>
+        <button class="pf-button pf-secondary">Habilitar perfil para revisión</button>
+    </form>
+</section></div></section>

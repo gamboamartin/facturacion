@@ -17,6 +17,8 @@
 
 Con **Permitir reenviar los valores aprobados después de una devolución** habilitado, el borrador devuelto muestra **Reenviar valores aprobados**. Indica el motivo para abrir una nueva revisión de los importes que la factura conserva. Los adjuntos del expediente previo quedan como antecedentes. La nueva revisión exige sus propios adjuntos según el proceso y mantiene el bloqueo de timbrado hasta completar la aprobación.
 
+Si falta un revisor habilitado, la propuesta queda pendiente de asignación y conserva el bloqueo. Una persona con acceso a **Procesos de revisión** puede ubicarla en **Revisores**, abrir el expediente y asignar un suplente con permisos vigentes y un motivo. En una etapa que exige a todos, se reemplazan los cupos faltantes y se conservan las decisiones ya registradas. La reasignación no completa la aprobación.
+
 Una factura sin prefactura vinculada conserva su procedimiento habitual. Las políticas generales o los procesos restrictivos existentes siguen aplicando.
 
 ## Para quien aprueba

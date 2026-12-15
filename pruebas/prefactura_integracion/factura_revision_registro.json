@@ -31,7 +31,11 @@
     "factura_propuesta_respeta_timbrado_en_curso_o_incierto",
     "factura_reenvio_original_configurable_y_restringido_a_la_ultima_devolucion",
     "factura_reenvio_original_exige_evidencia_y_aprobacion_sin_reescribir_importes",
-    "factura_reenvio_original_repetido_exige_nueva_revision_independiente"
+    "factura_reenvio_original_repetido_exige_nueva_revision_independiente",
+    "factura_propuesta_sin_revisor_se_guarda_y_permite_reasignar",
+    "factura_propuesta_requiere_revisor_distinto_y_envio_ordinario_sigue_estricto",
+    "factura_reasignacion_todos_preserva_evidencia_y_voto_sin_reducir_cupos",
+    "factura_reenvio_original_reasignable_al_perder_revisor"
   ],
   "limites": "SQL y clases reales en motor efímero sin red/PAC; baseline anterior se verifica completo sin cambiar expectativas."
 }

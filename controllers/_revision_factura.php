@@ -55,6 +55,7 @@ final class _revision_factura_presentacion
         $detalle = $r['solicitud'] ?? [];
         $solicitud = $detalle['solicitud'] ?? [];
         $sid = (int)($solicitud['id'] ?? 0);
+        $sinRevisor = (bool)($r['sin_revisor'] ?? $detalle['sin_revisor'] ?? false);
         $url = fn(string $accion, ?int $id=null, array $extra=[]): string =>
             _revision_factura_presentacion::url($accion,$id,$sesion,$extra);
         $puedeVer = (bool)($r['puede_ver_expediente'] ?? false);
@@ -80,9 +81,11 @@ final class _revision_factura_presentacion
             'revision_configuracion'=>(int)($r['politica']['revision'] ?? 0),
             'estado'=>$r['estado'],'mensaje'=>($r['verificacion_origen_pendiente'] ?? false)
                 ?'Esta revisión histórica necesita verificarse de nuevo para confirmar la factura actual.'
-                :($mensajes[$r['estado']] ?? 'Consulta el estado de la revisión.'),
+                :($sinRevisor ? 'La propuesta espera un revisor habilitado. El timbrado sigue bloqueado.'
+                    : ($mensajes[$r['estado']] ?? 'Consulta el estado de la revisión.')),
             'politica_origen'=>$r['politica']['politica_origen'] ?? 'conservar',
             'solicitud'=>$solicitud,'cambios'=>$r['cambios'] ?? [],'adenda'=>$r['adenda'] ?? null,
+            'sin_revisor'=>$sinRevisor,
             'puede_proponer'=>(bool)($r['puede_proponer'] ?? false),
             'puede_reenviar_original'=>(bool)($r['puede_reenviar_original'] ?? false),
             'solicitud_devuelta_id'=>$r['solicitud_devuelta_id'] ?? null,

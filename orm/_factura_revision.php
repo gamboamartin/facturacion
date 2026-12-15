@@ -63,7 +63,7 @@ final class _factura_revision
     {
         $p=$this->acceso()->permisos();if($p['procesos_validacion'])return true;if(!$r||!$p['consulta_validacion'])return false;
         $s=json_decode($r['snapshot'],true,64,JSON_THROW_ON_ERROR);
-        foreach($s['proceso']['config']['etapas']as$e)if(in_array($this->usuario,$e['responsables'],true))return true;return false;
+        return _prefactura_validacion_reglas::asignado($s,$this->usuario);
     }
     private function autorizar_consulta(array $ctx):void
     {
@@ -132,6 +132,7 @@ final class _factura_revision
             'politica'=>$politica,'estado'=>$requiere?'requiere_revision':($r['estado']??'sin_revision'),'cambio_cobro'=>(bool)$cambio,'verificacion_origen_pendiente'=>(bool)$verificacionOrigen,'huella_cobro'=>$hash,'solicitud'=>$dto,
             'puede_enviar'=>$puedeEnviar&&!$aprobacionVigente&&!$propuestaPendiente,
             'puede_proponer'=>$puedeProponer,'propuesta'=>$propuesta,
+            'sin_revisor'=>$dto['sin_revisor']??($r&&(new _prefactura_validacion($this->link,$this->usuario))->sin_revisor($r)),
             'puede_reenviar_original'=>$puedeReenviar,'solicitud_devuelta_id'=>$puedeReenviar?(int)$r['id']:null,
             'edicion_partidas_bloqueada'=>($modoPropuesta&&$aprobada)||$propuestaPendiente,
             'partidas_propuesta'=>$puedeProponer?array_values(_factura_propuesta::filas($doc)):[],'puede_adenda'=>$editable&&!$origenCompatible&&$permisos['procesos_validacion']&&$politica['politica_origen']==='adenda','puede_ver_expediente'=>$puede,

@@ -74,6 +74,45 @@ final class _prefactura_validacion_reglas
             &&($config['importe_min']===null||$n>=_prefactura::micro($config['importe_min']))
             &&($config['importe_max']===null||$n<=_prefactura::micro($config['importe_max']));
     }
+
+    /** Proyecta la asignación vigente sin modificar la versión del proceso capturada al enviar. */
+    public static function configuracion_asignada(array $snapshot): array
+    {
+        $config=$snapshot['proceso']['config'];
+        foreach ($config['etapas'] as &$etapa) {
+            $codigo=$etapa['codigo'];
+            $etapa['responsables']=$snapshot['responsables_reasignados'][$codigo]??$etapa['responsables'];
+        }
+        unset($etapa);
+        return $config;
+    }
+
+    public static function asignado(array $snapshot,int $usuario): bool
+    {
+        foreach (self::configuracion_asignada($snapshot)['etapas'] as $etapa) {
+            if (in_array($usuario,$etapa['responsables'],true)) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    /** Incluye las etapas informativas cuando una aprobación obligatoria depende de ellas. */
+    public static function etapas_requeridas(array $config): array
+    {
+        $porCodigo=array_column($config['etapas'],null,'codigo');
+        $pendientes=array_keys(array_filter($porCodigo,static fn(array $etapa):bool=>$etapa['obligatoria']));
+        $requeridas=[];
+        while ($pendientes!==[]) {
+            $codigo=array_pop($pendientes);
+            if (!isset($requeridas[$codigo])) {
+                $requeridas[$codigo]=true;
+                array_push($pendientes,...$porCodigo[$codigo]['dependencias']);
+            }
+        }
+        return $requeridas;
+    }
+
     public static function etapas(array $config,array $decisiones): array
     {
         $out=[];

@@ -10,10 +10,15 @@ $pv_captura_obsoleta=($pf_config['factura_revision_estado']['requiere_revision']
 $pv_estado_labels=['en_revision'=>'En revisión','pendiente'=>'Pendiente','bloqueada'=>'Espera otra etapa','aprobada'=>'Aprobada','devuelta'=>'Devuelta para corrección','invalidada'=>'Requiere nueva revisión','exceptuada'=>'Autorizada por excepción'];
 $pv_decisiones=['aprobar'=>'Aprobación registrada','devolver'=>'Devuelto para corrección'];
 $pv_eventos=['enviada'=>'Documento enviado a revisión','decision'=>'Decisión registrada','evidencias_adjuntas'=>'Evidencia adjuntada','evidencia_retirada'=>'Adjunto retirado','exceptuada'=>'Excepción autorizada','invalidada_por_cambio'=>'Revisión invalidada por cambios','vinculo_requiere_revision'=>'La factura vinculada requiere revisión','vinculo_aprobado'=>'Factura vinculada con revisión vigente','sustituida'=>'Solicitud sustituida por una nueva revisión','factura_propuesta_enviada'=>'Propuesta de ajuste enviada','factura_propuesta_aplicada'=>'Propuesta de ajuste aplicada','factura_reenvio_original_enviado'=>'Importes aprobados reenviados a revisión','factura_reenvio_original_aprobado'=>'Reenvío de importes aprobados autorizado'];
+$pv_eventos['propuesta_sin_revisor']='Propuesta recibida pendiente de asignación';
+$pv_eventos['responsables_reasignados']='Revisores reasignados';
 $pv_bytes=static fn(mixed $n):string => (int)$n>=1048576 ? number_format((int)$n/1048576,1).' MB' : number_format((int)$n/1024,1).' KB';
 if ($pv_detalle): $pv_sol=$pv_detalle['solicitud']; $pv_propuesta=$pv_detalle['propuesta'] ?? []; $pv_id=(int)$pv_sol['id'];
 $pv_reenvio_original=!empty($pv_propuesta['reenvio_de']);
 $pv_todas_etapas=$pv_detalle['etapas'] ?? [];
+$pv_sin_revisor=($pv_detalle['sin_revisor'] ?? false) === true && $pv_sol['estado']==='en_revision';
+$pv_etapa_por_asignar=array_key_first(array_filter($pv_todas_etapas,static fn(array $etapa):bool=>isset($etapa['reasignacion'])));
+$pv_puede_reasignar=$pv_sin_revisor && !$pv_captura_obsoleta && $pf_permite('procesos_validacion') && $pv_etapa_por_asignar!==null;
 $pv_carga=$pf_config['evidencia_carga'] ?? [];
 $pv_almacen=($pv_carga['almacen_disponible'] ?? true) === true;
 $pv_limite_archivo=(int)($pv_carga['archivo_bytes'] ?? 20971520);
@@ -35,6 +40,8 @@ $pv_etapa_siguiente=$pv_mis_pendientes ? reset($pv_mis_pendientes) : null;
 $pv_etapa_siguiente_id=$pv_mis_pendientes ? array_key_first($pv_mis_pendientes) : null;
 $pv_paso_faltantes=(int)($pv_etapa_siguiente['evidencia']['faltantes'] ?? 0);
 $pv_paso_texto=match(true) {
+    $pv_puede_reasignar => 'Reasigna revisores a las etapas pendientes. El timbrado seguirá bloqueado hasta la aprobación.',
+    !$pv_etapa_siguiente && $pv_sin_revisor => 'La propuesta quedó guardada. El timbrado seguirá bloqueado hasta que se asignen los revisores y se complete la aprobación.',
     !$pv_etapa_siguiente => 'Consulta las evidencias y las decisiones registradas en cada etapa.',
     $pv_captura_obsoleta => 'Esta versión requiere una nueva revisión. Si debe corregirse, puedes devolverla con un motivo.',
     $pv_paso_faltantes>0 && !$pv_almacen => 'Falta evidencia y la carga no está disponible. Puedes devolver la revisión con un motivo.',
@@ -55,8 +62,17 @@ $pv_titulo_propuesta=$pv_reenvio_original ? 'Reenvío de importes aprobados' : '
 
 ?>
 <?php if ($pv_captura_obsoleta): ?><div class="ev-review-outdated" role="alert" data-fcr-outdated><strong>Esta captura requiere una nueva revisión</strong><p>La factura cambió después de esta captura o requiere actualizar su respaldo. No apruebes esta versión: solicita una nueva revisión.</p><?php if (!empty($pf_config['factura_revision_estado']['mensaje'])): ?><p><?= $pf_escape($pf_config['factura_revision_estado']['mensaje']) ?></p><?php endif; ?></div><?php endif; ?>
-<div class="pf-notice"><strong><?= $pv_propuesta ? ($pv_reenvio_original ? 'Reenvío de importes aprobados' : 'Revisión de propuesta de ajuste') : (($pv_sol['tipo_documento'] ?? '') === 'factura' ? 'Revisión de la factura actual vinculada' : 'Revisión de prefactura') ?></strong><p>Solicitud <?= $pf_escape($pv_id) ?> · Estado <?= $pf_escape($pv_estado_labels[$pv_sol['estado']] ?? $pv_sol['estado']) ?> · Revisión <?= $pf_escape($pv_sol['revision']) ?></p><p><?= $pv_propuesta ? $pv_aviso_propuesta : 'La validación corresponde exclusivamente a esta copia. Cambios posteriores requieren una revisión nueva.' ?></p></div>
-<section class="pv-review-overview" aria-labelledby="pv-next-title"><div><span class="pf-eyebrow">TU SIGUIENTE PASO</span><h2 id="pv-next-title"><?= $pv_etapa_siguiente ? 'Tu etapa: '.$pf_escape($pv_etapa_siguiente['nombre'] ?? $pv_etapa_siguiente['codigo']) : 'Consulta el avance de la revisión' ?></h2><p><?= $pf_escape($pv_paso_texto) ?></p><?php if ($pv_etapa_siguiente): ?><a class="pf-button pf-primary" href="#pv-stage-review-<?= (int)$pv_etapa_siguiente_id ?>">Ir a mi etapa</a><?php endif; ?></div><div class="pv-review-progress"><strong><?= $pv_aprobadas ?> <span>/ <?= count($pv_todas_etapas) ?></span></strong><span>etapas aprobadas</span><progress value="<?= $pv_aprobadas ?>" max="<?= max(1,count($pv_todas_etapas)) ?>" aria-label="Etapas aprobadas"><?= $pv_aprobadas ?> de <?= count($pv_todas_etapas) ?></progress><small><?= count($pv_mis_pendientes) ?> <?= count($pv_mis_pendientes)===1?'disponible':'disponibles' ?> para ti</small></div></section>
+<div class="pf-notice"><strong><?= $pv_propuesta ? ($pv_reenvio_original ? 'Reenvío de importes aprobados' : 'Revisión de propuesta de ajuste') : (($pv_sol['tipo_documento'] ?? '') === 'factura' ? 'Revisión de la factura actual vinculada' : 'Revisión de prefactura') ?></strong><p>Solicitud <?= $pf_escape($pv_id) ?> · Estado <?= $pf_escape($pv_sin_revisor ? 'Pendiente de asignación' : ($pv_estado_labels[$pv_sol['estado']] ?? $pv_sol['estado'])) ?> · Revisión <?= $pf_escape($pv_sol['revision']) ?></p><p><?= $pv_propuesta ? $pv_aviso_propuesta : 'La validación corresponde exclusivamente a esta copia. Cambios posteriores requieren una revisión nueva.' ?></p></div>
+<section class="pv-review-overview" aria-labelledby="pv-next-title">
+    <div>
+        <span class="pf-eyebrow">TU SIGUIENTE PASO</span>
+        <h2 id="pv-next-title"><?= $pv_puede_reasignar ? 'Reasigna los revisores' : ($pv_etapa_siguiente ? 'Tu etapa: '.$pf_escape($pv_etapa_siguiente['nombre'] ?? $pv_etapa_siguiente['codigo']) : ($pv_sin_revisor ? 'La propuesta espera asignación' : 'Consulta el avance de la revisión')) ?></h2>
+        <p><?= $pf_escape($pv_paso_texto) ?></p>
+        <?php if ($pv_puede_reasignar): ?><a class="pf-button pf-primary" href="#pv-review-reasignar-<?= (int)$pv_etapa_por_asignar ?>">Ir a la reasignación</a><?php endif; ?>
+        <?php if ($pv_etapa_siguiente): ?><a class="pf-button <?= $pv_puede_reasignar?'pf-secondary':'pf-primary' ?>" href="#pv-stage-review-<?= (int)$pv_etapa_siguiente_id ?>">Ir a mi etapa</a><?php endif; ?>
+    </div>
+    <div class="pv-review-progress"><strong><?= $pv_aprobadas ?> <span>/ <?= count($pv_todas_etapas) ?></span></strong><span>etapas aprobadas</span><progress value="<?= $pv_aprobadas ?>" max="<?= max(1,count($pv_todas_etapas)) ?>" aria-label="Etapas aprobadas"><?= $pv_aprobadas ?> de <?= count($pv_todas_etapas) ?></progress><small><?= count($pv_mis_pendientes) ?> <?= count($pv_mis_pendientes)===1?'disponible':'disponibles' ?> para ti</small></div>
+</section>
 <?php if ($pv_propuesta && in_array($pv_sol['estado'], ['en_revision','devuelta'], true)): ?><p class="pv-mode-note">El timbrado requiere una nueva aprobación.</p>
 <?php elseif (!$pv_propuesta && isset($pv_modo_texto[$pv_modo])): ?><p class="pv-mode-note"><?= $pf_escape($pv_modo_texto[$pv_modo]) ?></p><?php endif; ?>
 <nav class="pv-quick-nav" aria-label="Revisar esta solicitud"><?php if ($pv_propuesta): ?><a href="#pv-review-proposal"><?= $pv_reenvio_original ? 'Reenvío de importes aprobados' : 'Propuesta de ajuste' ?></a><?php endif; ?><a href="#pv-review-document">1 · Datos del documento</a><a href="#pv-review-stages">2 · Evidencias y decisión</a><a href="#pv-review-history">Historial</a></nav>
@@ -102,9 +118,50 @@ $pv_cupo_envio=max(0,min(20-$pv_actuales,$pv_archivos_envio));
 $pv_puede_gestionar=($pv_etapa['puede_resolver'] ?? false) && empty($pv_etapa['decisiones']) && $pf_permite('validar_prefactura');
 $pv_puede_adjuntar=($pv_evidencia['puede_adjuntar'] ?? false) && $pv_puede_gestionar;
 $pv_etapa_cerrada=in_array($pv_etapa['estado'] ?? '', ['aprobada','devuelta'],true);
+$pv_reasignacion=$pv_etapa['reasignacion'] ?? null;
 ?>
 <article id="pv-stage-review-<?= (int)$pv_idx ?>" class="pv-stage pv-review-stage <?= ($pv_etapa['puede_resolver'] ?? false)?'pv-review-stage-assigned':'' ?>"><div class="pv-heading"><span class="pv-badge pv-state-<?= $pf_escape($pv_etapa['estado'] ?? 'pendiente') ?>"><?= $pf_escape($pv_estado_labels[$pv_etapa['estado'] ?? 'pendiente'] ?? $pv_etapa['estado'] ?? 'Pendiente') ?></span><span class="pv-muted">Etapa <?= (int)$pv_idx+1 ?></span></div><h3><?= $pf_escape($pv_etapa['nombre'] ?? $pv_etapa['codigo']) ?></h3><p><?= ($pv_etapa['regla'] ?? '') === 'todos' ? 'Deben aprobar todos los responsables.' : 'Basta la aprobación de un responsable.' ?> <?= ($pv_etapa['obligatoria'] ?? false) ? 'Etapa obligatoria.' : 'Etapa informativa.' ?></p>
 <?php if ($pv_etapa['dependencias'] ?? []): $pv_nombres_dependencias=[]; foreach ($pv_etapa['dependencias'] as $pv_dep) { $pv_nombre_dep=$pv_dep; foreach ($pv_todas_etapas as $pv_previa) { if (($pv_previa['codigo'] ?? '')===$pv_dep) { $pv_nombre_dep=$pv_previa['nombre'] ?? $pv_dep; break; } } $pv_nombres_dependencias[]=$pv_nombre_dep; } ?><p class="pv-dependency-note"><strong>Etapas previas:</strong> <?= $pf_escape(implode(', ',$pv_nombres_dependencias)) ?></p><?php endif; ?>
+<?php if (($pv_etapa['sin_revisor'] ?? false) === true && $pv_sol['estado']==='en_revision'): ?>
+    <p class="pv-evidence-status">Esta etapa necesita revisores habilitados para completar la aprobación.</p>
+<?php endif; ?>
+<?php if ($pv_puede_reasignar && is_array($pv_reasignacion)): ?>
+    <?php $pv_cupos=(int)$pv_reasignacion['cantidad_requerida']; $pv_candidatos=$pv_reasignacion['candidatos']; ?>
+    <section class="pv-stage" id="pv-review-reasignar-<?= (int)$pv_idx ?>" aria-labelledby="pv-reasignar-titulo-<?= (int)$pv_idx ?>" tabindex="-1">
+        <h4 id="pv-reasignar-titulo-<?= (int)$pv_idx ?>">Reasignar revisores</h4>
+        <?php if (count($pv_candidatos)<$pv_cupos): ?>
+            <p>Habilita a más personas para cubrir las plazas pendientes de esta etapa.</p>
+            <a class="pf-button pf-secondary" href="<?= $pf_escape($pf_url('procesos_validacion')) ?>#pv-config-revisores">Habilitar acceso a revisores</a>
+        <?php else: ?>
+        <p><?= $pv_cupos===1 ? 'Selecciona a una persona para cubrir la plaza pendiente.' : 'Selecciona a '.$pv_cupos.' personas distintas para cubrir las plazas pendientes.' ?> Se conservan las decisiones y evidencias registradas.</p>
+        <form method="post" action="<?= $pf_escape($pf_url('procesos_validacion')) ?>" data-pv-submit>
+            <input type="hidden" name="csrf" value="<?= $pf_csrf ?>">
+            <input type="hidden" name="op" value="reasignar_solicitud">
+            <input type="hidden" name="solicitud_id" value="<?= $pv_id ?>">
+            <input type="hidden" name="revision_solicitud" value="<?= $pf_escape($pv_sol['revision']) ?>">
+            <input type="hidden" name="etapa" value="<?= $pf_escape($pv_etapa['codigo']) ?>">
+            <div class="pv-grid">
+                <?php for ($pv_cupo=1; $pv_cupo<=$pv_cupos; ++$pv_cupo): ?>
+                <?php $pv_cupo_id='pv-revisor-'.(int)$pv_idx.'-'.$pv_cupo; ?>
+                <div>
+                    <label for="<?= $pv_cupo_id ?>"><?= $pv_cupos===1 ? 'Revisor suplente' : 'Revisor suplente '.$pv_cupo ?></label>
+                    <select id="<?= $pv_cupo_id ?>" name="responsables[]" required>
+                        <option value="">Selecciona una persona</option>
+                        <?php foreach ($pv_candidatos as $pv_candidato): ?>
+                        <option value="<?= $pf_escape($pv_candidato['id']) ?>"><?= $pf_escape($pv_candidato['nombre']) ?></option>
+                        <?php endforeach; ?>
+                    </select>
+                </div>
+                <?php endfor; ?>
+            </div>
+            <label for="pv-reasignar-motivo-<?= (int)$pv_idx ?>">Motivo de la reasignación</label>
+            <textarea id="pv-reasignar-motivo-<?= (int)$pv_idx ?>" name="motivo" minlength="20" maxlength="500" rows="3" required aria-describedby="pv-reasignar-ayuda-<?= (int)$pv_idx ?>"></textarea>
+            <small id="pv-reasignar-ayuda-<?= (int)$pv_idx ?>">De 20 a 500 caracteres</small>
+            <button class="pf-button pf-primary">Guardar reasignación</button>
+        </form>
+        <?php endif; ?>
+    </section>
+<?php endif; ?>
 <section id="<?= $pf_escape($pv_evidencia_id) ?>" class="pv-evidence-panel ev-group <?= $pv_faltantes>0 && !$pv_etapa_cerrada?'pv-evidence-needed':'' ?>" data-evidence-group tabindex="-1" aria-labelledby="<?= $pf_escape($pv_evidencia_id) ?>-titulo">
     <div class="pv-evidence-head">
         <div>
@@ -182,7 +239,25 @@ $pv_file_meta=$pv_bytes($pv_archivo['tamano'] ?? 0).' · '.($pv_etapa['nombre'] 
 <?php if (($pv_detalle['permisos']['exceptuar'] ?? false) && $pf_permite('validacion_excepcion')): ?><details class="pf-card pv-panel"><summary>Autorizar una excepción justificada</summary><p>Esta acción queda auditada y solo está disponible si la política la permite. No representa una aprobación de los revisores.</p><form method="post" action="<?= $pf_escape($pf_url('validacion_excepcion')) ?>" data-pv-submit data-pv-confirm="¿Registrar esta excepción y su justificación en el historial?">
 <input type="hidden" name="csrf" value="<?= $pf_csrf ?>"><input type="hidden" name="solicitud_id" value="<?= $pf_escape($pv_id) ?>"><input type="hidden" name="revision_solicitud" value="<?= $pf_escape($pv_sol['revision']) ?>"><label>Motivo (20 a 500 caracteres)<textarea name="motivo" minlength="20" maxlength="500" required rows="3"></textarea></label><button class="pf-button pf-secondary">Registrar excepción</button></form></details><?php endif; ?>
 
-<details class="pf-card pv-panel pv-history-disclosure" id="pv-review-history"><summary>Historial de la solicitud <small>Decisiones, adjuntos y cambios registrados</small></summary><ol class="pv-history"><?php foreach ($pv_detalle['historial'] ?? [] as $pv_evento): ?><li><strong><?= $pf_escape($pv_eventos[$pv_evento['tipo'] ?? ''] ?? str_replace('_',' ',$pv_evento['tipo'] ?? '')) ?></strong> · <?= $pf_escape($pv_evento['fecha'] ?? '') ?><p>Usuario <?= $pf_escape($pv_evento['usuario_nombre'] ?? $pv_evento['usuario_id'] ?? '') ?></p><?php foreach ($pv_evento['datos'] ?? [] as $pv_key=>$pv_val): if (is_scalar($pv_val)): ?><p><?= $pf_escape(str_replace('_',' ',$pv_key)) ?>: <?= $pf_escape($pv_val) ?></p><?php endif; endforeach; ?></li><?php endforeach; ?></ol></details>
+<details class="pf-card pv-panel pv-history-disclosure" id="pv-review-history">
+    <summary>Historial de la solicitud <small>Decisiones, adjuntos y cambios registrados</small></summary>
+    <ol class="pv-history">
+        <?php foreach ($pv_detalle['historial'] ?? [] as $pv_evento): $pv_tipo_evento=$pv_evento['tipo'] ?? ''; ?>
+        <li><strong><?= $pf_escape($pv_eventos[$pv_tipo_evento] ?? str_replace('_',' ',$pv_tipo_evento)) ?></strong> · <?= $pf_escape($pv_evento['fecha'] ?? '') ?>
+            <p>Usuario <?= $pf_escape($pv_evento['usuario_nombre'] ?? $pv_evento['usuario_id'] ?? '') ?></p>
+            <?php foreach ($pv_evento['datos'] ?? [] as $pv_key=>$pv_val): ?>
+                <?php if ($pv_tipo_evento==='responsables_reasignados' && is_array($pv_val) && in_array($pv_key,['anteriores','actuales'],true)): ?>
+                    <p><?= $pv_key==='anteriores' ? 'ID de revisores anteriores' : 'ID de revisores actuales' ?> · <?= $pf_escape(implode(', ',$pv_val)) ?></p>
+                <?php elseif ($pv_tipo_evento==='propuesta_sin_revisor' && $pv_key==='etapas' && is_array($pv_val)): ?>
+                    <p>Etapas pendientes de asignación · <?= $pf_escape(implode(', ',$pv_val)) ?></p>
+                <?php elseif (is_scalar($pv_val)): ?>
+                    <p><?= $pf_escape(str_replace('_',' ',$pv_key)) ?>: <?= $pf_escape($pv_val) ?></p>
+                <?php endif; ?>
+            <?php endforeach; ?>
+        </li>
+        <?php endforeach; ?>
+    </ol>
+</details>
 <?php endif; ?></section>
 
 <?php require __DIR__.'/../../templates/documentos/evidencia_visor.php'; ?>

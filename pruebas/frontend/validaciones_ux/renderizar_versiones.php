@@ -25,6 +25,39 @@ if ($modo === 'versions_reenvio') {
     $controlador->prefactura_config['revision_factura_politica']['politica_origen'] = 'propuesta';
     $controlador->prefactura_config['revision_factura_politica']['permitir_reenvio_original'] = true;
 }
+if ($modo === 'asignacion_admin') {
+    $controlador->prefactura_config['permisos']['consulta_validacion']=true;
+    $controlador->prefactura_config['validacion_admin']['pendientes_asignacion']=[
+        ['id'=>43,'folio'=>'FAC-TEST-043','etapas'=>['Validación <fiscal>']]
+    ];
+}
+if (in_array($modo,['sin_revisor','sin_revisor_consulta','sin_candidatos'],true)) {
+    $controlador->prefactura_config['permisos']=['procesos_validacion'=>$modo!=='sin_revisor_consulta','consulta_validacion'=>true];
+    $etapaSinRevisor=$stage;
+    $etapaSinRevisor['estado']='pendiente';
+    $etapaSinRevisor['regla']='todos';
+    $etapaSinRevisor['sin_revisor']=true;
+    $etapaSinRevisor['reasignacion']=['candidatos'=>$modo==='sin_candidatos' ? [] : [['id'=>22,'nombre'=>'Suplente A'],['id'=>23,'nombre'=>'Suplente B']], 'cantidad_requerida'=>2];
+    $controlador->prefactura_config['validacion_detalle']=[
+        'solicitud'=>['id'=>43,'revision'=>2,'estado'=>'en_revision','tipo_documento'=>'factura'],
+        'documento'=>['codigo'=>'FAC-TEST-043','totales'=>['total'=>'100.00']],
+        'propuesta'=>['reenvio_de'=>41,'motivo'=>'Revisión de valores ratificados.','partidas'=>[]],
+        'sin_revisor'=>true,
+        'etapas'=>[$etapaSinRevisor],
+        'permisos'=>['resolver'=>false],
+        'historial'=>[['tipo'=>'propuesta_sin_revisor','datos'=>['etapas'=>['REV']]],
+            ['tipo'=>'responsables_reasignados','datos'=>['etapa'=>'REV','anteriores'=>[10,11],'actuales'=>[22,23],'motivo'=>'Suplentes habilitados para la etapa.']]]
+    ];
+    $vista='/views/fc_prefactura/consulta_validacion.php';
+}
+if ($modo === 'factura_sin_revisor') {
+    $controlador->revision_factura_config=[
+        'habilitado'=>true,'estado'=>'en_revision','sin_revisor'=>true,'puede_configurar'=>true,
+        'mensaje'=>'La propuesta está pendiente de asignación y el timbrado sigue bloqueado.',
+        'enlaces'=>['revisar'=>'index.php?accion=consulta_validacion&registro_id=43']
+    ];
+    $vista='/templates/fc_factura/revision_documental.php';
+}
 if (in_array($modo, ['capture', 'proposal', 'capture_returned', 'capture_returned_disabled', 'reenvio_pending', 'reenvio_approved'], true)) {
     $antes = ['cantidad'=>'1.000000', 'valor_unitario'=>'100.000000', 'descuento'=>'0.000000', 'total'=>'116.000000'];
     $despues = array_replace($antes, ['cantidad'=>'2.000000', 'total'=>'232.000000']);

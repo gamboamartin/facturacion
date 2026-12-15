@@ -7,6 +7,7 @@ $fcr_escape = static fn(mixed $v): string => htmlspecialchars(is_scalar($v) ? (s
 $fcr_enlaces = is_array($fcr['enlaces'] ?? null) ? $fcr['enlaces'] : [];
 $fcr_estados = ['requiere_revision'=>'Requiere nueva revisión','no_disponible'=>'No se pudo comprobar','sin_revision'=>'Sin revisión','pendiente'=>'Revisión pendiente','en_revision'=>'En revisión','aprobada'=>'Aprobada','vigente'=>'Revisión vigente','devuelta'=>'Requiere corrección','invalidada'=>'Requiere nueva revisión','cambiada'=>'Requiere nueva revisión','exceptuada'=>'Autorización por excepción','sin_proceso'=>'Sin proceso aplicable','no_aplica'=>'No requiere revisión'];
 $fcr_estado = is_string($fcr['estado'] ?? null) ? $fcr['estado'] : 'sin_revision';
+$fcr_sin_revisor = ($fcr['sin_revisor'] ?? false) === true;
 $fcr_archivos = is_array($fcr['evidencias'] ?? null) ? $fcr['evidencias'] : [];
 $fcr_ver_evidencias = ($fcr['puede_ver_evidencias'] ?? true) === true;
 // La prioridad visual sigue los permisos existentes; no determina si se puede emitir.
@@ -35,11 +36,11 @@ $fcr_politicas = ['conservar'=>'Los cambios se revisan en la factura. La prefact
 <link rel="stylesheet" href="css/documentos/evidencia-visor.css?v=1">
 <link rel="stylesheet" href="css/fc_factura/revision-documental.css?v=4">
 <section id="fc-revision-documental" class="fcr-panel" aria-labelledby="fcr-title" data-fcr-panel>
-    <header class="fcr-heading"><span class="fcr-symbol" aria-hidden="true">↗</span><div><span class="fcr-eyebrow">REVISIÓN Y RESPALDO</span><h2 id="fcr-title">Evidencias y aprobación</h2><p><?= $fcr_escape($fcr['mensaje'] ?? 'Consulta el respaldo de esta factura y el estado de su revisión.') ?></p></div><span data-fcr-status class="fcr-status fcr-status-<?= $fcr_estado_visual ?>"><?= $fcr_escape($fcr_estados[$fcr_estado] ?? $fcr_estado) ?></span></header>
+    <header class="fcr-heading"><span class="fcr-symbol" aria-hidden="true">↗</span><div><span class="fcr-eyebrow">REVISIÓN Y RESPALDO</span><h2 id="fcr-title">Evidencias y aprobación</h2><p><?= $fcr_escape($fcr['mensaje'] ?? 'Consulta el respaldo de esta factura y el estado de su revisión.') ?></p></div><span data-fcr-status class="fcr-status fcr-status-<?= $fcr_sin_revisor ? 'attention' : $fcr_estado_visual ?>"><?= $fcr_escape($fcr_sin_revisor ? 'Pendiente de asignación' : ($fcr_estados[$fcr_estado] ?? $fcr_estado)) ?></span></header>
     <?php if (!empty($fcr_orientacion['mensaje'])): ?><div class="fcr-guidance"><strong><?= $fcr_escape($fcr_orientacion['mensaje']) ?></strong><?php if (!empty($fcr_orientacion['detalle'])): ?><p><?= $fcr_escape($fcr_orientacion['detalle']) ?></p><?php endif; ?></div><?php endif; ?>
     <div class="fcr-actions">
         <?php if ($fcr_ver_evidencias): ?><a class="fcr-button <?= $fcr_accion_principal==='evidencias' ? 'fcr-primary' : '' ?>" href="#fcr-evidencias" data-fcr-open-files>Ver evidencia <span class="fcr-count"><?= count($fcr_archivos) ?></span></a><?php endif; ?>
-        <?php if (!empty($fcr_enlaces['revisar'])): ?><a class="fcr-button <?= $fcr_accion_principal==='revisar' ? 'fcr-primary' : '' ?>" href="<?= $fcr_escape($fcr_enlaces['revisar']) ?>">Abrir revisión ↗</a><?php endif; ?>
+        <?php if (!empty($fcr_enlaces['revisar'])): ?><a class="fcr-button <?= $fcr_accion_principal==='revisar' ? 'fcr-primary' : '' ?>" href="<?= $fcr_escape($fcr_enlaces['revisar']) ?>"><?= $fcr_sin_revisor && !empty($fcr['puede_configurar']) ? 'Reasignar revisores ↗' : 'Abrir revisión ↗' ?></a><?php endif; ?>
         <?php if ($fcr_puede_reenviar): ?><button type="button" class="fcr-button fcr-primary" data-fcr-request-open="fcr-reenviar-original">Reenviar importes aprobados</button><?php endif; ?>
         <?php if ($fcr_puede_proponer): ?><button type="button" class="fcr-button <?= $fcr_puede_reenviar ? '' : 'fcr-primary' ?>" data-fcr-request-open="fcr-proponer-ajuste">Proponer ajuste</button><?php endif; ?>
         <?php if ($fcr_puede_solicitar): ?><button type="button" class="fcr-button <?= !$fcr_puede_proponer && $fcr_accion_principal==='solicitar' ? 'fcr-primary' : '' ?>" data-fcr-request-open="fcr-solicitar-revision">Solicitar revisión</button><?php endif; ?>

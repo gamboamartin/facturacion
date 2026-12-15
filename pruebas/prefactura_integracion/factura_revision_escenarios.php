@@ -614,6 +614,229 @@ caso_pf('factura_reenvio_original_repetido_exige_nueva_revision_independiente',f
     configurar_revision_qa();
 });
 
+
+function nuevo_revisor_asignacion_qa(): int
+{
+    $id=(int)q_pf('SELECT MAX(id)+1 FROM adm_usuario')->fetchColumn();
+    clonar_validacion_pf('adm_usuario',2,$id,['user'=>'qa_asignacion_'.$id]);
+    return $id;
+}
+
+function proceso_asignacion_qa(array $responsables,string $regla='uno',int $minimo=0,bool $autovalidacion=false):array
+{
+    static $numero=0;
+    $proceso=proceso_validacion_pf(['modo'=>'bloquear_timbrado','permitir_autovalidacion'=>$autovalidacion]);
+    $proceso['codigo']='FRASIG'.(++$numero);
+    $proceso['prioridad']=100000;
+    $proceso['config']['etapas'][0]['responsables']=$responsables;
+    $proceso['config']['etapas'][0]['regla']=$regla;
+    $proceso['config']['etapas'][0]['evidencia']=['minimo'=>$minimo,'instrucciones'=>'Soporte para revisión'];
+    return validacion_pf()->guardar_proceso($proceso);
+}
+
+function estado_revisor_asignacion_qa(int $id, bool $activo):void
+{
+    q_pf('UPDATE adm_usuario SET status=? WHERE id=?',[$activo?'activo':'inactivo',$id]);
+}
+
+function solicitud_en_bandeja_asignacion_qa(int $sid,int $usuario):bool
+{
+    foreach (validacion_pf($usuario)->pendientes()['registros'] as $dto) {
+        if ($dto['solicitud']['id']===$sid) {
+            return true;
+        }
+    }
+    return false;
+}
+
+function solicitud_en_cola_asignacion_qa(int $sid):bool
+{
+    foreach (validacion_pf()->administracion()['pendientes_asignacion'] as $pendiente) {
+        if ((int)$pendiente['id']===$sid) {
+            return true;
+        }
+    }
+    return false;
+}
+
+function reasignar_factura_qa(array $dto,array $ids,int $usuario=1,?int $revision=null):array
+{
+    $s=$dto['solicitud'];
+    return validacion_pf($usuario)->reasignar_responsables(
+        $s['id'],'REV',$ids,$revision??$s['revision'],'Sustitución justificada por falta de revisor habilitado.'
+    );
+}
+
+caso_pf('factura_propuesta_sin_revisor_se_guarda_y_permite_reasignar',function(){
+    configurar_revision_qa();
+    $f=nueva_factura_revision_qa(1,'bloquear_timbrado');
+    $fid=$f['factura_id'];
+    $inactivo=nuevo_revisor_asignacion_qa();
+    $suplente=nuevo_revisor_asignacion_qa();
+    $proceso=proceso_asignacion_qa([$inactivo],minimo:1);
+    $configuracion=q_pf('SELECT configuracion FROM fc_prefactura_validacion_proceso WHERE id=?',[$proceso['id']])->fetchColumn();
+    configurar_revision_qa('propuesta');
+    $antes=captura_propuesta_qa($fid);
+    $fiscal=fiscal_pf();
+    estado_revisor_asignacion_qa($inactivo,false);
+    try {
+        $s=enviar_propuesta_qa($f);
+        $sid=$s['solicitud']['id'];
+        $etapa=$s['etapas'][0];
+        check_pf($s['solicitud']['estado']==='en_revision' && $etapa['sin_revisor'] && !$etapa['puede_aprobar']
+            && solicitud_en_cola_asignacion_qa($sid),'La propuesta sin revisor no se guardó para reasignar');
+        check_pf($etapa['reasignacion']['cantidad_requerida']===1
+            && in_array($suplente,array_column($etapa['reasignacion']['candidatos'],'id'),true)
+            && !in_array($inactivo,array_column($etapa['reasignacion']['candidatos'],'id'),true),
+            'La reasignación no distinguió candidatos habilitados');
+        check_pf(captura_propuesta_qa($fid)===$antes,'Guardar propuesta sin revisor cambió la factura');
+        rechaza_pf(fn()=>guardia_validacion_pf($fid),'La propuesta sin revisor permitió emitir');
+        rechaza_pf(fn()=>validacion_pf($suplente)->detalle($sid),'Un suplente sin asignación recibió el expediente');
+        rechaza_pf(fn()=>reasignar_factura_qa($s,[$suplente],2),'Un revisor sin administración reasignó el expediente');
+        rechaza_pf(fn()=>reasignar_factura_qa($s,[$suplente],revision:$s['solicitud']['revision']+1),'Aceptó una versión desactualizada');
+        rechaza_pf(fn()=>reasignar_factura_qa($s,[$inactivo]),'Aceptó un nuevo responsable inactivo');
+        rechaza_pf(fn()=>reasignar_factura_qa($s,[1]),'Aceptó al solicitante como revisor');
+
+        $reasignada=reasignar_factura_qa($s,[$suplente]);
+        estado_revisor_asignacion_qa($inactivo,true);
+        check_pf($reasignada['solicitud']['id']===$sid && $reasignada['solicitud']['estado']==='en_revision'
+            && $reasignada['solicitud']['revision']===$s['solicitud']['revision']+1
+            && !$reasignada['etapas'][0]['sin_revisor'] && !solicitud_en_cola_asignacion_qa($sid),
+            'La reasignación sustituyó el expediente, lo aprobó o lo dejó pendiente de responsable');
+        check_pf(solicitud_en_bandeja_asignacion_qa($sid,$suplente) && !solicitud_en_bandeja_asignacion_qa($sid,$inactivo)
+            && revision_qa($suplente)->resumen($fid)['puede_ver_expediente'],
+            'La reasignación no trasladó la bandeja y el expediente de factura al nuevo revisor');
+        rechaza_pf(fn()=>validacion_pf($inactivo)->detalle($sid),'El responsable sustituido conservó acceso al expediente');
+        rechaza_pf(fn()=>aprobar_evidencia_qa($reasignada,$inactivo),'El responsable sustituido pudo votar');
+        rechaza_pf(fn()=>guardia_validacion_pf($fid),'La reasignación desbloqueó la emisión');
+        rechaza_pf(fn()=>aprobar_evidencia_qa($reasignada,$suplente),'El suplente aprobó sin evidencia');
+
+        $eventos=array_values(array_filter($reasignada['historial'],static fn(array $evento):bool=>$evento['tipo']==='responsables_reasignados'));
+        check_pf(count($eventos)===1 && $eventos[0]['datos']['anteriores']===[$inactivo]
+            && $eventos[0]['datos']['actuales']===[$suplente] && $eventos[0]['datos']['motivo']!=='',
+            'La bitácora no guardó responsables anteriores, nuevos y motivo');
+        check_pf($reasignada['solicitud']['proceso']['config']['etapas'][0]['responsables']===[$inactivo],
+            'La reasignación sobrescribió los responsables de la captura original');
+        rechaza_pf(fn()=>reasignar_factura_qa($reasignada,[$inactivo]),'Reasignó de nuevo una etapa que ya tiene revisor');
+        $s=subir_evidencia_qa($reasignada,[archivo_evidencia_qa('Respaldo del suplente.pdf')],$suplente);
+        rechaza_pf(fn()=>guardia_validacion_pf($fid),'La evidencia y la reasignación aprobaron sin decisión');
+        $fin=aprobar_evidencia_qa($s,$suplente);
+        check_pf($fin['solicitud']['estado']==='aprobada' && guardia_validacion_pf($fid)
+            && (float)captura_propuesta_qa($fid)['factura']['total']===240.0,
+            'La aprobación con evidencia del suplente no aplicó el cambio autorizado');
+        check_pf(q_pf('SELECT configuracion FROM fc_prefactura_validacion_proceso WHERE id=?',[$proceso['id']])->fetchColumn()===$configuracion,
+            'La reasignación modificó el proceso general');
+        $despues=fiscal_pf();
+        check_pf($despues['fc_cfdi_sellado']===$fiscal['fc_cfdi_sellado']
+            && $despues['fc_factura_etapa']===$fiscal['fc_factura_etapa'] && $despues['fc_csd']===$fiscal['fc_csd']
+            && captura_propuesta_qa($fid)['factura']['folio_fiscal']===$antes['factura']['folio_fiscal'],
+            'La reasignación o su aprobación alteraron el estado fiscal');
+    } finally {
+        estado_revisor_asignacion_qa($inactivo,true);
+        configurar_revision_qa();
+    }
+});
+
+caso_pf('factura_propuesta_requiere_revisor_distinto_y_envio_ordinario_sigue_estricto',function(){
+    configurar_revision_qa();
+    $f=nueva_factura_revision_qa(0,'bloquear_timbrado');
+    $proceso=proceso_asignacion_qa([1],autovalidacion:true);
+    configurar_revision_qa('propuesta');
+    $s=enviar_propuesta_qa($f);
+    check_pf($s['solicitud']['estado']==='en_revision' && $s['etapas'][0]['sin_revisor'] && !$s['etapas'][0]['puede_resolver']
+        && !$s['solicitud']['proceso']['config']['permitir_autovalidacion'],
+        'La propuesta con el único responsable igual al solicitante no se guardó sin elegibles o permitió autovalidación');
+    rechaza_pf(fn()=>aprobar_evidencia_qa($s,1),'El solicitante único aprobó su propia propuesta');
+    rechaza_pf(fn()=>guardia_validacion_pf($f['factura_id']),'El solicitante único dejó emitir sin aprobación');
+    $s=reasignar_factura_qa($s,[2]);
+    check_pf(aprobar_evidencia_qa($s)['solicitud']['estado']==='aprobada','No cerró la propuesta con un revisor independiente');
+    check_pf((bool)json_decode(q_pf('SELECT configuracion FROM fc_prefactura_validacion_proceso WHERE id=?',
+        [$proceso['id']])->fetchColumn(),true)['permitir_autovalidacion'],'La propuesta reconfiguró el proceso de prefacturas');
+    configurar_revision_qa();
+
+    $inactivo=nuevo_revisor_asignacion_qa();
+    proceso_asignacion_qa([$inactivo]);
+    estado_revisor_asignacion_qa($inactivo,false);
+    try {
+        $pf=nuevo_pf()->crear(datos_validacion_pf());
+        rechaza_pf(fn()=>validacion_pf()->enviar($pf['id'],$pf['revision']),'Cambió el contrato del envío ordinario sin responsables activos');
+        check_pf((int)q_pf('SELECT COUNT(*) FROM fc_prefactura_validacion_solicitud WHERE prefactura_id=?',[$pf['id']])->fetchColumn()===0,
+            'El envío ordinario rechazado dejó un expediente');
+    } finally {
+        estado_revisor_asignacion_qa($inactivo,true);
+    }
+});
+
+caso_pf('factura_reasignacion_todos_preserva_evidencia_y_voto_sin_reducir_cupos',function(){
+    configurar_revision_qa();
+    $f=nueva_factura_revision_qa(1,'bloquear_timbrado');
+    $fid=$f['factura_id'];
+    $quienFalta=nuevo_revisor_asignacion_qa();
+    $quienSigue=nuevo_revisor_asignacion_qa();
+    $suplente=nuevo_revisor_asignacion_qa();
+    $suplenteExtra=nuevo_revisor_asignacion_qa();
+    proceso_asignacion_qa([2,$quienFalta,$quienSigue],'todos',1);
+    configurar_revision_qa('propuesta');
+    $s=subir_evidencia_qa(enviar_propuesta_qa($f),[archivo_evidencia_qa('Respaldo aprobado por el primer revisor.pdf')]);
+    $s=aprobar_evidencia_qa($s);
+    $sid=$s['solicitud']['id'];
+    $respaldo=$s['etapas'][0]['evidencia']['archivos'][0]['id'];
+    check_pf($s['solicitud']['estado']==='en_revision' && !$s['etapas'][0]['sin_revisor'],'La etapa Todos no esperó los votos restantes');
+    estado_revisor_asignacion_qa($quienFalta,false);
+    try {
+        $s=validacion_pf()->detalle($sid);
+        check_pf($s['etapas'][0]['sin_revisor'] && $s['etapas'][0]['reasignacion']['cantidad_requerida']===1
+            && solicitud_en_cola_asignacion_qa($sid),'No detectó el cupo vacío tras el primer voto');
+        rechaza_pf(fn()=>reasignar_factura_qa($s,[$suplente,$suplenteExtra]),'Cambió el número de votos requeridos');
+        rechaza_pf(fn()=>reasignar_factura_qa($s,[$quienSigue]),'Permitió llenar un cupo con un responsable vigente');
+        $s=reasignar_factura_qa($s,[$suplente]);
+        $e=$s['etapas'][0];
+        check_pf($s['solicitud']['estado']==='en_revision' && !$e['sin_revisor']
+            && array_column($e['decisiones'],'usuario_id')===[2]
+            && $e['evidencia']['archivos'][0]['id']===$respaldo,'La reasignación perdió el voto o la evidencia anterior');
+        check_pf(count($e['responsables'])===3 && in_array($quienSigue,$e['responsables'],true)
+            && in_array($suplente,$e['responsables'],true),'La reasignación perdió a un responsable vigente o redujo el cupo');
+        $s=aprobar_evidencia_qa($s,$suplente);
+        check_pf($s['solicitud']['estado']==='en_revision','El suplente finalizó antes del voto vigente pendiente');
+        rechaza_pf(fn()=>guardia_validacion_pf($fid),'Los votos parciales tras reasignación habilitaron emisión');
+        $s=aprobar_evidencia_qa($s,$quienSigue);
+        check_pf($s['solicitud']['estado']==='aprobada' && guardia_validacion_pf($fid),'Todos los votos no completaron la etapa');
+    } finally {
+        estado_revisor_asignacion_qa($quienFalta,true);
+        configurar_revision_qa();
+    }
+});
+
+caso_pf('factura_reenvio_original_reasignable_al_perder_revisor',function(){
+    configurar_revision_qa();
+    $f=nueva_factura_revision_qa(0,'bloquear_timbrado');
+    $fid=$f['factura_id'];
+    $suplente=nuevo_revisor_asignacion_qa();
+    configurar_reenvio_original_qa(true);
+    $devuelta=devolver_propuesta_qa(enviar_propuesta_qa($f));
+    $original=$devuelta['solicitud']['id'];
+    $antes=captura_propuesta_qa($fid);
+    $s=reenviar_original_qa($f,$original);
+    $sid=$s['solicitud']['id'];
+    check_pf(!$s['etapas'][0]['sin_revisor'] && solicitud_en_bandeja_asignacion_qa($sid,2),'El reenvío inicial no quedó asignado');
+    estado_revisor_asignacion_qa(2,false);
+    try {
+        $s=validacion_pf()->detalle($sid);
+        check_pf($s['etapas'][0]['sin_revisor'] && solicitud_en_cola_asignacion_qa($sid),'No se detectó disponibilidad perdida después del reenvío');
+        rechaza_pf(fn()=>guardia_validacion_pf($fid),'La desactivación del revisor levantó el bloqueo');
+        $s=reasignar_factura_qa($s,[$suplente]);
+        check_pf($s['propuesta']['reenvio_de']===$original && captura_propuesta_qa($fid)===$antes,
+            'Reasignar el reenvío modificó su origen o los importes');
+        rechaza_pf(fn()=>guardia_validacion_pf($fid),'La reasignación del reenvío levantó el bloqueo');
+        $s=aprobar_evidencia_qa($s,$suplente);
+        check_pf($s['solicitud']['estado']==='aprobada' && guardia_validacion_pf($fid) && captura_propuesta_qa($fid)===$antes,
+            'El reenvío aprobado no conservó los valores o el permiso para emitir');
+    } finally {
+        estado_revisor_asignacion_qa(2,true);
+        configurar_revision_qa();
+    }
+});
+
 $clases=$baseline['clases_reales'];
 foreach([_factura_revision::class,_factura_revision_reglas::class,\gamboamartin\facturacion\models\_factura_propuesta::class]as$clase){$f=(new ReflectionClass($clase))->getFileName();check_pf(is_string($f)&&str_starts_with($f,'/var/www/html/facturacion/'),'Clase nueva fuera de aplicación real');$clases[$clase]=['archivo'=>$f,'sha256'=>hash_file('sha256',$f)];}
 echo json_encode(['estado'=>'PASS_PREFACTURA_SQL_CASOS','suite'=>'factura_revision_integracion','baseline_casos'=>count($baseline['casos']),'casos'=>$casos,'aserciones'=>$aserciones,'pac_real'=>false,'clases_reales'=>$clases],JSON_THROW_ON_ERROR);
