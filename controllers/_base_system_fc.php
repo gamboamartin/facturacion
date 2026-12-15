@@ -3327,6 +3327,9 @@ class _base_system_fc extends _base_system{
             modelo_relacionada: $this->modelo_relacionada, modelo_retencion: $this->modelo_retencion,
             modelo_sello: $this->modelo_sello, modelo_traslado: $this->modelo_traslado,
             modelo_uuid_ext: $this->modelo_uuid_ext, registro_id: $this->registro_id);
+        if (is_array($timbre) && isset($timbre['bloqueo_revision'])) {
+            return $timbre;
+        }
         if(errores::$error){
             return $this->retorno_error(mensaje: 'Error al timbrar XML', data: $timbre, header: $header, ws: $ws,
                 class: __CLASS__, file: __FILE__, function: __FUNCTION__, line: __LINE__);

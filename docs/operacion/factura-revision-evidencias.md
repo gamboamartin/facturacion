@@ -6,7 +6,7 @@
 2. Si la política exige una propuesta de ajuste para la factura aprobada, sigue el flujo de propuesta por partida de la sección siguiente. Para las demás modalidades, guarda primero los cambios en la cabecera y en los conceptos.
 3. Abre **Ver evidencias** para distinguir los soportes del origen y los de las revisiones de factura. Los archivos anteriores son antecedentes; no sustituyen el mínimo de la nueva etapa.
 4. Si cambió el cobro, pulsa **Solicitar revisión**, explica el motivo y confirma. Se conserva la solicitud anterior en el historial.
-5. Espera la aprobación de los responsables. La emisión manual y el timbrado masivo comprueban la versión aprobada antes de contactar al PAC.
+5. Espera la aprobación de los responsables. La emisión manual y el timbrado masivo comprueban la versión aprobada antes de contactar al PAC. Si la revisión bloquea la emisión, la pantalla individual muestra el folio de la factura y la causa exacta. En el timbrado masivo, ambos datos aparecen en la fila rechazada del lote.
 
 ## Propuesta de ajuste por partida
 

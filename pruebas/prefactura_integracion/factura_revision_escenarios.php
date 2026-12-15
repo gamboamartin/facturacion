@@ -2,6 +2,7 @@
 declare(strict_types=1);
 use gamboamartin\facturacion\models\_factura_revision;
 use gamboamartin\facturacion\models\_factura_revision_reglas;
+use gamboamartin\facturacion\models as factura_modelos;
 
 // Se ejecuta primero la batería anterior completa: ninguna expectativa histórica se sustituye.
 ob_start();
@@ -1145,6 +1146,69 @@ caso_pf('factura_con_uuid_orienta_correccion_y_bloquea_revision',function()use($
         configurar_revision_qa();
     }
     check_pf(fiscal_pf()===$fiscalBorrador,'El UUID ficticio alteró los registros fiscales del borrador original');
+});
+
+caso_pf('factura_bloqueada_conserva_folio_y_motivo_exacto_antes_del_pac',function()use($p,$schema){
+    $p->exec(file_get_contents('/var/www/html/facturacion/tools/migrations/sql/fc_timbrado_historial.sql'));
+    $p->exec(str_replace('fc_complemento_pago','fc_factura',$schema['fc_complemento_pago_documento']['ddl']));
+    // El controlador carga los modelos documentales aun cuando la guardia rechaza el timbrado.
+    unset($_SESSION['entidades_bd']);
+    configurar_revision_qa();
+    $f=nueva_factura_revision_qa(0,'bloquear_timbrado');
+    $fid=$f['factura_id'];
+    $folio='QA-RF04-001';
+    $modelo=new class($p) extends factura_modelos\fc_factura {
+        public int $llegadasAlPac=0;
+
+        protected function antes_timbrar_pac(int $registro_id):void
+        {
+            ++$this->llegadasAlPac;
+            throw new LogicException('El escenario de bloqueo no debe alcanzar la etapa de envío.');
+        }
+    };
+    $controlador=(new ReflectionClass(\gamboamartin\facturacion\controllers\controlador_fc_factura::class))
+        ->newInstanceWithoutConstructor();
+    $controlador->link=$p;
+    $controlador->registro_id=$fid;
+    $controlador->modelo=$modelo;
+    $controlador->session_id='QA';
+    $comprobar=static function(string $motivo,callable $intentar)use($p,$fid,$folio,$modelo):array {
+        $fiscal=fiscal_pf();
+        $respuesta=$intentar();
+        check_pf(is_array($respuesta)&&!empty($respuesta['error'])&&\gamboamartin\errores\errores::$error,
+            'Un bloqueo comercial se presentó como timbrado exitoso');
+        $diagnostico=$respuesta['bloqueo_revision']??[];
+        check_pf(($diagnostico['folio']??null)===$folio&&($diagnostico['motivo']??null)===$motivo,
+            'El bloqueo no conservó el folio comercial y su motivo exacto');
+        check_pf($modelo->llegadasAlPac===0&&fiscal_pf()===$fiscal&&!$p->inTransaction()
+            &&(int)q_pf('SELECT COUNT(*) FROM fc_factura_documento WHERE fc_factura_id=?',[$fid])->fetchColumn()===0,
+            'El bloqueo atravesó la etapa de emisión, alteró el comprobante o dejó una transacción abierta');
+        check_pf((int)q_pf("SELECT COUNT(*) FROM fc_timbrado_historial WHERE factura_id=? AND evento IN ('envio_preparado','respuesta_pac')",[$fid])->fetchColumn()===0,
+            'El bloqueo local dejó un registro de envío o respuesta fiscal');
+        \gamboamartin\errores\errores::$error=false;
+        \gamboamartin\errores\errores::$out=[];
+        unset($_SESSION['error_resultado']);
+        return $respuesta;
+    };
+    try {
+        configurar_revision_qa('propuesta');
+        $propuesta=enviar_propuesta_qa($f);
+        q_pf('UPDATE fc_factura SET folio=?,serie=? WHERE id=?',[$folio,'QA',$fid]);
+        $motivoPendiente='La propuesta de ajuste requiere aprobación antes de timbrar.';
+        $respuesta=$comprobar($motivoPendiente,fn()=>$controlador->timbra_xml(header:false));
+        check_pf(($respuesta['mensaje_limpio']??'')==='Timbrado bloqueado. Factura '.$folio.'. '.$motivoPendiente,
+            'El controlador individual sustituyó el folio y motivo por un error genérico');
+        $aprobada=aprobar_evidencia_qa($propuesta);
+        check_pf($aprobada['solicitud']['estado']==='aprobada','No se pudo preparar la segunda causa de bloqueo');
+        q_pf('UPDATE fc_factura SET folio=? WHERE id=?',['RF04-001',$fid]);
+        importe_factura_revision_qa($fid,'190.00');
+        $motivoCambio='La factura cambió después de enviar esta captura. Solicita una nueva revisión antes de decidir.';
+        $respuesta=$comprobar($motivoCambio,fn()=>$controlador->timbra_xml(header:false));
+        check_pf(($respuesta['mensaje_limpio']??'')==='Timbrado bloqueado. Factura '.$folio.'. '.$motivoCambio,
+            'El controlador individual perdió el motivo alternativo o no añadió la serie al folio');
+    } finally {
+        configurar_revision_qa();
+    }
 });
 
 $clases=$baseline['clases_reales'];

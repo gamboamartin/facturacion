@@ -33,7 +33,7 @@ final class _prefactura_validacion_documento
     {
         $c=$this->fila('fc_csd',(int)$cabecera['fc_csd_id'],$lock);$s=$this->fila('org_sucursal',(int)$c['org_sucursal_id'],$lock);$e=$this->fila('org_empresa',(int)$s['org_empresa_id'],$lock);
         $cs=$this->fila('com_sucursal',(int)$cabecera['com_sucursal_id'],$lock);$cl=$this->fila('com_cliente',(int)$cs['com_cliente_id'],$lock);
-        foreach([$c,$s,$e,$cs,$cl]as$r)if(($r['status']??'')!=='activo')throw new RuntimeException('El emisor, receptor o certificado está inactivo.',409);
+        foreach([$c,$s,$e,$cs,$cl]as$r)_bloqueo_revision_emision::exigir(($r['status']??'')==='activo','El emisor, receptor o certificado está inactivo.');
         $out=[];
         foreach(['emisor'=>[$e,(int)$cabecera['dp_calle_pertenece_id']],'receptor'=>[$cl,(int)$cs['dp_calle_pertenece_id']]]as$tipo=>[$persona,$dir]){
             $reg=$this->fila('cat_sat_regimen_fiscal',(int)$persona['cat_sat_regimen_fiscal_id'],$lock);$d=$this->fila('dp_calle_pertenece',$dir,$lock);$col=$this->fila('dp_colonia_postal',(int)$d['dp_colonia_postal_id'],$lock);$cp=$this->fila('dp_cp',(int)$col['dp_cp_id'],$lock);

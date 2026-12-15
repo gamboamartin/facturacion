@@ -518,7 +518,7 @@
     {
       "id": "timbrado_modelo",
       "ejecutor": "ejecutar_phpunit.py",
-      "comprobaciones_esperadas": 7,
+      "comprobaciones_esperadas": 8,
       "fuentes": {
         "orm/_timbrado_guardia.php": "cb1264da88015f8ef67fc6395c8dbbae53eba10be17326c98cd56c8c4c2833a9",
         "orm/fc_factura.php": "ade6f612e41f684714c138ef7a8243b6796048027179a1f856699b3da9886066",
@@ -533,6 +533,7 @@
         "testModeloNoReenviaCuandoExisteUuidLocal",
         "testModeloSanitizaExcepcionPosteriorAlEnvio",
         "testValidacionPendienteImpideEntrarAlPadreFiscal",
+        "testRechazoAlConfirmarConservaMotivoYSinEnvio",
         "testValidacionAprobadaLiberaSqlAntesDeEnviarAlPac"
       ]
     },
@@ -2322,7 +2323,7 @@
       "registro": "pruebas/prefactura_integracion/factura_revision_registro.json",
       "ejecutor": "pruebas/prefactura_integracion/pruebarevision_factura.py",
       "obligatoria_antes_commit": true,
-      "casos": 39
+      "casos": 40
     },
     {
       "id": "pdf_fuentes_aguaban",

@@ -40,7 +40,8 @@
     "factura_avisos_destinatarios_y_acceso_vigente",
     "factura_avisos_sin_destinatario_y_flujo_ordinario",
     "factura_avisos_atomicidad_con_evento_de_revision",
-    "factura_con_uuid_orienta_correccion_y_bloquea_revision"
+    "factura_con_uuid_orienta_correccion_y_bloquea_revision",
+    "factura_bloqueada_conserva_folio_y_motivo_exacto_antes_del_pac"
   ],
   "limites": "SQL y clases reales en motor efímero sin red/PAC; baseline anterior se verifica completo sin cambiar expectativas."
 }

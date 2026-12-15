@@ -58,15 +58,7 @@ class fc_factura extends _transacciones_fc
                 $this->guardia_timbrado = $guardia;
                 $this->guardia_validacion = new _prefactura_validacion_guardia($this->link, _prefactura_acceso::usuario_sesion());
                 try {
-                    try {
-                        $this->guardia_validacion->iniciar($registro_id);
-                    } catch (\RuntimeException $error) {
-                        // Una restricción comercial esperada debe orientar al usuario sin simular un fallo del PAC.
-                        if ($error instanceof PDOException) {
-                            throw $error;
-                        }
-                        return $this->error->error(mensaje: $error->getMessage(), data: $registro_id);
-                    }
+                    $this->guardia_validacion->iniciar($registro_id);
                     return parent::timbra_xml(
                         modelo_documento: $modelo_documento, modelo_etapa: $modelo_etapa,
                         modelo_partida: $modelo_partida, modelo_predial: $modelo_predial,
@@ -74,6 +66,11 @@ class fc_factura extends _transacciones_fc
                         modelo_retencion: $modelo_retencion, modelo_sello: $modelo_sello,
                         modelo_traslado: $modelo_traslado, modelo_uuid_ext: $modelo_uuid_ext, registro_id: $registro_id
                     );
+                } catch (_bloqueo_revision_emision $bloqueo) {
+                    // También cubre la confirmación de la revisión inmediatamente antes del PAC.
+                    $diagnostico=$bloqueo->diagnostico($this->link,$registro_id);
+                    errores::$error=true;
+                    return ['error'=>1,'bloqueo_revision'=>$diagnostico];
                 } finally {
                     $this->guardia_validacion->cancelar();
                     $this->guardia_validacion = null;

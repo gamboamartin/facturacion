@@ -331,30 +331,30 @@ final class _factura_revision
         $s=json_decode($r['snapshot'],true,64,JSON_THROW_ON_ERROR);$actual=(new _prefactura_validacion_documento($this->link))->factura((int)$r['factura_id']);
         $huella=isset($s['propuesta'])&&$r['estado']!=='aprobada'
             ?$s['propuesta']['huella_anterior']:_factura_revision_reglas::huella($s['documento']);
-        $this->exigir(hash_equals($huella,_factura_revision_reglas::huella($actual['documento'])),'La factura cambió después de enviar esta captura. Solicita una nueva revisión antes de decidir.');
+        _bloqueo_revision_emision::exigir(hash_equals($huella,_factura_revision_reglas::huella($actual['documento'])),'La factura cambió después de enviar esta captura. Solicita una nueva revisión antes de decidir.');
     }
     /** Extiende, nunca reduce, la política histórica. El llamador conserva los locks hasta preparar XML. */
     public function exigir_emision(array $p,?array $r,array $fc,array $politicaAnterior):bool
     {
         $s=$r?json_decode($r['snapshot'],true,64,JSON_THROW_ON_ERROR):[];
         $politica=$this->configuracion(true);$adendaNecesaria=false;$igual=_factura_revision_reglas::comparable($p['captura'],true)===_factura_revision_reglas::comparable($fc['documento']);
-        if($politica['politica_origen']==='coincidir')$this->exigir($igual,'La política exige que la factura coincida con su prefactura original antes de timbrar.');
+        if($politica['politica_origen']==='coincidir')_bloqueo_revision_emision::exigir($igual,'La política exige que la factura coincida con su prefactura original antes de timbrar.');
         if($politica['politica_origen']==='adenda'&&!$igual){
             $adendaNecesaria=true;$adenda=$this->adenda(['prefactura'=>$p,'factura'=>$fc]);
-            $this->exigir($adenda&&hash_equals($adenda['huella_cobro'],_factura_revision_reglas::huella($fc['documento']))&&hash_equals($adenda['huella_prefactura'],$p['registro']['huella'])&&(int)$adenda['revision_prefactura']===(int)$p['registro']['revision']&&($s['revision_factura']['adenda_id']??null)===(int)$adenda['id'],'Falta una revisión posterior a la adenda vigente antes de timbrar.');
+            _bloqueo_revision_emision::exigir($adenda&&hash_equals($adenda['huella_cobro'],_factura_revision_reglas::huella($fc['documento']))&&hash_equals($adenda['huella_prefactura'],$p['registro']['huella'])&&(int)$adenda['revision_prefactura']===(int)$p['registro']['revision']&&($s['revision_factura']['adenda_id']??null)===(int)$adenda['id'],'Falta una revisión posterior a la adenda vigente antes de timbrar.');
         }
         if (isset($s['propuesta'])) {
-            $this->exigir($r['estado']==='aprobada','La propuesta de ajuste requiere aprobación antes de timbrar.');
+            _bloqueo_revision_emision::exigir($r['estado']==='aprobada','La propuesta de ajuste requiere aprobación antes de timbrar.');
         }
         $proteger=$adendaNecesaria||isset($s['propuesta'])
             ||(($politica['revisar_cambios']||$politica['politica_origen']==='propuesta')&&$this->aprobacion_previa((int)$p['registro']['id']));
         if(!$proteger)return false;
-        $this->exigir($r!==null&&($r['estado']==='aprobada'||($r['estado']==='exceptuada'&&$politicaAnterior['permitir_excepciones'])),'La factura requiere una nueva revisión aprobada antes de timbrar.');
-        $this->exigir(hash_equals($r['huella_prefactura'],$p['registro']['huella']),'La prefactura de origen cambió después de aprobar. Revisa nuevamente.');
+        _bloqueo_revision_emision::exigir($r!==null&&($r['estado']==='aprobada'||($r['estado']==='exceptuada'&&$politicaAnterior['permitir_excepciones'])),'La factura requiere una nueva revisión aprobada antes de timbrar.');
+        _bloqueo_revision_emision::exigir(hash_equals($r['huella_prefactura'],$p['registro']['huella']),'La prefactura de origen cambió después de aprobar. Revisa nuevamente.');
         $revision=(int)$p['registro']['revision'];if($p['vinculo']&&$r['tipo_documento']==='prefactura')$revision=(int)$p['vinculo']['revision_prefactura'];
-        $this->exigir($revision===(int)$r['revision_prefactura'],'La revisión no corresponde a la prefactura vigente.');
+        _bloqueo_revision_emision::exigir($revision===(int)$r['revision_prefactura'],'La revisión no corresponde a la prefactura vigente.');
         if($r['tipo_documento']==='factura')$this->exigir_captura_vigente($r);
-        else$this->exigir((int)$r['factura_id']===(int)$fc['documento']['id']&&is_string($r['huella_factura'])&&hash_equals($r['huella_factura'],$fc['huella']),'Esta revisión histórica necesita verificarse de nuevo para confirmar la factura actual. Envía una revisión de la factura.');
+        else _bloqueo_revision_emision::exigir((int)$r['factura_id']===(int)$fc['documento']['id']&&is_string($r['huella_factura'])&&hash_equals($r['huella_factura'],$fc['huella']),'Esta revisión histórica necesita verificarse de nuevo para confirmar la factura actual. Envía una revisión de la factura.');
         return true;
     }
 }

@@ -53,49 +53,49 @@ final class _prefactura_factura
             FROM fc_factura f INNER JOIN fc_csd c ON c.id=f.fc_csd_id INNER JOIN org_sucursal s ON s.id=c.org_sucursal_id
             INNER JOIN org_empresa e ON e.id=s.org_empresa_id INNER JOIN com_sucursal cs ON cs.id=f.com_sucursal_id
             INNER JOIN com_cliente cl ON cl.id=cs.com_cliente_id WHERE f.id=? FOR UPDATE", [$facturaId])->fetch(PDO::FETCH_ASSOC);
-        $this->exigir(is_array($f) && $f['status'] === 'activo' && !in_array(strtoupper(trim((string)$f['etapa'])), ['CANCELADO','CANCELADA'], true),
+        _bloqueo_revision_emision::exigir(is_array($f) && $f['status'] === 'activo' && !in_array(strtoupper(trim((string)$f['etapa'])), ['CANCELADO','CANCELADA'], true),
             'Selecciona una factura activa y sin cancelación.');
         $e = $prefactura['snapshot']['emisor'];$r = $prefactura['snapshot']['receptor'];
-        $this->exigir((int)$f['empresa_id'] === (int)$e['id'] && strcasecmp(trim($f['emisor_rfc']), trim($e['rfc'])) === 0
+        _bloqueo_revision_emision::exigir((int)$f['empresa_id'] === (int)$e['id'] && strcasecmp(trim($f['emisor_rfc']), trim($e['rfc'])) === 0
             && (int)$f['cliente_id'] === (int)$r['id'] && strcasecmp(trim($f['receptor_rfc']), trim($r['rfc'])) === 0,
             'La factura debe tener el mismo emisor y receptor que la prefactura.');
         foreach (_prefactura::CABECERA_IDS as $campo) {
             if ($campo === 'fc_csd_id') { continue; } // Otro certificado de la misma empresa conserva la identidad.
-            $this->exigir((int)$f[$campo] === (int)$prefactura['cabecera'][$campo], 'Los datos de pago, moneda o domicilio de la factura no coinciden.');
+            _bloqueo_revision_emision::exigir((int)$f[$campo] === (int)$prefactura['cabecera'][$campo], 'Los datos de pago, moneda o domicilio de la factura no coinciden.');
         }
         foreach (['exportacion','observaciones','global_periodicidad','global_meses','global_anio','com_tipo_producto_id'] as $campo) {
             if ($campo === 'com_tipo_producto_id' && !array_key_exists($campo, $prefactura['cabecera'])) { continue; }
-            $this->exigir(trim((string)($f[$campo] ?? '')) === trim((string)($prefactura['cabecera'][$campo] ?? '')),
+            _bloqueo_revision_emision::exigir(trim((string)($f[$campo] ?? '')) === trim((string)($prefactura['cabecera'][$campo] ?? '')),
                 'Los datos complementarios de la factura no coinciden con la prefactura.');
         }
         foreach (['subtotal'=>'sub_total_base','descuento'=>'total_descuento','traslados'=>'total_traslados','retenciones'=>'total_retenciones','total'=>'total'] as $campo=>$columna) {
-            $this->exigir($this->moneda($f[$columna]) === $prefactura['totales'][$campo], 'Los importes de la factura no coinciden con la prefactura.');
+            _bloqueo_revision_emision::exigir($this->moneda($f[$columna]) === $prefactura['totales'][$campo], 'Los importes de la factura no coinciden con la prefactura.');
         }
         $partidas = $this->sql('SELECT p.*,CAST(p.cantidad AS CHAR) AS cantidad,CAST(p.valor_unitario AS CHAR) AS valor_unitario,CAST(p.descuento AS CHAR) AS descuento FROM fc_partida p WHERE fc_factura_id=? ORDER BY id FOR UPDATE', [$facturaId])->fetchAll(PDO::FETCH_ASSOC);
-        $this->exigir(count($partidas) === count($prefactura['partidas']), 'Los conceptos de la factura no coinciden con la prefactura.');
+        _bloqueo_revision_emision::exigir(count($partidas) === count($prefactura['partidas']), 'Los conceptos de la factura no coinciden con la prefactura.');
         foreach ($partidas as $indice=>$partida) {
             $esperada = $prefactura['partidas'][$indice];
-            foreach (['com_producto_id','cat_sat_obj_imp_id'] as $campo) { $this->exigir((int)$partida[$campo] === (int)$esperada[$campo], 'El producto o el objeto de impuesto no coinciden.'); }
-            $this->exigir($partida['descripcion'] === $esperada['descripcion'], 'La descripción de un concepto no coincide.');
-            foreach (['cantidad','valor_unitario'] as $campo) { $this->exigir($this->numero($partida[$campo]) === _prefactura::micro($esperada[$campo]), 'La cantidad o el precio del concepto no coinciden.'); }
-            $this->exigir($this->moneda($partida['descuento']) === $esperada['descuento'], 'El descuento del concepto no coincide.');
+            foreach (['com_producto_id','cat_sat_obj_imp_id'] as $campo) { _bloqueo_revision_emision::exigir((int)$partida[$campo] === (int)$esperada[$campo], 'El producto o el objeto de impuesto no coinciden.'); }
+            _bloqueo_revision_emision::exigir($partida['descripcion'] === $esperada['descripcion'], 'La descripción de un concepto no coincide.');
+            foreach (['cantidad','valor_unitario'] as $campo) { _bloqueo_revision_emision::exigir($this->numero($partida[$campo]) === _prefactura::micro($esperada[$campo]), 'La cantidad o el precio del concepto no coinciden.'); }
+            _bloqueo_revision_emision::exigir($this->moneda($partida['descuento']) === $esperada['descuento'], 'El descuento del concepto no coincide.');
             foreach (['traslados'=>'fc_traslado','retenciones'=>'fc_retenido'] as $clase=>$tabla) {
                 $reales = $this->sql('SELECT cat_sat_tipo_factor_id,cat_sat_factor_id,cat_sat_tipo_impuesto_id,CAST(total AS CHAR) AS total FROM '.$tabla.' WHERE fc_partida_id=? ORDER BY id FOR UPDATE', [$partida['id']])->fetchAll(PDO::FETCH_ASSOC);
-                $this->exigir($this->impuestos_comparables($reales) === $this->impuestos_comparables($esperada[$clase]), 'El desglose de impuestos no coincide.');
+                _bloqueo_revision_emision::exigir($this->impuestos_comparables($reales) === $this->impuestos_comparables($esperada[$clase]), 'El desglose de impuestos no coincide.');
             }
             $prediales = $this->sql('SELECT descripcion FROM fc_cuenta_predial WHERE fc_partida_id=? ORDER BY id FOR UPDATE', [$partida['id']])->fetchAll(PDO::FETCH_COLUMN);
-            $this->exigir($prediales === ($esperada['cuenta_predial'] === '' ? [] : [$esperada['cuenta_predial']]), 'La cuenta predial no coincide.');
+            _bloqueo_revision_emision::exigir($prediales === ($esperada['cuenta_predial'] === '' ? [] : [$esperada['cuenta_predial']]), 'La cuenta predial no coincide.');
         }
         $correos = $this->sql('SELECT c.descripcion FROM fc_email e INNER JOIN com_email_cte c ON c.id=e.com_email_cte_id WHERE e.fc_factura_id=? FOR UPDATE', [$facturaId])->fetchAll(PDO::FETCH_COLUMN);
         $correos = array_values(array_unique(array_map(static fn(string $v): string => strtolower(trim($v)), $correos)));sort($correos);
-        $this->exigir($correos === $prefactura['correos'], 'Los destinatarios de la factura no coinciden con la prefactura.');
+        _bloqueo_revision_emision::exigir($correos === $prefactura['correos'], 'Los destinatarios de la factura no coinciden con la prefactura.');
         $relaciones = $this->sql('SELECT r.cat_sat_tipo_relacion_id,fr.fc_factura_id FROM fc_relacion r
             INNER JOIN fc_factura_relacionada fr ON fr.fc_relacion_id=r.id WHERE r.fc_factura_id=? FOR UPDATE', [$facturaId])->fetchAll(PDO::FETCH_ASSOC);
         $esperadas = array_map(static fn(array $v): array => array_intersect_key($v, array_flip(['cat_sat_tipo_relacion_id','fc_factura_id'])), $prefactura['relaciones']);
-        $this->exigir($this->relaciones_comparables($relaciones) === $this->relaciones_comparables($esperadas), 'Los comprobantes relacionados no coinciden.');
+        _bloqueo_revision_emision::exigir($this->relaciones_comparables($relaciones) === $this->relaciones_comparables($esperadas), 'Los comprobantes relacionados no coinciden.');
         $cancelaciones = $this->sql("SELECT e.descripcion FROM fc_factura_etapa fe INNER JOIN pr_etapa_proceso ep ON ep.id=fe.pr_etapa_proceso_id
             INNER JOIN pr_etapa e ON e.id=ep.pr_etapa_id WHERE fe.fc_factura_id=? FOR UPDATE", [$facturaId])->fetchAll(PDO::FETCH_COLUMN);
-        foreach ($cancelaciones as $etapa) { $this->exigir(!str_contains(strtoupper($etapa), 'CANCELAD'), 'La factura registra una cancelación.'); }
+        foreach ($cancelaciones as $etapa) { _bloqueo_revision_emision::exigir(!str_contains(strtoupper($etapa), 'CANCELAD'), 'La factura registra una cancelación.'); }
     }
 
     private function crear_partida(int $facturaId, array $p): void

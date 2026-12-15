@@ -216,6 +216,13 @@ trait _timbrado_masivo
         }
         $intento = (new _timbrado_guardia($this->link))->estado($id);
         $revision = in_array($intento['estado'] ?? '', ['enviado', 'aceptado', 'completo', 'revision_requerida'], true);
+        $bloqueo = is_array($resultado) ? ($resultado['bloqueo_revision'] ?? null) : null;
+        if (!$revision && $error && is_array($bloqueo)
+            && is_string($bloqueo['folio'] ?? null) && is_string($bloqueo['motivo'] ?? null)
+            && $bloqueo['motivo'] !== '') {
+            return ['estado' => 'rechazada', 'codigo' => $intento['codigo'] ?? '',
+                'folio' => $bloqueo['folio'], 'mensaje' => $bloqueo['motivo']];
+        }
         return ['estado' => $revision ? 'revision_requerida' : 'rechazada', 'codigo' => $intento['codigo'] ?? '',
             'mensaje' => $revision ? 'El resultado del PAC requiere revisión. No se reenviará automáticamente.'
                 : (($intento['codigo'] ?? '') !== '' ? (string)$intento['mensaje']

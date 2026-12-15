@@ -89,7 +89,7 @@ final class _timbrado_lote
                 [$token, $this->usuario, $clave, $huella, json_encode($filtros, JSON_THROW_ON_ERROR)]);
             foreach ($filas as $posicion => $fila) {
                 $this->ejecutar('INSERT INTO fc_timbrado_lote_item (lote_id,factura_id,posicion,empresa_id,folio) VALUES (?,?,?,?,?)',
-                    [$token, $fila['id'], $posicion + 1, $fila['empresa_id'], self::folio($fila)]);
+                    [$token, $fila['id'], $posicion + 1, $fila['empresa_id'], _bloqueo_revision_emision::folio($fila)]);
             }
             $this->link->commit();
         } catch (Throwable $error) {
@@ -238,8 +238,10 @@ final class _timbrado_lote
             throw new RuntimeException('El procesamiento no devolvió un resultado válido.');
         }
         $mensaje = mb_substr(strip_tags((string)($resultado['mensaje'] ?? 'Operación terminada.')), 0, 500);
-        $this->ejecutar('UPDATE fc_timbrado_lote_item SET estado=?,mensaje=?,uuid=?,codigo=? WHERE id=?',
-            [$resultado['estado'], $mensaje, (string)($resultado['uuid'] ?? ''), (string)($resultado['codigo'] ?? ''), $item['id']]);
+        $folio = $resultado['folio'] ?? '';
+        $this->ejecutar('UPDATE fc_timbrado_lote_item SET estado=?,mensaje=?,uuid=?,codigo=?,folio=COALESCE(?,folio) WHERE id=?',
+            [$resultado['estado'], $mensaje, (string)($resultado['uuid'] ?? ''), (string)($resultado['codigo'] ?? ''),
+                $folio !== '' ? $folio : null, $item['id']]);
     }
 
     private function resumen(string $token): array
@@ -253,14 +255,5 @@ final class _timbrado_lote
         }
         return ['lote_id' => $token, 'estado' => $resumen['pendientes'] + $resumen['procesando'] === 0 ? 'terminado' : 'pendiente',
             'resumen' => $resumen, 'resultados' => $items];
-    }
-
-    private static function folio(array $fila): string
-    {
-        $serie = trim((string)$fila['serie']);
-        $folio = trim((string)$fila['folio']);
-        return $serie !== '' && $folio !== '' && $folio !== $serie
-            && !str_starts_with($folio, $serie.'-') && !str_starts_with($folio, $serie.' ')
-            ? $serie.'-'.$folio : $folio;
     }
 }

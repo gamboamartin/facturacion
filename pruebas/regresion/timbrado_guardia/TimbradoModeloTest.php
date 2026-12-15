@@ -99,10 +99,24 @@ final class TimbradoModeloTest extends TestCase
         \gamboamartin\facturacion\models\_prefactura_validacion::$instalado = true;
         \gamboamartin\facturacion\models\_prefactura_validacion::$rechazar = true;
         $resultado = $this->modelo->timbra_xml(...$this->argumentos);
-        self::assertTrue($resultado['error']);
-        self::assertStringContainsString('aprobación', $resultado['mensaje']);
+        self::assertSame(1,$resultado['error']);
+        self::assertSame(['folio'=>'A-000001','motivo'=>'Documento pendiente de aprobación'],$resultado['bloqueo_revision']);
         self::assertSame([], _transacciones_fc::$llamadas);
         self::assertFalse($this->pdo->inTransaction());
+    }
+
+    public function testRechazoAlConfirmarConservaMotivoYSinEnvio(): void
+    {
+        \gamboamartin\facturacion\models\_prefactura_validacion::$instalado = true;
+        \gamboamartin\facturacion\models\_prefactura_validacion::$rechazar_al_confirmar = true;
+        $resultado = $this->modelo->timbra_xml(...$this->argumentos);
+        self::assertSame(['folio'=>'A-000001','motivo'=>'El cobro cambió durante la preparación.'],$resultado['bloqueo_revision']);
+        self::assertSame(['preparando'],_transacciones_fc::$fases);
+        $intento=(new _timbrado_guardia($this->pdo))->estado(1);
+        self::assertSame('preparando',$intento['estado']);
+        self::assertSame('FALLO_PREVIO',$intento['codigo']);
+        self::assertFalse($this->pdo->inTransaction());
+        self::assertEmpty($this->pdo->sellos[1] ?? []);
     }
 
     public function testValidacionAprobadaLiberaSqlAntesDeEnviarAlPac(): void

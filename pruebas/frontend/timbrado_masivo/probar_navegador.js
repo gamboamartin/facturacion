@@ -165,8 +165,12 @@ async function fixture(browser, opciones) {
             assert.ok(fila, 'La factura debe pertenecer al lote.');
             assert.equal(fila.estado, 'pendiente', 'La UI no debe reenviar una factura ya resuelta.');
             await new Promise(function (resolve) { setTimeout(resolve, opts.demora || 15); });
-            fila.estado = opts.rechazar === fila.factura_id ? 'rechazada' : 'timbrada';
+            fila.estado = [opts.rechazar, opts.bloqueoRevision?.factura].includes(fila.factura_id) ? 'rechazada' : 'timbrada';
             fila.mensaje = fila.estado === 'rechazada' ? '<img src=x onerror="window.inyectado=1">' : 'Timbrado ficticio';
+            if (opts.bloqueoRevision?.factura === fila.factura_id) {
+                fila.folio = opts.bloqueoRevision.folio;
+                fila.mensaje = opts.bloqueoRevision.motivo;
+            }
             fila.uuid = fila.estado === 'timbrada' ? 'uuid-ficticio-' + fila.factura_id : '';
             estado.procesadas.push(fila.factura_id);
             estado.peticionesEnCurso--;
@@ -285,7 +289,12 @@ async function terminado(page) {
             await f.cerrar();
         }
         {
-            const f = await fixture(browser, { cantidad: 3, rechazar: 2, inyeccion: true, foliosCompuestos: true });
+            const bloqueoRevision = {
+                factura: 3,
+                folio: 'SERIE-000003',
+                motivo: 'La factura requiere una nueva revisión aprobada antes de timbrar.'
+            };
+            const f = await fixture(browser, { cantidad: 3, rechazar: 2, bloqueoRevision, inyeccion: true, foliosCompuestos: true });
             await listaLista(f.page);
             const foliosEsperados = ['SERIE-000002', 'SERIE 000003', 'SERIE'];
             for (let i = 0; i < foliosEsperados.length; i++) {
@@ -297,8 +306,12 @@ async function terminado(page) {
             await seleccionarYConfirmar(f.page);
             await terminado(f.page);
             assert.deepEqual(f.estado.procesadas, [1, 2, 3]);
-            assert.match(await f.page.locator('#tm-resumen').innerText(), /Timbradas: 2/);
-            assert.match(await f.page.locator('#tm-resumen').innerText(), /Rechazadas: 1/);
+            assert.match(await f.page.locator('#tm-resumen').innerText(), /Timbradas: 1/);
+            assert.match(await f.page.locator('#tm-resumen').innerText(), /Rechazadas: 2/);
+            const bloqueada = f.page.locator('#tm-resultados-filas tr').nth(2).locator('td');
+            assert.equal(await bloqueada.nth(1).innerText(), bloqueoRevision.folio);
+            assert.equal(await bloqueada.nth(3).evaluate(function (celda) { return celda.firstChild.textContent; }),
+                bloqueoRevision.motivo);
             assert.equal(await f.page.locator('#tm-resultados-filas img').count(), 0);
             assert.equal(await f.page.evaluate(function () { return window.inyectado; }), undefined);
             assert.equal(f.estado.llamadas.find(function (r) { return r.operacion === 'crear'; }).modo, 'ids');
