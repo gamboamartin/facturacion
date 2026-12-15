@@ -80,7 +80,7 @@ Si una etapa espera a otra, consulta su dependencia; no intentes aprobarla antes
 
 ## Evidencias y adjuntos por etapa
 
-Cada nueva versión de un proceso puede definir el requisito de evidencia de cada etapa:
+En **Procesos de revisión → Diseñar proceso**, abre una etapa y configura **Evidencia de esta etapa**. La vista previa muestra al administrador la regla y las instrucciones que verá el revisor.
 
 - **Opcional (mínimo 0):** se puede aprobar sin archivos.
 - **Obligatoria:** indica un mínimo de 1 a 20 archivos. La aprobación se habilita al cumplirlo.
@@ -90,15 +90,15 @@ Guardar crea una versión nueva. Las solicitudes que ya comenzaron conservan su 
 
 ### Operación del revisor
 
-1. Abre **Mis revisiones** y la solicitud asignada.
-2. En su etapa, revisa el contador de evidencias y las instrucciones.
-3. Selecciona o arrastra los archivos, revisa los nombres y pulsa **Adjuntar evidencias**. Seleccionarlos no significa que ya estén guardados.
-4. Descarga los soportes para revisarlos y completa su decisión. La devolución no exige evidencia; conserva su observación obligatoria.
+1. Abre **Mis revisiones**. La bandeja indica si le faltan evidencias a tu etapa y permite ir al lugar de carga.
+2. En la etapa, revisa las instrucciones y el contador de archivos guardados. Puedes ver fotos y PDF en el visor o descargar los soportes.
+3. Selecciona o arrastra los archivos y pulsa **Adjuntar archivos**. Después de guardar o retirar, la pantalla vuelve a la etapa y muestra su resultado y contador actualizado.
+4. Registra la decisión. Si devuelves el documento, explica el motivo aunque falten archivos.
 5. Antes de la primera decisión se pueden retirar adjuntos según permisos. Después de una decisión quedan congelados para conservar lo que revisó cada responsable, incluso si faltan otros responsables por aprobar.
 
 Se admiten fotografías JPG, PNG y WebP, PDF, documentos Word DOC/DOCX, Excel XLS/XLSX y correos EML/MSG. No se admite cualquier archivo cambiándole el nombre: el servidor comprueba su contenido. No se admiten documentos con macros, cifrados o contenedores no compatibles.
 
-Límites: 20 archivos activos por etapa, 20 MiB por archivo y 50 MiB por envío. Se pueden realizar varios envíos antes de resolver la etapa. Los archivos idénticos no cuentan como evidencia adicional. Un intento incompleto o fallido no debe dejar aprobaciones ni adjuntos contados a medias.
+La carga muestra el máximo de archivos y bytes por envío según los límites de PHP y de Facturación. La etapa admite hasta 20 archivos activos. Se pueden realizar varios envíos antes de decidir. Los archivos idénticos no cuentan como evidencia adicional. Un intento incompleto o fallido no debe dejar aprobaciones ni adjuntos contados a medias.
 
 ### Consulta y conservación
 

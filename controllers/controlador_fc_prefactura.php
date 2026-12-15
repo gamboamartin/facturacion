@@ -10,6 +10,7 @@ use gamboamartin\administrador\models\adm_menu;
 use gamboamartin\administrador\models\adm_seccion;
 use gamboamartin\errores\errores;
 use gamboamartin\facturacion\models\_prefactura_acceso;
+use gamboamartin\facturacion\models\_prefactura_evidencia_http;
 use gamboamartin\facturacion\models\fc_prefactura;
 use InvalidArgumentException;
 use PDO;
@@ -28,6 +29,7 @@ final class controlador_fc_prefactura extends controler
     public int $adm_menu_id = -1;
     public string $menu_header = '';
     private fc_prefactura $prefacturas;
+    private ?array $retornoEvidencia = null;
 
     public function __construct(PDO $link, stdClass $paths_conf = new stdClass())
     {
@@ -194,8 +196,15 @@ final class controlador_fc_prefactura extends controler
         return $this->leer('consulta_validacion', function (): void {
             // El identificador corresponde a una solicitud; no se consulta la prefactura original.
             $id = $this->entero($_GET['registro_id'] ?? null, 'La solicitud');
-            $this->prefactura_config['validacion_detalle'] = $this->validaciones()->detalle($id);
-            $fid=(int)($this->prefactura_config['validacion_detalle']['solicitud']['factura_id'] ?? 0);
+            $detalle = $this->validaciones()->detalle($id);
+            $etapas = $detalle['etapas'] ?? [];
+            $this->prefactura_config['validacion_detalle'] = $detalle;
+            $this->prefactura_config['evidencia_carga'] = $this->configuracion_carga_evidencia($etapas);
+            $retorno = $this->retornoEvidencia;
+            if (($retorno['solicitud_id'] ?? null) === $id && in_array($retorno['etapa'] ?? null, array_column($etapas, 'codigo'), true)) {
+                $this->prefactura_config['evidencia_retorno'] = $retorno['etapa'];
+            }
+            $fid=(int)($detalle['solicitud']['factura_id'] ?? 0);
             $revisionFactura=new \gamboamartin\facturacion\models\_factura_revision($this->link,_prefactura_acceso::usuario_sesion());
             if ($fid>0 && \gamboamartin\facturacion\models\_factura_revision::disponible($this->link)) {
                 try {
@@ -269,6 +278,8 @@ final class controlador_fc_prefactura extends controler
     private function escribir_validacion(string $accion): array
     {
         $id = null;
+        $etapaRetorno = null;
+        $mensajeExito = 'Operación registrada. Revisa el estado actualizado y su historial.';
         try {
             $this->validacion_post($accion);
             if ($accion === 'enviar_validacion') {
@@ -309,15 +320,22 @@ final class controlador_fc_prefactura extends controler
                 $revision = $this->entero($_POST['revision_solicitud'] ?? null, 'La revisión');
                 if ($accion === 'validar_prefactura') {
                     $op = $_POST['op'] ?? 'resolver';
+                    $etapa = $_POST['etapa'] ?? null;
+                    if (in_array($op, ['adjuntar_evidencias', 'retirar_evidencia'], true)
+                        && is_string($etapa) && preg_match('/^[A-Z0-9][A-Z0-9_-]{0,31}$/D', $etapa) === 1) {
+                        $etapaRetorno = $etapa;
+                    }
                     if ($op === 'adjuntar_evidencias') {
-                        $etapa = $_POST['etapa'] ?? null;
                         if (!is_string($etapa)) { throw new InvalidArgumentException('Selecciona la etapa de la evidencia.'); }
-                        $archivos = \gamboamartin\facturacion\models\_prefactura_evidencia_http::archivos($_FILES);
+                        $archivos = _prefactura_evidencia_http::archivos($_FILES);
                         $this->validaciones()->adjuntar_evidencias($id,$etapa,$archivos,$revision,$this->directorio_evidencias());
+                        $cantidad = count($archivos);
+                        $mensajeExito = $cantidad === 1 ? 'Se adjuntó 1 archivo a la etapa.' : "Se adjuntaron $cantidad archivos a la etapa.";
                     } elseif ($op === 'retirar_evidencia') {
                         $this->validaciones()->retirar_evidencia($id,$this->entero($_POST['evidencia_id'] ?? null,'El adjunto'),$revision,$this->directorio_evidencias());
+                        $mensajeExito = 'Se retiró el archivo de la evidencia activa de la etapa.';
                     } elseif ($op === 'resolver') {
-                        $etapa = $_POST['etapa'] ?? null; $decision = $_POST['decision'] ?? null; $observaciones = $_POST['observaciones'] ?? '';
+                        $decision = $_POST['decision'] ?? null; $observaciones = $_POST['observaciones'] ?? '';
                         if (!is_string($etapa) || !is_string($observaciones) || !in_array($decision,['aprobar','devolver'],true)) { throw new InvalidArgumentException('Revisa la decisión y las observaciones.'); }
                         $this->validaciones()->resolver($id,$etapa,$decision,$observaciones,$revision);
                     } else { throw new InvalidArgumentException('La operación sobre la evidencia no es válida.'); }
@@ -327,13 +345,18 @@ final class controlador_fc_prefactura extends controler
                     $this->validaciones()->exceptuar($id,$motivo,$revision);
                 }
             }
-            $_SESSION['fc_prefactura_exito'] = 'Operación registrada. Revisa el estado actualizado y su historial.';
+            $_SESSION['fc_prefactura_exito'] = $mensajeExito;
         } catch (Throwable $e) {
             $this->error($e);
             $_SESSION['fc_prefactura_error'] = $this->prefactura_config['error'];
         }
         if ($id && ($this->prefactura_config['permisos']['consulta_validacion'] ?? false)) {
-            header('Location: '.$this->url_prefactura('consulta_validacion',$id),true,303); exit;
+            $anclaEvidencia = '';
+            if ($etapaRetorno !== null) {
+                $_SESSION['fc_prefactura_retorno_evidencia'] = ['solicitud_id'=>$id, 'etapa'=>$etapaRetorno];
+                $anclaEvidencia = '#pv-evidencia-'.$etapaRetorno;
+            }
+            header('Location: '.$this->url_prefactura('consulta_validacion',$id).$anclaEvidencia,true,303); exit;
         }
         if ($this->prefactura_config['permisos']['mis_validaciones'] ?? false) {
             header('Location: '.$this->url_prefactura('mis_validaciones'),true,303); exit;
@@ -341,10 +364,26 @@ final class controlador_fc_prefactura extends controler
         return $this->prefactura_config;
     }
 
+    private function configuracion_carga_evidencia(array $etapas): array
+    {
+        $archivosPhp = filter_var(ini_get('file_uploads'), FILTER_VALIDATE_BOOLEAN) ? (int)ini_get('max_file_uploads') : 0;
+        $limites = _prefactura_evidencia_http::limites_carga(ini_parse_quantity((string)ini_get('upload_max_filesize')),
+            ini_parse_quantity((string)ini_get('post_max_size')), $archivosPhp);
+        $disponible = false;
+        if (array_filter($etapas, static fn(array $etapa): bool => ($etapa['evidencia']['disponible'] ?? false) === true)) {
+            try {
+                $disponible = is_writable($this->directorio_evidencias());
+            } catch (RuntimeException) {
+                // La consulta de la revisión sigue disponible aunque no se puedan cargar archivos.
+            }
+        }
+        return $limites + ['almacen_disponible'=>$disponible];
+    }
+
     private function directorio_evidencias(): string
     {
         $config = new \config\generales();
-        return \gamboamartin\facturacion\models\_prefactura_evidencia_http::directorio(
+        return _prefactura_evidencia_http::directorio(
             (string)$config->path_base, $config->path_evidencias_prefactura ?? null);
     }
 
@@ -535,7 +574,9 @@ final class controlador_fc_prefactura extends controler
         }
         $exito = $_SESSION['fc_prefactura_exito'] ?? '';
         $error = $_SESSION['fc_prefactura_error'] ?? '';
-        unset($_SESSION['fc_prefactura_exito'], $_SESSION['fc_prefactura_error']);
+        $retornoEvidencia = $_SESSION['fc_prefactura_retorno_evidencia'] ?? null;
+        $this->retornoEvidencia = is_array($retornoEvidencia) ? $retornoEvidencia : null;
+        unset($_SESSION['fc_prefactura_exito'], $_SESSION['fc_prefactura_error'], $_SESSION['fc_prefactura_retorno_evidencia']);
         return ['csrf' => $_SESSION['fc_prefactura_csrf'], 'permisos' => $this->prefacturas->permisos(),
             'urls' => [], 'registro' => [], 'catalogos' => [], 'filtros' => [], 'factura_q' => '',
             'permisos_factura' => (new _prefactura_acceso($this->link, _prefactura_acceso::usuario_sesion()))->permisos_factura(),

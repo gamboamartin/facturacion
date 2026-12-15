@@ -6,7 +6,7 @@ HERE=pathlib.Path(__file__).resolve().parent
 class EvidenciaUI(unittest.TestCase):
  def test_configuracion_y_adjuntos_navegador_real(self):
   out=ROOT/'pruebas/resultados/evidencia-prefactura-ui';out.mkdir(parents=True,exist_ok=True)
-  for mode in ('admin','missing','ready','readonly','summary','legacy'):
+  for mode in ('admin','missing','ready','readonly','summary','legacy','limits','unavailable','returned'):
    r=subprocess.run(['php',str(HERE/'renderizar.php'),str(ROOT),mode],capture_output=True)
    self.assertEqual(r.returncode,0,r.stdout+r.stderr);self.assertEqual(r.stderr,b'');(out/(mode+'.html')).write_bytes(r.stdout)
   node='/home/em3/.cache/codex-runtimes/codex-primary-runtime/dependencies/node/bin/node'

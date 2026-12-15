@@ -9,6 +9,7 @@ class ValidacionUI(unittest.TestCase):
   self.assertEqual(result.returncode,0,result.stdout+result.stderr)
   self.assertIn('PASS_CONTROLADOR_BANDEJA 3',result.stdout)
   self.assertIn('PASS_CONTROLADOR_SOLICITUD_FACTURA 7',result.stdout)
+  self.assertIn('PASS_CONTROLADOR_RETORNO_EVIDENCIA 4',result.stdout)
  def test_vistas_navegador(self):
   out=pathlib.Path(os.environ.get('QA_OUTPUT','/tmp/prefactura-validacion-ui-20261207'));out.mkdir(parents=True,exist_ok=True)
   for mode in ('admin','review','inbox','readonly','summary'):

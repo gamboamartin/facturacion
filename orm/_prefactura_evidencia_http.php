@@ -8,6 +8,21 @@ use RuntimeException;
 /** Traduce exclusivamente configuración local y multipart; las reglas viven en el servicio. */
 final class _prefactura_evidencia_http
 {
+    private const MARGEN_MULTIPART = 65536;
+
+    public static function limites_carga(int $archivoPhp, int $postPhp, int $archivosPhp): array
+    {
+        $archivos = max(0, min(_prefactura_evidencia_archivo::MAX_ARCHIVOS, $archivosPhp));
+        $archivo = $archivoPhp > 0 ? min(_prefactura_evidencia_archivo::MAX_BYTES, $archivoPhp)
+            : _prefactura_evidencia_archivo::MAX_BYTES;
+        $lotePhp = $postPhp > 0 ? max(0, $postPhp - self::MARGEN_MULTIPART)
+            : _prefactura_evidencia_archivo::MAX_BYTES_LOTE;
+        $lote = min(_prefactura_evidencia_archivo::MAX_BYTES_LOTE, $lotePhp, $archivos * $archivo);
+
+        return ['archivo_bytes'=>min($archivo, $lote), 'lote_bytes'=>$lote,
+            'archivos_por_envio'=>$lote > 0 ? $archivos : 0];
+    }
+
     public static function archivos(array $files): array
     {
         $file=$files['evidencias']??null;

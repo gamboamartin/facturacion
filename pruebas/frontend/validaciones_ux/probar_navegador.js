@@ -32,7 +32,13 @@ const {chromium}=require('/home/em3/.cache/codex-runtimes/codex-primary-runtime/
  await page.evaluate(()=>{window.__submitted=[];document.addEventListener('submit',event=>{event.preventDefault();window.__submitted.push(new FormData(event.target).get('op'));},true);});
  await nav('pv-config-politica').click();await page.locator('#pv-config-politica').getByRole('button',{name:'Guardar política',exact:true}).click();assert.deepEqual(await page.evaluate(()=>window.__submitted),['guardar_politica']);assert.equal(await stageName.inputValue(),'');pass('politica_se_guarda_sin_enviar_editor_incompleto');
  await nav('pv-config-revisores').click();await page.locator('#pv-config-revisores [name=usuario_id]').selectOption('11');await page.locator('#pv-config-revisores').getByRole('button',{name:'Habilitar perfil para revisión',exact:true}).click();assert.deepEqual(await page.evaluate(()=>window.__submitted),['guardar_politica','habilitar_revisor']);pass('habilitar_revisor_es_formulario_independiente');
- const noJS=await browser.newContext({javaScriptEnabled:false,viewport:{width:1440,height:1000}}),fallback=await noJS.newPage();await configure(fallback);await fallback.goto('http://validaciones.test/index.php?fixture=admin');assert.equal(await fallback.locator('[data-pv-workspace-panel]:visible').count(),4);assert(await fallback.locator('#pv-config-editor [name="proceso[config][nombre]"]').isVisible());assert(await fallback.locator('#pv-config-politica [name=exigir_prefactura]').isVisible());assert(await fallback.locator('#pv-config-revisores [name=usuario_id]').isVisible());await noJS.close();pass('sin_javascript_todas_las_areas_accesibles');
+ const noJS=await browser.newContext({javaScriptEnabled:false,viewport:{width:1440,height:1000}}),fallback=await noJS.newPage();await configure(fallback);await fallback.goto('http://validaciones.test/index.php?fixture=admin');assert.equal(await fallback.locator('[data-pv-workspace-panel]:visible').count(),4);assert(await fallback.locator('#pv-config-editor [name="proceso[config][nombre]"]').isVisible());assert(await fallback.locator('#pv-config-politica [name=exigir_prefactura]').isVisible());assert(await fallback.locator('#pv-config-revisores [name=usuario_id]').isVisible());
+ const fallbackEvidence=fallback.locator('[data-pv-evidence-config]').first();
+ assert(!(await fallbackEvidence.locator('[data-pv-evidence-mode]').isVisible()));
+ await fallbackEvidence.locator('[data-pv-evidence-min]').fill('2');
+ assert.equal(await fallbackEvidence.locator('[data-pv-evidence-min]').inputValue(),'2');
+ assert(!(await fallbackEvidence.locator('[data-pv-evidence-preview]').isVisible()));
+ await noJS.close();pass('sin_javascript_todas_las_areas_accesibles');
  await open('versions');const active=page.locator('.pv-process-card').filter({has:page.locator('input[name=proceso_id][value="1"]')}),latest=page.locator('.pv-process-card').filter({has:page.locator('input[name=proceso_id][value="2"]')});assert.equal(await active.getByRole('button',{name:'Desactivar',exact:true}).count(),1);assert.equal(await active.getByRole('button',{name:'Activar',exact:true}).count(),0);assert.equal(await latest.getByRole('button',{name:'Activar',exact:true}).count(),1);assert.equal(await page.locator('.pv-process-card').filter({hasText:'OTRO'}).getByRole('button',{name:'Activar',exact:true}).count(),0);pass('version_activa_anterior_conserva_desactivar_y_solo_ultima_activar');
  await open('review');assert((await page.locator('#pv-next-title').innerText()).includes('Revisión comercial'));await page.getByRole('link',{name:'Ir a mi etapa',exact:true}).click();assert.equal(new URL(page.url()).hash,'#pv-stage-review-0');const blocked=page.locator('#pv-stage-review-1');assert((await blocked.innerText()).includes('Espera otra etapa'));assert((await blocked.innerText()).includes('Revisión comercial'));assert.equal(await blocked.locator('[data-pv-decision],[data-pv-upload]').count(),0);pass('siguiente_paso_y_dependencia_bloqueada_sin_acciones');
  await page.getByRole('link',{name:'Historial',exact:true}).click();assert.equal(await page.locator('#pv-review-history').evaluate(details=>details.open),true);await page.locator('#pv-review-document > summary').click();assert.equal(await page.locator('#pv-review-document').evaluate(details=>details.open),false);await page.getByRole('link',{name:'1 · Datos del documento',exact:true}).click();assert.equal(await page.locator('#pv-review-document').evaluate(details=>details.open),true);pass('enlaces_abren_documento_e_historial');
@@ -47,12 +53,46 @@ const {chromium}=require('/home/em3/.cache/codex-runtimes/codex-primary-runtime/
  await page.locator('[name="proceso[config][nombre]"]').fill('Proceso legible de laboratorio');assert.equal(await check('datos').getAttribute('data-pv-check-state'),'ok');
  await firstStage.locator('[data-pv-deps]').evaluate(select=>{select.options[0].selected=true;select.dispatchEvent(new Event('change',{bubbles:true}));});assert.equal(await check('dependencias').getAttribute('data-pv-check-state'),'attention');assert((await check('dependencias').innerText()).includes('ciclo'));
  await firstStage.locator('[data-pv-deps]').evaluate(select=>{for(const option of select.options)option.selected=false;select.dispatchEvent(new Event('change',{bubbles:true}));});assert.equal(await check('dependencias').getAttribute('data-pv-check-state'),'ok');
+ await firstStage.locator('[data-pv-evidence-mode]').selectOption('obligatoria');
  await evidenceMin.fill('21');assert.equal(await check('evidencia').getAttribute('data-pv-check-state'),'attention');await evidenceMin.fill('1');assert.equal(await check('evidencia').getAttribute('data-pv-check-state'),'ok');
  assert.equal(await check('alcance').getAttribute('data-pv-check-state'),'attention');assert((await check('alcance').innerText()).includes('Revisión manual'));pass('checklist_detecta_incompletos_y_recupera_estado');
  assert.equal(await check('responsables').getAttribute('data-pv-check-state'),'attention');assert((await check('responsables').innerText()).includes('sin acceso'));
  await page.locator('[data-pv-stage]').nth(1).locator('select[data-pv-picker="responsables"]').evaluate(select=>{for(const option of select.options)option.selected=option.value==='11';select.dispatchEvent(new Event('change',{bubbles:true}));});assert.equal(await check('responsables').getAttribute('data-pv-check-state'),'ok');
  const activeFlag=page.locator('[name="proceso[activo]"]'),saveButton=page.locator('[data-pv-save]');
  assert.equal(await saveButton.innerText(),'Guardar inactivo');await activeFlag.check();assert.equal(await saveButton.innerText(),'Guardar y activar');await activeFlag.uncheck();assert.equal(await saveButton.innerText(),'Guardar inactivo');pass('checklist_responsables_sin_permiso_y_guardado_explicito');
+ const evidenceMode=firstStage.locator('[data-pv-evidence-mode]');
+ const previewRule=firstStage.locator('[data-pv-evidence-preview-rule]');
+ const previewInstructions=firstStage.locator('[data-pv-evidence-preview-instructions]');
+ const evidenceInstructions=firstStage.locator('[data-pv-evidence-instructions]');
+ const instructions='Foto legible del soporte.\nAdjunta el folio <B> si corresponde.';
+ const evidencePayload=()=>firstStage.evaluate(stage=>[...new FormData(stage.closest('form'))].filter(([name])=>name.startsWith('proceso[config][etapas][0][evidencia]')));
+ await evidenceMode.selectOption('opcional');
+ assert(!(await evidenceMin.isVisible()));
+ assert((await previewRule.innerText()).includes('Puedes aprobar sin adjuntos'));
+ await evidenceInstructions.fill(instructions);
+ assert.equal(await previewInstructions.textContent(),instructions);
+ assert.equal(await previewInstructions.locator('b').count(),0);
+ assert.deepEqual(await evidencePayload(),[
+  ['proceso[config][etapas][0][evidencia][minimo]','0'],
+  ['proceso[config][etapas][0][evidencia][instrucciones]',instructions]
+ ]);
+ await evidenceMode.selectOption('obligatoria');
+ assert(await evidenceMin.isVisible());
+ assert.equal(await evidenceMin.getAttribute('min'),'1');
+ await evidenceMin.fill('0');
+ assert(!(await evidenceMin.evaluate(field=>field.checkValidity())));
+ await evidenceMin.fill('3');
+ assert((await previewRule.innerText()).includes('al menos 3 archivos'));
+ assert.equal((await evidencePayload())[0][1],'3');
+ for(const width of [1440,390]){
+  await page.setViewportSize({width,height:900});
+  const evidenceBlock=firstStage.locator('[data-pv-evidence-config]');
+  const box=await evidenceBlock.boundingBox();
+  assert(box.x+box.width<=width+1,'Configuración de evidencia fuera de pantalla');
+  await evidenceBlock.screenshot({path:path.join(out,'configurar-evidencia-'+width+'.png')});
+ }
+ await page.setViewportSize({width:1440,height:1000});
+ pass('evidencia_por_etapa_con_previsualizacion_y_envio');
  await open('versions','#pv-config-politica');
  const originOptions=page.locator('[name=politica_origen]'),originForm=page.locator('form').filter({has:originOptions.first()});
  // RF04 añade una política sin quitar las tres opciones existentes.

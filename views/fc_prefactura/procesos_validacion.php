@@ -21,15 +21,44 @@ foreach ($pv_procesos as $pv_proceso) {
     $pv_ultimas[$pv_codigo]=max($pv_ultimas[$pv_codigo] ?? 0,(int)($pv_proceso['version'] ?? 0));
 }
 
-$pv_stage=function(array $e, string $i) use($pf_escape,$pv_usuarios): void { $name='proceso[config][etapas]['.$i.']'; ?>
+$pv_stage=function(array $e, string $i) use($pf_escape,$pv_usuarios): void {
+    $name='proceso[config][etapas]['.$i.']';
+    $minimo=$e['evidencia']['minimo'] ?? 0;
+    $evidenciaOpcional=$minimo===0 || $minimo==='0';
+    $instrucciones=$e['evidencia']['instrucciones'] ?? '';
+    ?>
 <fieldset class="pv-stage pv-stage-editor" data-pv-stage><legend><span class="pv-step-number" data-pv-number></span> Etapa de revisión</legend><div class="pv-stage-toolbar" data-pv-stage-toolbar hidden><p data-pv-stage-summary></p><button type="button" class="pf-button pf-secondary" data-pv-toggle-stage aria-expanded="true">Resumir etapa</button></div><div data-pv-stage-fields><div class="pv-grid"><label>Código<input name="<?= $name ?>[codigo]" value="<?= $pf_escape($e['codigo'] ?? '') ?>" required maxlength="32" pattern="[A-Za-z0-9_-]+" data-pv-code placeholder="REVISION"></label><label>Nombre<input name="<?= $name ?>[nombre]" value="<?= $pf_escape($e['nombre'] ?? '') ?>" required maxlength="120" placeholder="Revisión comercial"></label></div>
 <label>Responsables <small>Marca a las personas que pueden revisar esta etapa.</small><select data-pv-picker="responsables" name="<?= $name ?>[responsables][]" multiple size="4" required><?php foreach ($pv_usuarios as $u): ?><option value="<?= $pf_escape($u['id']) ?>" data-pv-reviewer-enabled="<?= ($u['puede_revisar'] ?? false)?'1':'0' ?>" <?= in_array((string)$u['id'],array_map('strval',$e['responsables'] ?? []),true)?'selected':'' ?>><?= $pf_escape($u['nombre'].' · '.$u['grupo'].(($u['puede_revisar'] ?? false)?'':' (habilitar perfil)')) ?></option><?php endforeach; ?></select></label>
 <div class="pv-grid"><label>Regla de aprobación<select name="<?= $name ?>[regla]"><option value="uno">Aprueba uno de los responsables</option><option value="todos" <?= ($e['regla'] ?? '')==='todos'?'selected':'' ?>>Deben aprobar todos</option></select></label><div><label class="pv-check"><input type="checkbox" name="<?= $name ?>[obligatoria]" value="1" <?= ($e['obligatoria'] ?? true)?'checked':'' ?>> Obligatoria</label></div></div>
 <label>Etapas que deben terminar antes<select name="<?= $name ?>[dependencias][]" multiple size="3" data-pv-picker="dependencias" data-pv-deps><?php foreach ($e['dependencias'] ?? [] as $d): ?><option selected value="<?= $pf_escape($d) ?>"><?= $pf_escape($d) ?></option><?php endforeach; ?></select><small>Sin selección: esta etapa puede comenzar sin esperar a otra. El número de etapa es una referencia visual; solo las dependencias controlan la espera.</small></label><div class="pv-evidence-config" data-pv-evidence-config>
-<div class="pv-heading"><div><h4>Evidencia de esta etapa</h4><p>Solicita los adjuntos que el revisor debe comprobar antes de aprobar.</p></div><span class="pv-badge" data-pv-evidence-summary>Opcional</span></div>
-<div class="pv-grid"><label>¿Es necesario adjuntar evidencia?<select data-pv-evidence-mode><option value="opcional" <?= (int)($e['evidencia']['minimo'] ?? 0)===0?'selected':'' ?>>Opcional · se puede aprobar sin archivos</option><option value="obligatoria" <?= (int)($e['evidencia']['minimo'] ?? 0)>0?'selected':'' ?>>Obligatoria · exigir un mínimo</option></select></label>
-<label>Mínimo de archivos<input type="number" name="<?= $name ?>[evidencia][minimo]" value="<?= $pf_escape($e['evidencia']['minimo'] ?? 0) ?>" min="0" max="20" step="1" required data-pv-evidence-min><small>0: opcional. De 1 a 20: necesarios para aprobar esta etapa.</small></label></div>
-<label>¿Qué deben adjuntar? <span class="pv-muted">Opcional</span><textarea name="<?= $name ?>[evidencia][instrucciones]" maxlength="500" rows="2" data-pv-evidence-instructions placeholder="Por ejemplo: orden de compra y autorización recibida por correo."><?= $pf_escape($e['evidencia']['instrucciones'] ?? '') ?></textarea><small>Fotos, PDF, Word, Excel y correos. Máximo 20 archivos de 20 MB por etapa.</small></label>
+<div class="pv-heading">
+    <div><h4>Evidencia de esta etapa</h4><p>Define qué necesita el revisor para aprobar.</p></div>
+    <span class="pv-badge" data-pv-evidence-summary hidden><?= $evidenciaOpcional?'Opcional':'Obligatoria' ?></span>
+</div>
+<div class="pv-evidence-fields" data-pv-evidence-fields>
+    <div data-pv-evidence-mode-field hidden>
+        <label>Requisito de evidencia
+            <select data-pv-evidence-mode>
+                <option value="opcional" <?= $evidenciaOpcional?'selected':'' ?>>Opcional</option>
+                <option value="obligatoria" <?= !$evidenciaOpcional?'selected':'' ?>>Obligatoria para aprobar</option>
+            </select>
+        </label>
+    </div>
+    <div data-pv-evidence-min-field>
+        <label>Mínimo de archivos
+            <input type="number" name="<?= $name ?>[evidencia][minimo]" value="<?= $pf_escape($minimo) ?>" min="0" max="20" step="1" inputmode="numeric" required data-pv-evidence-min>
+        </label>
+        <p class="pv-setting-hint" data-pv-evidence-min-help>Usa 0 para evidencia opcional o indica un mínimo de 1 a 20.</p>
+    </div>
+</div>
+<label>Instrucciones para el revisor <span class="pv-muted">(opcional)</span>
+    <textarea name="<?= $name ?>[evidencia][instrucciones]" maxlength="500" rows="3" data-pv-evidence-instructions placeholder="Por ejemplo, adjunta una foto legible del soporte de la operación."><?= $pf_escape($instrucciones) ?></textarea>
+</label>
+<div class="pv-evidence-preview" data-pv-evidence-preview hidden>
+    <strong class="pv-evidence-preview-title">Así lo verá el revisor</strong>
+    <p class="pv-evidence-preview-rule" data-pv-evidence-preview-rule></p>
+    <p class="pv-evidence-preview-instructions" data-pv-evidence-preview-instructions hidden></p>
+</div>
 </div><button type="button" class="pf-button pf-danger" data-pv-remove>Quitar etapa</button></div></fieldset>
 <?php }; ?>
 <section class="pv-intro" aria-label="Cómo configurar las revisiones"><div><span class="pf-eyebrow">CONTROL CLARO, PASO A PASO</span><h2>Define el recorrido de aprobación</h2><p>Diseña las etapas, asigna personas y elige cuándo la aprobación será necesaria. Cada revisión conserva la configuración con la que inició.</p></div><ol class="pv-journey"><li><span>1</span>Diseña el proceso</li><li><span>2</span>Revisa responsables y evidencia</li><li><span>3</span>Guarda y activa</li></ol></section>

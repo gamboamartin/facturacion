@@ -86,3 +86,92 @@
 /* Los grupos de opciones conservan su anchura dentro del panel y la escala local del módulo. */
 #fc-prefactura .pv-panel fieldset{min-width:0;max-width:100%}
 #fc-prefactura .pv-panel legend{max-width:100%;font-size:1.1em;line-height:1.5;white-space:normal}
+
+#fc-prefactura .pv-evidence-config [hidden] { display: none; }
+#fc-prefactura .pv-evidence-fields {
+    display: grid;
+    gap: 16px;
+}
+#fc-prefactura .pv-evidence-fields[data-pv-evidence-required=true] {
+    grid-template-columns: minmax(0, 1fr) minmax(9rem, 14rem);
+}
+#fc-prefactura .pv-evidence-fields > div { min-width: 0; }
+#fc-prefactura .pv-evidence-fields > div > label {
+    min-width: 0;
+    margin: 8px 0;
+}
+#fc-prefactura .pv-evidence-preview,
+#fc-prefactura .pv-evidence-guide,
+#fc-prefactura .pv-inbox-step {
+    padding: 12px 14px;
+    border: 1px solid #e2d7ee;
+    border-radius: 10px;
+    background: #fff;
+    color: #49365a;
+}
+#fc-prefactura .pv-evidence-preview { border-left: 4px solid #8750c1; }
+#fc-prefactura .pv-evidence-preview-title,
+#fc-prefactura .pv-evidence-preview-rule { display: block; }
+#fc-prefactura .pv-evidence-preview-title { font-weight: 700; margin-bottom: 5px; }
+#fc-prefactura .pv-evidence-preview-rule { color: #604285; font-size: .9rem; }
+#fc-prefactura .pv-evidence-preview-instructions {
+    margin: 8px 0 0;
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
+}
+
+#fc-prefactura .pv-evidence-panel { scroll-margin-top: 110px; }
+#fc-prefactura .pv-evidence-head {
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: 12px;
+}
+#fc-prefactura .pv-evidence-head p { margin: 0; color: #5f526d; font-size: .92rem; }
+#fc-prefactura .pv-evidence-meter {
+    min-width: 7.75rem;
+    max-width: 12rem;
+    padding: 8px 12px;
+    background: #f0e8fb;
+    border-radius: 10px;
+    color: #4f2d74;
+}
+#fc-prefactura .pv-evidence-count {
+    display: block;
+    font-size: .85rem;
+    font-variant-numeric: tabular-nums;
+}
+#fc-prefactura .pv-evidence-count strong { font-size: 1.2rem; }
+#fc-prefactura .pv-evidence-meter progress {
+    display: block;
+    width: 100%;
+    height: .46rem;
+    margin-top: 6px;
+    accent-color: #7540ad;
+}
+#fc-prefactura .pv-evidence-guide { margin: 14px 0; }
+#fc-prefactura .pv-evidence-guide .pv-evidence-instructions { margin: 5px 0 0; }
+#fc-prefactura .pv-upload-footer {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 6px 14px;
+    margin-top: 10px;
+}
+#fc-prefactura .pv-upload-footer .pv-upload-status { flex: 1 1 16rem; margin: 0; }
+#fc-prefactura .pv-upload-footer .pf-button { flex-shrink: 0; margin-right: 0; }
+#fc-prefactura .pv-dropzone input[type=file] { padding: 6px; }
+#fc-prefactura .pv-dropzone input[type=file]::file-selector-button { min-height: 40px; }
+#fc-prefactura .pv-inbox-heading { margin-bottom: 16px; }
+#fc-prefactura .pv-inbox-heading h2 { margin: 0; }
+#fc-prefactura .pv-inbox-card .pv-heading { gap: 8px; }
+#fc-prefactura .pv-inbox-card .pv-heading .pv-badge { margin: 0; }
+#fc-prefactura .pv-inbox-step { margin-bottom: 12px; }
+#fc-prefactura .pv-inbox-step span { display: block; margin-top: 3px; }
+#fc-prefactura .pv-inbox-step-needed { border-color: #edd2a6; background: #fff8eb; color: #6e4919; }
+@media (max-width: 600px) {
+    #fc-prefactura .pv-evidence-fields[data-pv-evidence-required=true] { grid-template-columns: 1fr; gap: 0; }
+    #fc-prefactura .pv-evidence-head { flex-wrap: wrap; }
+    #fc-prefactura .pv-evidence-meter { width: 100%; max-width: none; }
+}

@@ -1747,14 +1747,15 @@
     {
       "id": "prefactura_evidencia_http",
       "ejecutor": "ejecutar_phpunit.py",
-      "comprobaciones_esperadas": 5,
+      "comprobaciones_esperadas": 6,
       "clase_phpunit": "prefactura_evidencia_http/EvidenciaHttpTest.php",
       "casos": [
         "testMultipartCompletoConservaArchivosSinConfiarEnTipoDelNavegador",
         "testMultipartTruncadoAnidadoOMayorAlLimiteSeRechaza",
         "testErroresDeCargaNoSeConfundenConEvidenciasIntegradas",
         "testDirectorioDebeExistirYQuedarFueraDeLaRaizPublica",
-        "testNombreDeDescargaImpideInyectarCabecerasYConservaUtf8"
+        "testNombreDeDescargaImpideInyectarCabecerasYConservaUtf8",
+        "testLimitesEfectivosRespetanTopesPHPYDeEvidencia"
       ],
       "fuentes": {
         "orm/_prefactura_evidencia_http.php": "8672fac086c2ec2eacdcc958869256da174f65e9bbf5bd5272c8088779f995a8",

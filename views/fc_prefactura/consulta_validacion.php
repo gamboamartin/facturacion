@@ -13,6 +13,16 @@ $pv_eventos=['enviada'=>'Documento enviado a revisión','decision'=>'Decisión r
 $pv_bytes=static fn(mixed $n):string => (int)$n>=1048576 ? number_format((int)$n/1048576,1).' MB' : number_format((int)$n/1024,1).' KB';
 if ($pv_detalle): $pv_sol=$pv_detalle['solicitud']; $pv_propuesta=$pv_detalle['propuesta'] ?? []; $pv_id=(int)$pv_sol['id'];
 $pv_todas_etapas=$pv_detalle['etapas'] ?? [];
+$pv_carga=$pf_config['evidencia_carga'] ?? [];
+$pv_almacen=($pv_carga['almacen_disponible'] ?? true) === true;
+$pv_limite_archivo=(int)($pv_carga['archivo_bytes'] ?? 20971520);
+$pv_limite_envio=(int)($pv_carga['lote_bytes'] ?? 52428800);
+$pv_archivos_envio=(int)($pv_carga['archivos_por_envio'] ?? 20);
+$pv_limite_visible=static function (int $bytes): string {
+    $unidad=$bytes>=1048576 ? 1048576 : ($bytes>=1024 ? 1024 : 1);
+    $sufijo=$unidad===1048576 ? 'MB' : ($unidad===1024 ? 'KB' : 'B');
+    return (floor($bytes/$unidad*10)/10).' '.$sufijo;
+};
 $pv_aprobadas=count(array_filter($pv_todas_etapas,static fn(array $etapa):bool=>($etapa['estado'] ?? '')==='aprobada'));
 $pv_mis_pendientes=[];
 foreach ($pv_todas_etapas as $pv_indice=>$pv_etapa_accion) {
@@ -22,6 +32,16 @@ foreach ($pv_todas_etapas as $pv_indice=>$pv_etapa_accion) {
 }
 $pv_etapa_siguiente=$pv_mis_pendientes ? reset($pv_mis_pendientes) : null;
 $pv_etapa_siguiente_id=$pv_mis_pendientes ? array_key_first($pv_mis_pendientes) : null;
+$pv_paso_faltantes=(int)($pv_etapa_siguiente['evidencia']['faltantes'] ?? 0);
+$pv_paso_texto=match(true) {
+    !$pv_etapa_siguiente => 'Consulta las evidencias y las decisiones registradas en cada etapa.',
+    $pv_captura_obsoleta => 'Esta versión requiere una nueva revisión. Si debe corregirse, puedes devolverla con un motivo.',
+    $pv_paso_faltantes>0 && !$pv_almacen => 'Falta evidencia y la carga no está disponible. Puedes devolver la revisión con un motivo.',
+    $pv_paso_faltantes>0 => $pv_paso_faltantes===1
+        ? 'Falta 1 archivo para aprobar tu etapa. Revisa las indicaciones antes de adjuntarlo.'
+        : 'Faltan '.$pv_paso_faltantes.' archivos para aprobar tu etapa. Revisa las indicaciones antes de adjuntarlos.',
+    default => 'Comprueba la copia y las evidencias de tu etapa para aprobar o devolver.'
+};
 $pv_modo=$pv_sol['proceso']['config']['modo'] ?? $pv_sol['proceso']['modo'] ?? '';
 $pv_modo_texto=['informativa'=>'Revisión informativa: este proceso registra decisiones. También se aplica la política general de emisión.','bloquear_timbrado'=>'La aprobación es necesaria antes de timbrar.','bloquear_creacion'=>'La aprobación es necesaria antes de crear la factura.'];
 $pv_aviso_propuesta = match ($pv_sol['estado']) {
@@ -34,7 +54,7 @@ $pv_aviso_propuesta = match ($pv_sol['estado']) {
 ?>
 <?php if ($pv_captura_obsoleta): ?><div class="ev-review-outdated" role="alert" data-fcr-outdated><strong>Esta captura requiere una nueva revisión</strong><p>La factura cambió después de esta captura o requiere actualizar su respaldo. No apruebes esta versión: solicita una nueva revisión.</p><?php if (!empty($pf_config['factura_revision_estado']['mensaje'])): ?><p><?= $pf_escape($pf_config['factura_revision_estado']['mensaje']) ?></p><?php endif; ?></div><?php endif; ?>
 <div class="pf-notice"><strong><?= $pv_propuesta ? 'Revisión de propuesta de ajuste' : (($pv_sol['tipo_documento'] ?? '') === 'factura' ? 'Revisión de la factura actual vinculada' : 'Revisión de prefactura') ?></strong><p>Solicitud <?= $pf_escape($pv_id) ?> · Estado <?= $pf_escape($pv_estado_labels[$pv_sol['estado']] ?? $pv_sol['estado']) ?> · Revisión <?= $pf_escape($pv_sol['revision']) ?></p><p><?= $pv_propuesta ? $pv_aviso_propuesta : 'La validación corresponde exclusivamente a esta copia. Cambios posteriores requieren una revisión nueva.' ?></p></div>
-<section class="pv-review-overview" aria-labelledby="pv-next-title"><div><span class="pf-eyebrow">TU SIGUIENTE PASO</span><h2 id="pv-next-title"><?= $pv_etapa_siguiente ? 'Tu etapa: '.$pf_escape($pv_etapa_siguiente['nombre'] ?? $pv_etapa_siguiente['codigo']) : 'Consulta el avance de la revisión' ?></h2><p><?= $pv_etapa_siguiente ? 'Comprueba los datos, abre los adjuntos y registra tu decisión. Puedes devolver el documento si requiere correcciones.' : 'En este momento no tienes una etapa disponible para decidir. Revisa los estados para identificar si espera otra etapa o ya terminó.' ?></p><?php if ($pv_etapa_siguiente): ?><a class="pf-button pf-primary" href="#pv-stage-review-<?= (int)$pv_etapa_siguiente_id ?>">Ir a mi etapa</a><?php endif; ?></div><div class="pv-review-progress"><strong><?= $pv_aprobadas ?> <span>/ <?= count($pv_todas_etapas) ?></span></strong><span>etapas aprobadas</span><progress value="<?= $pv_aprobadas ?>" max="<?= max(1,count($pv_todas_etapas)) ?>" aria-label="Etapas aprobadas"><?= $pv_aprobadas ?> de <?= count($pv_todas_etapas) ?></progress><small><?= count($pv_mis_pendientes) ?> <?= count($pv_mis_pendientes)===1?'disponible':'disponibles' ?> para ti</small></div></section>
+<section class="pv-review-overview" aria-labelledby="pv-next-title"><div><span class="pf-eyebrow">TU SIGUIENTE PASO</span><h2 id="pv-next-title"><?= $pv_etapa_siguiente ? 'Tu etapa: '.$pf_escape($pv_etapa_siguiente['nombre'] ?? $pv_etapa_siguiente['codigo']) : 'Consulta el avance de la revisión' ?></h2><p><?= $pf_escape($pv_paso_texto) ?></p><?php if ($pv_etapa_siguiente): ?><a class="pf-button pf-primary" href="#pv-stage-review-<?= (int)$pv_etapa_siguiente_id ?>">Ir a mi etapa</a><?php endif; ?></div><div class="pv-review-progress"><strong><?= $pv_aprobadas ?> <span>/ <?= count($pv_todas_etapas) ?></span></strong><span>etapas aprobadas</span><progress value="<?= $pv_aprobadas ?>" max="<?= max(1,count($pv_todas_etapas)) ?>" aria-label="Etapas aprobadas"><?= $pv_aprobadas ?> de <?= count($pv_todas_etapas) ?></progress><small><?= count($pv_mis_pendientes) ?> <?= count($pv_mis_pendientes)===1?'disponible':'disponibles' ?> para ti</small></div></section>
 <?php if ($pv_propuesta && $pv_sol['estado'] === 'en_revision'): ?><p class="pv-mode-note">La aprobación de la propuesta es necesaria antes de timbrar.</p>
 <?php elseif (!$pv_propuesta && isset($pv_modo_texto[$pv_modo])): ?><p class="pv-mode-note"><?= $pf_escape($pv_modo_texto[$pv_modo]) ?></p><?php endif; ?>
 <nav class="pv-quick-nav" aria-label="Revisar esta solicitud"><?php if ($pv_propuesta): ?><a href="#pv-review-proposal">Propuesta de ajuste</a><?php endif; ?><a href="#pv-review-document">1 · Datos del documento</a><a href="#pv-review-stages">2 · Evidencias y decisión</a><a href="#pv-review-history">Historial</a></nav>
@@ -75,14 +95,45 @@ $pv_minimo=max(0,(int)($pv_evidencia['minimo'] ?? 0));
 $pv_actuales=max(0,(int)($pv_evidencia['actuales'] ?? count($pv_archivos)));
 $pv_faltantes=max(0,(int)($pv_evidencia['faltantes'] ?? ($pv_minimo-$pv_actuales)));
 $pv_puede_aprobar=($pv_etapa['puede_aprobar'] ?? ($pv_faltantes===0)) && $pv_faltantes===0 && !$pv_captura_obsoleta;
+$pv_evidencia_id='pv-evidencia-'.$pv_etapa['codigo'];
+$pv_cupo_envio=max(0,min(20-$pv_actuales,$pv_archivos_envio));
+$pv_puede_gestionar=($pv_etapa['puede_resolver'] ?? false) && empty($pv_etapa['decisiones']) && $pf_permite('validar_prefactura');
+$pv_puede_adjuntar=($pv_evidencia['puede_adjuntar'] ?? false) && $pv_puede_gestionar;
+$pv_etapa_cerrada=in_array($pv_etapa['estado'] ?? '', ['aprobada','devuelta'],true);
 ?>
 <article id="pv-stage-review-<?= (int)$pv_idx ?>" class="pv-stage pv-review-stage <?= ($pv_etapa['puede_resolver'] ?? false)?'pv-review-stage-assigned':'' ?>"><div class="pv-heading"><span class="pv-badge pv-state-<?= $pf_escape($pv_etapa['estado'] ?? 'pendiente') ?>"><?= $pf_escape($pv_estado_labels[$pv_etapa['estado'] ?? 'pendiente'] ?? $pv_etapa['estado'] ?? 'Pendiente') ?></span><span class="pv-muted">Etapa <?= (int)$pv_idx+1 ?></span></div><h3><?= $pf_escape($pv_etapa['nombre'] ?? $pv_etapa['codigo']) ?></h3><p><?= ($pv_etapa['regla'] ?? '') === 'todos' ? 'Deben aprobar todos los responsables.' : 'Basta la aprobación de un responsable.' ?> <?= ($pv_etapa['obligatoria'] ?? false) ? 'Etapa obligatoria.' : 'Etapa informativa.' ?></p>
 <?php if ($pv_etapa['dependencias'] ?? []): $pv_nombres_dependencias=[]; foreach ($pv_etapa['dependencias'] as $pv_dep) { $pv_nombre_dep=$pv_dep; foreach ($pv_todas_etapas as $pv_previa) { if (($pv_previa['codigo'] ?? '')===$pv_dep) { $pv_nombre_dep=$pv_previa['nombre'] ?? $pv_dep; break; } } $pv_nombres_dependencias[]=$pv_nombre_dep; } ?><p class="pv-dependency-note"><strong>Etapas previas:</strong> <?= $pf_escape(implode(', ',$pv_nombres_dependencias)) ?></p><?php endif; ?>
-<section class="pv-evidence-panel ev-group <?= $pv_faltantes>0?'pv-evidence-needed':'' ?>" data-evidence-group aria-label="Evidencia de <?= $pf_escape($pv_etapa['nombre'] ?? $pv_etapa['codigo']) ?>">
-<div class="pv-heading"><div><h4>Adjuntos y evidencia</h4><p><?= $pv_minimo>0 ? 'Se requieren al menos '.$pv_minimo.' archivo'.($pv_minimo===1?'':'s').' para aprobar.' : 'Opcional: puedes aportar archivos que respalden la revisión.' ?></p></div><span class="pv-badge" data-pv-evidence-count><?= $pv_actuales ?><?= $pv_minimo>0?' / '.$pv_minimo:'' ?> archivos</span></div>
-<?php if (($pv_evidencia['instrucciones'] ?? '')!==''): ?><p class="pv-evidence-instructions"><strong>Qué adjuntar:</strong> <?= $pf_escape($pv_evidencia['instrucciones']) ?></p><?php endif; ?>
+<section id="<?= $pf_escape($pv_evidencia_id) ?>" class="pv-evidence-panel ev-group <?= $pv_faltantes>0 && !$pv_etapa_cerrada?'pv-evidence-needed':'' ?>" data-evidence-group tabindex="-1" aria-labelledby="<?= $pf_escape($pv_evidencia_id) ?>-titulo">
+    <div class="pv-evidence-head">
+        <div>
+            <h4 id="<?= $pf_escape($pv_evidencia_id) ?>-titulo">Evidencias de la etapa</h4>
+            <p><?= $pv_minimo>0 ? 'Obligatoria para aprobar' : 'Opcional: puedes aportar archivos de respaldo.' ?></p>
+        </div>
+        <div class="pv-evidence-meter">
+            <span class="pv-evidence-count" data-pv-evidence-count>
+                <strong><?= $pv_actuales ?></strong><?= $pv_minimo>0?' de '.$pv_minimo.' requeridos':($pv_actuales===1?' archivo guardado':' archivos guardados') ?>
+            </span>
+            <?php if ($pv_minimo>0): ?>
+                <progress value="<?= min($pv_actuales,$pv_minimo) ?>" max="<?= $pv_minimo ?>" aria-label="Archivos guardados de los requeridos"></progress>
+            <?php endif; ?>
+        </div>
+    </div>
+    <?php if (($pf_config['evidencia_retorno'] ?? '') === $pv_etapa['codigo']): ?>
+        <?php if (!empty($pf_config['error'])): ?>
+            <p class="pf-notice pf-error" role="alert"><?= $pf_escape($pf_config['error']) ?></p>
+        <?php elseif (!empty($pf_config['exito'])): ?>
+            <p class="pf-notice pf-success" role="status"><?= $pf_escape($pf_config['exito']) ?></p>
+        <?php endif; ?>
+    <?php endif; ?>
+    <?php if (($pv_evidencia['instrucciones'] ?? '')!==''): ?>
+        <div class="pv-evidence-guide"><strong>Qué debes comprobar o adjuntar</strong>
+            <p class="pv-evidence-instructions"><?= $pf_escape($pv_evidencia['instrucciones']) ?></p>
+        </div>
+    <?php endif; ?>
 <?php if ($pv_archivos): ?><div class="ev-toolbar"><label>Buscar en esta etapa<input type="search" data-evidence-search placeholder="Nombre de un archivo…" autocomplete="off"></label><p data-evidence-results role="status" aria-live="polite"><?= count($pv_archivos) ?> archivos</p></div><?php endif; ?>
-<?php if ($pv_faltantes>0): ?><p class="pv-evidence-status" role="status">Falta<?= $pv_faltantes===1?'':'n' ?> <?= $pv_faltantes ?> archivo<?= $pv_faltantes===1?'':'s' ?> para poder aprobar. Puedes devolver el documento para corrección.</p><?php endif; ?>
+<?php if ($pv_faltantes>0 && !$pv_etapa_cerrada): ?>
+    <p class="pv-evidence-status" role="status">Falta<?= $pv_faltantes===1?'':'n' ?> <?= $pv_faltantes ?> archivo<?= $pv_faltantes===1?'':'s' ?> para aprobar.</p>
+<?php endif; ?>
 <?php if (!$pv_archivos): ?><p class="pv-evidence-empty">Todavía no hay archivos adjuntos en esta etapa.</p><?php else: ?><ul class="pv-evidence-files ev-files">
 <?php foreach ($pv_archivos as $pv_archivo):
 $pv_file_name=is_string($pv_archivo['nombre'] ?? null)?$pv_archivo['nombre']:'Archivo adjunto';
@@ -93,13 +144,34 @@ $pv_file_view=$pf_url('consulta_validacion',$pv_id,['evidencia_id'=>(int)$pv_arc
 $pv_file_origin=($pv_sol['tipo_documento'] ?? '')==='factura'?'factura':'prefactura';
 $pv_file_meta=$pv_bytes($pv_archivo['tamano'] ?? 0).' · '.($pv_etapa['nombre'] ?? $pv_etapa['codigo']).' · '.($pv_archivo['fecha_alta'] ?? '');
 ?><li class="ev-file" data-evidence-card data-evidence-source="<?= $pf_escape($pv_file_origin) ?>" data-evidence-search-text="<?= $pf_escape($pv_file_name) ?>"><div class="pv-file-icon ev-file-icon" aria-hidden="true"><?= $pf_escape(strtoupper(pathinfo($pv_file_name,PATHINFO_EXTENSION)) ?: 'DOC') ?></div><div class="pv-file-info ev-file-main"><a href="<?= $pf_escape($pv_file_download) ?>" class="pv-file-download ev-file-title"><?= $pf_escape($pv_file_name) ?></a><small class="ev-file-meta"><?= $pf_escape($pv_file_meta) ?></small><span class="ev-origin"><?= $pv_file_origin==='factura'?'Factura':'Prefactura' ?> · Revisión <?= $pv_id ?></span><div class="ev-file-actions"><?php if ($pv_file_preview): ?><a href="<?= $pf_escape($pv_file_view) ?>" target="_blank" rel="noopener noreferrer" class="ev-button ev-button-primary" data-evidence-open data-evidence-preview-url="<?= $pf_escape($pv_file_view) ?>" data-evidence-download-url="<?= $pf_escape($pv_file_download) ?>" data-evidence-name="<?= $pf_escape($pv_file_name) ?>" data-evidence-mime="<?= $pf_escape($pv_file_mime) ?>" data-evidence-meta="<?= $pf_escape($pv_file_meta) ?>">Ver evidencia</a><?php endif; ?><a class="ev-button" href="<?= $pf_escape($pv_file_download) ?>">Descargar</a></div><?php if (!$pv_file_preview): ?><p class="ev-file-hint">Descarga este formato para verlo en tu equipo.</p><?php endif; ?></div>
-<?php if (($pv_archivo['puede_retirar'] ?? false) && $pf_permite('validar_prefactura')): ?><form method="post" action="<?= $pf_escape($pf_url('validar_prefactura')) ?>" data-pv-submit data-pv-confirm="¿Retirar este adjunto de la evidencia activa? La operación quedará en el historial."><input type="hidden" name="csrf" value="<?= $pf_csrf ?>"><input type="hidden" name="op" value="retirar_evidencia"><input type="hidden" name="solicitud_id" value="<?= $pv_id ?>"><input type="hidden" name="revision_solicitud" value="<?= $pf_escape($pv_sol['revision']) ?>"><input type="hidden" name="evidencia_id" value="<?= (int)$pv_archivo['id'] ?>"><button class="pf-button pf-secondary" aria-label="Retirar <?= $pf_escape($pv_archivo['nombre'] ?? 'adjunto') ?>">Retirar</button></form><?php endif; ?></li><?php endforeach; ?></ul><p class="ev-no-results" data-evidence-no-results hidden>No hay archivos con ese nombre en esta etapa.</p><?php endif; ?>
-<?php if (($pv_evidencia['puede_adjuntar'] ?? false) && $pf_permite('validar_prefactura')): ?>
-<form method="post" enctype="multipart/form-data" action="<?= $pf_escape($pf_url('validar_prefactura')) ?>" data-pv-submit data-pv-upload data-pv-files-available="<?= max(0,20-$pv_actuales) ?>">
+<?php if (($pv_archivo['puede_retirar'] ?? false) && $pf_permite('validar_prefactura')): ?><form method="post" action="<?= $pf_escape($pf_url('validar_prefactura')) ?>" data-pv-submit data-pv-confirm="¿Retirar este adjunto de la evidencia activa? La operación quedará en el historial."><input type="hidden" name="csrf" value="<?= $pf_csrf ?>"><input type="hidden" name="op" value="retirar_evidencia"><input type="hidden" name="solicitud_id" value="<?= $pv_id ?>"><input type="hidden" name="revision_solicitud" value="<?= $pf_escape($pv_sol['revision']) ?>"><input type="hidden" name="evidencia_id" value="<?= (int)$pv_archivo['id'] ?>"><input type="hidden" name="etapa" value="<?= $pf_escape($pv_etapa['codigo']) ?>"><button class="pf-button pf-secondary" aria-label="Retirar <?= $pf_escape($pv_archivo['nombre'] ?? 'adjunto') ?>">Retirar</button></form><?php endif; ?></li><?php endforeach; ?></ul><p class="ev-no-results" data-evidence-no-results hidden>No hay archivos con ese nombre en esta etapa.</p><?php endif; ?>
+<?php if ($pv_puede_adjuntar && $pv_almacen && $pv_cupo_envio>0 && $pv_limite_archivo>0 && $pv_limite_envio>0): ?>
+<form method="post" enctype="multipart/form-data" action="<?= $pf_escape($pf_url('validar_prefactura')) ?>" data-pv-submit data-pv-upload
+    data-pv-files-available="<?= $pv_cupo_envio ?>" data-pv-file-bytes="<?= $pv_limite_archivo ?>" data-pv-batch-bytes="<?= $pv_limite_envio ?>">
 <input type="hidden" name="csrf" value="<?= $pf_csrf ?>"><input type="hidden" name="op" value="adjuntar_evidencias"><input type="hidden" name="solicitud_id" value="<?= $pv_id ?>"><input type="hidden" name="revision_solicitud" value="<?= $pf_escape($pv_sol['revision']) ?>"><input type="hidden" name="etapa" value="<?= $pf_escape($pv_etapa['codigo']) ?>">
-<div class="pv-dropzone" data-pv-dropzone><label>Agregar archivos<input type="file" name="evidencias[]" multiple required accept=".jpg,.jpeg,.png,.webp,.pdf,.doc,.docx,.xls,.xlsx,.eml,.msg" data-pv-files></label><p>Arrastra aquí tus archivos o selecciónalos desde tu equipo.</p><small>Fotos, PDF, Word, Excel y correos · máximo 20 MB por archivo y 50 MB por envío. Los adjuntos se conservan con esta revisión.</small></div>
-<p class="pv-upload-status" data-pv-upload-status role="status" aria-live="polite">Selecciona uno o varios archivos para adjuntar.</p><ul class="pv-evidence-files pv-files-selected" data-pv-selected-files></ul><button class="pf-button pf-secondary" data-pv-upload-button>Adjuntar archivos</button></form>
-<?php elseif ($pv_archivos && ($pv_etapa['decisiones'] ?? [])): ?><small>La evidencia queda protegida después de registrar una decisión.</small><?php endif; ?></section>
+<div class="pv-dropzone" data-pv-dropzone>
+    <label>Selecciona o arrastra archivos
+        <input type="file" name="evidencias[]" multiple required accept=".jpg,.jpeg,.png,.webp,.pdf,.doc,.docx,.xls,.xlsx,.eml,.msg"
+            aria-describedby="<?= $pf_escape($pv_evidencia_id) ?>-limites" data-pv-files>
+    </label>
+    <small id="<?= $pf_escape($pv_evidencia_id) ?>-limites">
+        Fotos, PDF, Word, Excel y correos. Hasta <?= $pf_escape($pv_limite_visible($pv_limite_archivo)) ?> por archivo y
+        <?= $pf_escape($pv_limite_visible($pv_limite_envio)) ?> por envío (<?= $pv_cupo_envio ?> <?= $pv_cupo_envio===1?'archivo':'archivos' ?>).
+    </small>
+</div>
+<ul class="pv-evidence-files pv-files-selected" data-pv-selected-files></ul>
+<div class="pv-upload-footer">
+    <p class="pv-upload-status" data-pv-upload-status role="status">Selecciona uno o varios archivos para adjuntar.</p>
+    <button class="pf-button pf-primary" data-pv-upload-button>Adjuntar archivos</button>
+</div>
+</form>
+<?php elseif ($pv_puede_gestionar && $pv_actuales>=20): ?>
+    <p class="pv-evidence-status">La etapa ya tiene el máximo de 20 archivos. Retira un archivo si necesitas reemplazarlo.</p>
+<?php elseif ($pv_puede_gestionar && (!$pv_almacen || $pv_archivos_envio<1 || $pv_limite_archivo<1 || $pv_limite_envio<1)): ?>
+    <p class="pv-evidence-status">La carga de archivos no está disponible. Contacta a la persona administradora.</p>
+<?php elseif ($pv_archivos && ($pv_etapa['decisiones'] ?? [])): ?>
+    <small>Los archivos de una etapa con decisión registrada quedan protegidos.</small>
+<?php endif; ?></section>
 <?php foreach ($pv_etapa['decisiones'] ?? [] as $pv_dec): ?><blockquote><?= $pf_escape($pv_decisiones[$pv_dec['decision'] ?? ''] ?? $pv_dec['decision'] ?? '') ?> · <?= $pf_escape($pv_dec['usuario_nombre'] ?? $pv_dec['usuario_id'] ?? '') ?><p><?= $pf_escape($pv_dec['observacion'] ?? $pv_dec['observaciones'] ?? '') ?></p></blockquote><?php endforeach; ?>
 <?php if (($pv_detalle['permisos']['resolver'] ?? false) && ($pv_etapa['puede_resolver'] ?? false) && $pf_permite('validar_prefactura')): ?>
 <form class="pv-decision-panel" method="post" action="<?= $pf_escape($pf_url('validar_prefactura')) ?>" data-pv-submit data-pv-decision data-pv-confirm="¿Registrar esta decisión para la versión que acabas de revisar?">

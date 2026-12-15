@@ -24,6 +24,36 @@ await page.evaluate(()=>{const dt=new DataTransfer();dt.items.add(new File(['ima
 await open('missing');const big=page.locator('[data-pv-upload]');await big.locator('[data-pv-files]').setInputFiles({name:'demasiado.pdf',mimeType:'application/pdf',buffer:Buffer.alloc(20*1024*1024+1)});assert((await big.locator('[data-pv-upload-status]').innerText()).includes('20 MB'));assert.equal(await big.locator('[data-pv-files]').evaluate(i=>i.files.length),0);pass('limite_veinte_mb_por_archivo');
 await big.locator('[data-pv-files]').setInputFiles([{name:'uno.pdf',mimeType:'application/pdf',buffer:Buffer.alloc(20*1024*1024)},{name:'dos.pdf',mimeType:'application/pdf',buffer:Buffer.alloc(20*1024*1024)}]);await big.locator('[data-pv-files]').setInputFiles({name:'tres.pdf',mimeType:'application/pdf',buffer:Buffer.alloc(11*1024*1024)});assert((await big.locator('[data-pv-upload-status]').innerText()).includes('50 MB'));assert.equal(await big.locator('[data-pv-files]').evaluate(i=>i.files.length),2);pass('limite_cincuenta_mb_por_envio');
 await big.evaluate(f=>f.addEventListener('submit',e=>e.preventDefault(),{once:true}));await big.locator('[data-pv-upload-button]').click();assert.equal(await big.getAttribute('aria-busy'),'true');assert.equal(await big.locator('[data-pv-upload-button]').innerText(),'Adjuntando…');pass('estado_envio_y_doble_click_protegido');
+await open('limits');
+const limited = page.locator('[data-pv-upload]');
+assert((await limited.innerText()).includes('2 MB por archivo'));
+assert((await limited.innerText()).includes('7.9 MB por envío'));
+const limitedFiles = limited.locator('[data-pv-files]');
+await limitedFiles.setInputFiles({name:'foto-grande.png',mimeType:'image/png',buffer:Buffer.alloc(2*1048576+1)});
+assert.equal(await limitedFiles.evaluate(input=>input.files.length),0);
+assert((await limited.locator('[data-pv-upload-status]').innerText()).includes('2 MB'));
+await limitedFiles.setInputFiles([{name:'medicion.png',mimeType:'image/png',buffer:Buffer.from('Imagen ficticia')},
+{name:'operacion.webp',mimeType:'image/webp',buffer:Buffer.from('Imagen ficticia')}]);
+assert.equal(await limitedFiles.evaluate(input=>input.files.length),2);
+assert.equal(await page.locator('[name=decision] option[value=aprobar]').evaluate(option=>option.disabled),true);
+assert.match((await limited.locator('[data-pv-upload-status]').innerText()),/Aún no se han guardado/);
+await open('limits');
+await limitedFiles.setInputFiles([
+  ...Array.from({length:4}, (_,i)=>({name:'medicion-'+i+'.png',mimeType:'image/png',buffer:Buffer.alloc(2*1048576)})),
+  {name:'soporte-pequeno.jpg',mimeType:'image/jpeg',buffer:Buffer.from('Imagen ficticia')}
+]);
+assert.deepEqual(await limitedFiles.evaluate(input=>[...input.files].map(file=>file.name)),
+  ['medicion-0.png','medicion-1.png','medicion-2.png','soporte-pequeno.jpg']);
+pass('limites_del_entorno_y_fotos_no_confirmadas');
+await open('unavailable');
+assert.equal(await page.locator('[data-pv-upload]').count(),0);
+assert((await page.locator('#pv-evidencia-COMERCIAL').innerText()).includes('La carga de archivos no está disponible'));
+assert.equal(await page.locator('[name=decision] option[value=devolver]').evaluate(option=>option.disabled),false);
+pass('almacen_no_disponible_con_devolucion');
+await open('returned');
+assert.equal(await page.getByText('Adjunto guardado.',{exact:true}).count(),1);
+assert.equal(await page.locator('#pv-evidencia-COMERCIAL').getByText('Adjunto guardado.',{exact:true}).count(),1);
+pass('confirmacion_visible_en_etapa');
 await open('ready');assert.equal(await page.locator('[name=decision] option[value=aprobar]').evaluate(o=>o.disabled),false);assert.equal(await page.locator('a.pv-file-download').count(),2);const url=new URL(await page.locator('a.pv-file-download').first().getAttribute('href'),'http://evidencia.test');assert.equal(url.searchParams.get('accion'),'consulta_validacion');assert.equal(url.searchParams.get('registro_id'),'8');assert.equal(url.searchParams.get('evidencia_id'),'51');assert.equal(await page.locator('form input[value=retirar_evidencia]').count(),1);pass('evidencia_completa_descarga_y_retiro_autorizado');
 await page.screenshot({path:path.join(out,'revision-desktop.png'),fullPage:true});
 await open('readonly');assert.equal(await page.locator('form[data-pv-upload],form[data-pv-decision],form input[value=retirar_evidencia]').count(),0);assert.equal(await page.locator('a.pv-file-download').count(),2);pass('consulta_sin_permisos_no_subir_retirar_decidir');

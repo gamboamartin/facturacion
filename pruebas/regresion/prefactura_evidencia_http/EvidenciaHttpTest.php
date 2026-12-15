@@ -28,4 +28,20 @@ final class EvidenciaHttpTest extends TestCase
     {
         $v=Http::disposicion("evidencia ñ.pdf\r\nX-Test: si");self::assertStringNotContainsString("\r",$v);self::assertStringNotContainsString("\n",$v);self::assertStringStartsWith('attachment;',$v);self::assertStringContainsString('filename*=UTF-8\'\'evidencia%20%C3%B1.pdf',$v);
     }
+
+    public function testLimitesEfectivosRespetanTopesPHPYDeEvidencia(): void
+    {
+        require_once RAIZ_REPOSITORIO_PRUEBAS.'/orm/_prefactura_evidencia_archivo.php';
+        $mib = 1048576;
+        self::assertSame(['archivo_bytes'=>2*$mib, 'lote_bytes'=>8*$mib-65536, 'archivos_por_envio'=>20],
+            Http::limites_carga(2*$mib, 8*$mib, 20));
+        self::assertSame(['archivo_bytes'=>2*$mib, 'lote_bytes'=>4*$mib, 'archivos_por_envio'=>2],
+            Http::limites_carga(2*$mib, 8*$mib, 2));
+        self::assertSame(['archivo_bytes'=>$mib-65536, 'lote_bytes'=>$mib-65536, 'archivos_por_envio'=>20],
+            Http::limites_carga(8*$mib, $mib, 20));
+        self::assertSame(['archivo_bytes'=>20*$mib, 'lote_bytes'=>50*$mib, 'archivos_por_envio'=>20],
+            Http::limites_carga(0, 0, 80));
+        self::assertSame(['archivo_bytes'=>0, 'lote_bytes'=>0, 'archivos_por_envio'=>0], Http::limites_carga(2*$mib, 8*$mib, 0));
+        self::assertSame(['archivo_bytes'=>0, 'lote_bytes'=>0, 'archivos_por_envio'=>0], Http::limites_carga(2*$mib, 1024, 20));
+    }
 }

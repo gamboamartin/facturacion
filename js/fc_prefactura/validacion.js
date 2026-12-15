@@ -62,9 +62,47 @@ if(editor){
   if(!text){text=document.createElement('span');text.dataset.pvCheckMessage='';item.append(text);}
   text.textContent=message;
  };
+ const validEvidenceMinimum=(input)=>{
+  const count=Number(input.value);
+  return /^(0|[1-9]\d*)$/.test(input.value)&&count>=Number(input.min)&&count<=Number(input.max);
+ };
+ const updateEvidencePreview=(group)=>{
+  const input=group.querySelector('[data-pv-evidence-min]');
+  const count=Number(input.value);
+  const required=group.querySelector('[data-pv-evidence-mode]').value==='obligatoria';
+  const valid=validEvidenceMinimum(input);
+  const amount=count+' archivo'+(count===1?'':'s');
+  const instructions=group.querySelector('[data-pv-evidence-instructions]').value.trim();
+  const summary=group.querySelector('[data-pv-evidence-summary]');
+  const previewInstructions=group.querySelector('[data-pv-evidence-preview-instructions]');
+  summary.textContent=required?(valid?'Mínimo '+amount:'Mínimo pendiente'):'Opcional';
+  group.querySelector('[data-pv-evidence-preview-rule]').textContent=required
+   ?(valid?'Adjunta al menos '+amount+' para poder aprobar.':'Define cuántos archivos se necesitan para aprobar.')
+   :'Puedes aprobar sin adjuntos. Si tienes respaldo, puedes adjuntarlo.';
+  previewInstructions.textContent=instructions;
+  previewInstructions.hidden=!instructions;
+  const label=required?(valid?'mínimo '+amount:'mínimo pendiente'):'evidencia opcional';
+  return {valid,label,orderLabel:required&&valid?amount:label};
+ };
+ const updateEvidence=(group)=>{
+  const input=group.querySelector('[data-pv-evidence-min]');
+  const required=group.querySelector('[data-pv-evidence-mode]').value==='obligatoria';
+  group.querySelector('[data-pv-evidence-fields]').dataset.pvEvidenceRequired=String(required);
+  input.min=required?'1':'0';
+  input.readOnly=!required;
+  group.querySelector('[data-pv-evidence-min-field]').hidden=!required;
+  group.querySelector('[data-pv-evidence-min-help]').textContent='Indica un mínimo entero de 1 a 20 archivos.';
+  group.querySelector('[data-pv-evidence-mode-field]').hidden=false;
+  group.querySelector('[data-pv-evidence-summary]').hidden=false;
+  group.querySelector('[data-pv-evidence-preview]').hidden=false;
+  const state=updateEvidencePreview(group);
+  input.setCustomValidity(state.valid?'':'Indica un mínimo entero de 1 a 20 archivos.');
+  return state;
+ };
  const update=()=>{
   const rows=[...stages.querySelectorAll('[data-pv-stage]')], codes=rows.map(r=>r.querySelector('[data-pv-code]').value.trim());
   let error='';const dependencies=new Map(), requirements=[];
+  let evidenceValid=rows.length>0;
   rows.forEach((row,i)=>{
    row.querySelector('[data-pv-number]').textContent=String(i+1);
    row.querySelectorAll('[name]').forEach(el=>{el.name=el.name.replace(/\[etapas\]\[[^\]]+\]/,'[etapas]['+i+']');});
@@ -77,10 +115,11 @@ if(editor){
    if(toolbar)toolbar.hidden=false;
    if(fields&&toggle){fields.id='pv-stage-fields-'+i;toggle.setAttribute('aria-controls',fields.id);collapseStage(row,row.dataset.pvCollapsed==='1');}
 
-   const minimum=row.querySelector('[data-pv-evidence-min]'), mode=row.querySelector('[data-pv-evidence-mode]'), summary=row.querySelector('[data-pv-evidence-summary]');
-   if(minimum&&mode){const n=Number(minimum.value);mode.value=n>0?'obligatoria':'opcional';minimum.setCustomValidity(!Number.isInteger(n)||n<0||n>20?'Indica un mínimo de 0 a 20 archivos.':'');summary.textContent=n>0?'Mínimo '+n+' archivo'+(n===1?'':'s'):'Evidencia opcional';requirements.push((codes[i]||'Etapa '+(i+1))+': '+(n>0?n+' archivo'+(n===1?'':'s'):'evidencia opcional'));}
+   const evidence=updateEvidence(row.querySelector('[data-pv-evidence-config]'));
+   evidenceValid=evidenceValid&&evidence.valid;
+   requirements.push((codes[i]||'Etapa '+(i+1))+': '+evidence.orderLabel);
    const stageSummary=row.querySelector('[data-pv-stage-summary]');
-   if(stageSummary){const name=row.querySelector('input[name$="[nombre]"]').value.trim()||codes[i]||'Etapa '+(i+1),responsables=row.querySelector('select[data-pv-picker="responsables"]').selectedOptions.length,deps=dependencies.get(codes[i])||[];stageSummary.textContent=name+' · '+responsables+' responsable'+(responsables===1?'':'s')+' · '+(Number(minimum?.value)>0?'mínimo '+minimum.value+' archivo'+(Number(minimum.value)===1?'':'s'):'evidencia opcional')+' · '+(deps.length?'espera '+deps.slice(0,2).join(', ')+(deps.length>2?' y '+(deps.length-2)+' más':''):'sin dependencias');}
+   if(stageSummary){const name=row.querySelector('input[name$="[nombre]"]').value.trim()||codes[i]||'Etapa '+(i+1),responsables=row.querySelector('select[data-pv-picker="responsables"]').selectedOptions.length,deps=dependencies.get(codes[i])||[];stageSummary.textContent=name+' · '+responsables+' responsable'+(responsables===1?'':'s')+' · '+evidence.label+' · '+(deps.length?'espera '+deps.slice(0,2).join(', ')+(deps.length>2?' y '+(deps.length-2)+' más':''):'sin dependencias');}
   });
   if(toggleAll){const allCollapsed=rows.length>0&&rows.every(row=>row.dataset.pvCollapsed==='1');toggleAll.textContent=allCollapsed?'Expandir etapas':'Resumir etapas';toggleAll.setAttribute('aria-expanded',allCollapsed?'false':'true');toggleAll.disabled=!rows.length;}
   editor.querySelector('[data-pv-count]').value=String(rows.length);
@@ -107,10 +146,7 @@ if(editor){
    const enabled=assigned&&reviewers.every(options=>options.every(option=>option.dataset.pvReviewerEnabled==='1'));
    setCheck('responsables',enabled,enabled?'Los responsables seleccionados tienen acceso de revisión.':assigned?'Hay responsables sin acceso de revisión comprobado. Guarda inactivo y revisa sus perfiles.':'Selecciona responsables en cada etapa.');
    setCheck('dependencias',!error,error||'Las dependencias no presentan ciclos ni etapas inexistentes.');
-   const evidence=rows.length>0&&rows.every(row=>{
-    const input=row.querySelector('[data-pv-evidence-min]');return input?.value.trim()!==''&&Number.isInteger(Number(input.value))&&Number(input.value)>=0&&Number(input.value)<=20;
-   });
-   setCheck('evidencia',evidence,evidence?'Los mínimos están entre 0 y 20 archivos.':'Indica un mínimo entero de 0 a 20 archivos en cada etapa.');
+   setCheck('evidencia',evidenceValid,evidenceValid?'Los requisitos de evidencia están listos.':'Indica de 1 a 20 archivos en cada etapa que exija evidencia.');
    setCheck('alcance',false,'Revisión manual: confirma modalidad, empresa, importes, prioridad y autovalidación antes de activar.');
   }
   const save=editor.querySelector('[data-pv-save]');
@@ -121,23 +157,117 @@ if(editor){
  let invalidFocusPending=false;
  editor.addEventListener('invalid',event=>{const row=event.target.closest('[data-pv-stage]');if(!row)return;collapseStage(row,false);update();if(!invalidFocusPending){invalidFocusPending=true;const field=event.target;requestAnimationFrame(()=>{field.focus();invalidFocusPending=false;});}},true);
  stages.addEventListener('click',event=>{const toggle=event.target.closest('[data-pv-toggle-stage]');if(toggle){const row=toggle.closest('[data-pv-stage]');collapseStage(row,row.dataset.pvCollapsed!=='1');update();return;}const remove=event.target.closest('[data-pv-remove]');if(remove){remove.closest('[data-pv-stage]').remove();update();}});
- stages.addEventListener('change',event=>{const mode=event.target.closest('[data-pv-evidence-mode]');if(mode){const input=mode.closest('[data-pv-evidence-config]').querySelector('[data-pv-evidence-min]');input.value=mode.value==='opcional'?'0':String(Math.max(1,Number(input.value)||1));}update();});
+ stages.addEventListener('change',event=>{
+  const mode=event.target.closest('[data-pv-evidence-mode]');
+  if(mode){
+   const input=mode.closest('[data-pv-evidence-config]').querySelector('[data-pv-evidence-min]');
+   input.value=mode.value==='opcional'?'0':'1';
+  }
+  update();
+ });
  editor.addEventListener('change',event=>{if(!stages.contains(event.target))update();});
  editor.addEventListener('input',event=>{if(!stages.contains(event.target))update();});
- stages.addEventListener('input',event=>{if(event.target.closest('[data-pv-picker-box]')||event.target.matches('[data-pv-evidence-mode]'))return;update();});update();
+ stages.addEventListener('input',event=>{
+  if(event.target.closest('[data-pv-picker-box]')||event.target.matches('[data-pv-evidence-mode]'))return;
+  if(event.target.matches('[data-pv-evidence-instructions]')){
+   updateEvidencePreview(event.target.closest('[data-pv-evidence-config]'));
+   return;
+  }
+  update();
+ });update();
  editor.addEventListener('submit',event=>{update();if(editor.dataset.pvInvalid){event.preventDefault();preview.setAttribute('tabindex','-1');preview.focus();}});
 }
-const formatBytes=n=>n>=1048576?(n/1048576).toFixed(1)+' MB':(n/1024).toFixed(1)+' KB';
-root.querySelectorAll('[data-pv-upload]').forEach(form=>{
- const input=form.querySelector('[data-pv-files]'), zone=form.querySelector('[data-pv-dropzone]'), list=form.querySelector('[data-pv-selected-files]'), status=form.querySelector('[data-pv-upload-status]'), button=form.querySelector('[data-pv-upload-button]');
- const available=Number(form.dataset.pvFilesAvailable), maxBytes=20*1024*1024, allowed=/\.(jpe?g|png|webp|pdf|docx?|xlsx?|eml|msg)$/i;let files=[];
- const sync=()=>{const data=new DataTransfer();files.forEach(f=>data.items.add(f));input.files=data.files;list.replaceChildren();files.forEach((file,i)=>{const li=document.createElement('li'),info=document.createElement('span'),remove=document.createElement('button');info.className='pv-file-info';info.textContent=file.name+' · '+formatBytes(file.size);remove.type='button';remove.className='pf-button pf-secondary';remove.textContent='Quitar';remove.setAttribute('aria-label','Quitar '+file.name+' de la selección');remove.addEventListener('click',()=>{files.splice(i,1);sync();});li.append(info,remove);list.append(li);});status.textContent=files.length?files.length+' archivo'+(files.length===1?' listo':'s listos')+' para adjuntar. Aún no se han guardado.':'Selecciona uno o varios archivos para adjuntar.';input.setCustomValidity('');button.disabled=!files.length;};
- const add=incoming=>{let rejected=[];for(const file of incoming){if(!allowed.test(file.name)){rejected.push(file.name+': formato no permitido');continue;}if(file.size<1||file.size>maxBytes){rejected.push(file.name+': debe pesar entre 1 byte y 20 MB');continue;}if(files.some(f=>f.name===file.name&&f.size===file.size&&f.lastModified===file.lastModified))continue;if(files.reduce((n,f)=>n+f.size,0)+file.size>50*1024*1024){rejected.push('La selección supera los 50 MB por envío; adjunta estos archivos y continúa con otro envío');continue;}if(files.length>=available){rejected.push('Puedes añadir '+available+' archivo'+(available===1?'':'s')+' más en esta etapa');continue;}files.push(file);}sync();if(rejected.length){status.textContent=rejected.join('. ')+'. Los archivos válidos siguen en la selección.';status.classList.add('pv-upload-error');}else status.classList.remove('pv-upload-error');};
- input.addEventListener('change',()=>add([...input.files]));
- for(const name of ['dragenter','dragover'])zone.addEventListener(name,event=>{event.preventDefault();zone.classList.add('pv-dragging');});
- for(const name of ['dragleave','drop'])zone.addEventListener(name,event=>{event.preventDefault();zone.classList.remove('pv-dragging');});
- zone.addEventListener('drop',event=>add([...event.dataTransfer.files]));
- form.addEventListener('submit',event=>{if(!files.length){event.preventDefault();input.focus();status.textContent='Selecciona al menos un archivo válido.';}});sync();
+const formatBytes = bytes => {
+ const unit = bytes >= 1048576 ? 1048576 : bytes >= 1024 ? 1024 : 1;
+ const label = unit === 1048576 ? 'MB' : unit === 1024 ? 'KB' : 'B';
+ return Math.floor(bytes / unit * 10) / 10 + ' ' + label;
+};
+root.querySelectorAll('[data-pv-upload]').forEach(form => {
+ const input = form.querySelector('[data-pv-files]');
+ const zone = form.querySelector('[data-pv-dropzone]');
+ const list = form.querySelector('[data-pv-selected-files]');
+ const status = form.querySelector('[data-pv-upload-status]');
+ const button = form.querySelector('[data-pv-upload-button]');
+ const available = Number(form.dataset.pvFilesAvailable);
+ const maxFileBytes = Number(form.dataset.pvFileBytes);
+ const maxBatchBytes = Number(form.dataset.pvBatchBytes);
+ const allowed = /\.(jpe?g|png|webp|pdf|docx?|xlsx?|eml|msg)$/i;
+ let files = [];
+
+ const sync = (rejected = []) => {
+  const transfer = new DataTransfer();
+  files.forEach(file => transfer.items.add(file));
+  input.files = transfer.files;
+  list.replaceChildren();
+  files.forEach((file, index) => {
+   const row = document.createElement('li');
+   const info = document.createElement('span');
+   const remove = document.createElement('button');
+   info.className = 'pv-file-info';
+   info.textContent = file.name + ' · ' + formatBytes(file.size);
+   remove.type = 'button';
+   remove.className = 'pf-button pf-secondary';
+   remove.textContent = 'Quitar';
+   remove.setAttribute('aria-label', 'Quitar ' + file.name + ' de la selección');
+   remove.addEventListener('click', () => {
+    files.splice(index, 1);
+    sync();
+    (list.querySelector('button') || input).focus();
+   });
+   row.append(info, remove);
+   list.append(row);
+  });
+  const selected = files.length
+   ? files.length + (files.length === 1 ? ' archivo listo' : ' archivos listos') + ' para adjuntar. Aún no se han guardado.'
+   : 'Selecciona uno o varios archivos para adjuntar.';
+  status.textContent = [...rejected.map(reason => reason + '.'), selected].join(' ');
+  status.classList.toggle('pv-upload-error', rejected.length > 0);
+  button.disabled = !files.length;
+ };
+ const add = incoming => {
+  const rejected = [];
+  let size = files.reduce((total, file) => total + file.size, 0);
+  for (const file of incoming) {
+   if (!allowed.test(file.name)) {
+    rejected.push(file.name + ' · formato no permitido');
+   } else if (file.size < 1 || file.size > maxFileBytes) {
+    rejected.push(file.name + ' · tamaño permitido de 1 B a ' + formatBytes(maxFileBytes));
+   } else if (files.some(current => current.name === file.name && current.size === file.size && current.lastModified === file.lastModified)) {
+    continue;
+   } else if (files.length >= available) {
+    rejected.push('Envía hasta ' + available + (available === 1 ? ' archivo' : ' archivos') + ' a la vez');
+    break;
+   } else if (size + file.size > maxBatchBytes) {
+    rejected.push(file.name + ' · supera los ' + formatBytes(maxBatchBytes) + ' permitidos por envío');
+   } else {
+    files.push(file);
+    size += file.size;
+   }
+  }
+  sync(rejected);
+ };
+ input.addEventListener('change', () => add([...input.files]));
+ for (const name of ['dragenter','dragover']) {
+  zone.addEventListener(name, event => {
+   event.preventDefault();
+   zone.classList.add('pv-dragging');
+  });
+ }
+ zone.addEventListener('dragleave', event => {
+  if (!zone.contains(event.relatedTarget)) zone.classList.remove('pv-dragging');
+ });
+ zone.addEventListener('drop', event => {
+  event.preventDefault();
+  zone.classList.remove('pv-dragging');
+  add([...event.dataTransfer.files]);
+ });
+ form.addEventListener('submit', event => {
+  if (!files.length) {
+   event.preventDefault();
+   input.focus();
+  }
+ });
+ sync();
 });
 root.querySelectorAll('[data-pv-decision]').forEach(form=>{
  const select=form.querySelector('[name=decision]'), comment=form.querySelector('[name=observaciones]');

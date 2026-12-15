@@ -11,6 +11,7 @@ namespace gamboamartin\facturacion\models {
   public function __construct(\PDO $link,int $usuario){}
   public static function usuario_sesion():int{return 11;}
   public function exigir(string $accion):void{if(!in_array($accion,self::$permitidas,true))throw new \RuntimeException('No tienes permiso para esta acción.',403);}
+  public function permisos_factura():array{return [];}
  }
  final class fc_prefactura {
   public static array $permisos=['mis_validaciones'=>true];
@@ -19,9 +20,11 @@ namespace gamboamartin\facturacion\models {
  final class _prefactura_validacion {
   public static array $llamadas=[];
   public static array $envios=[];
+  public static array $detalle=[];
   public function __construct(\PDO $link,int $usuario,?\Closure $almacen=null){}
   public function pendientes(array $filtros=[]):array{self::$llamadas[]=$filtros;return ['registros'=>[],'total'=>0];}
   public function enviar(int $id,int $revision):array{self::$envios[]=[$id,$revision];return ['solicitud'=>['id'=>91]];}
+  public function detalle(int $id):array{return self::$detalle;}
  }
  final class _factura_revision {
   public static bool $habilitado=true;
@@ -45,6 +48,8 @@ namespace gamboamartin\facturacion\models {
 }
 namespace {
  require $argv[1].'/controllers/controlador_fc_prefactura.php';
+ require $argv[1].'/orm/_prefactura_evidencia_http.php';
+ require $argv[1].'/orm/_prefactura_evidencia_archivo.php';
  use gamboamartin\facturacion\models\_factura_revision as Revision;
  use gamboamartin\facturacion\models\_prefactura_acceso as Acceso;
  use gamboamartin\facturacion\models\_prefactura_validacion as Validacion;
@@ -105,5 +110,23 @@ namespace {
  $_SERVER['REQUEST_METHOD']='POST';$_POST=['csrf'=>str_repeat('a',64),'revision'=>'5'];$_SESSION['fc_prefactura_csrf']=str_repeat('a',64);
  $c=$crear();$r=$c->enviar_validacion();
  comprobar(Validacion::$envios===[[23,5]]&&!empty($_SESSION['fc_prefactura_exito']),'El envío legado dejó de funcionar sin módulo de factura');
- echo "PASS_CONTROLADOR_BANDEJA 3\nPASS_CONTROLADOR_SOLICITUD_FACTURA 7\n";
+
+ // El retorno al adjunto usa el flash existente, solo en la solicitud y etapa correspondientes.
+ Acceso::$permitidas=['consulta_validacion']; Prefactura::$permisos=['consulta_validacion'=>true];
+ Validacion::$detalle=['solicitud'=>['id'=>91], 'etapas'=>[['codigo'=>'REVISION','evidencia'=>['disponible'=>false]]]];
+ $_SERVER['REQUEST_METHOD']='GET'; $_GET=['registro_id'=>'91'];
+ $configuracion=$clase->getMethod('configuracion');
+ foreach ([
+  [['solicitud_id'=>91,'etapa'=>'REVISION'],'exito','Se adjuntó 1 archivo a la etapa.','REVISION'],
+  [['solicitud_id'=>91,'etapa'=>'REVISION'],'error','Selecciona un archivo válido.','REVISION'],
+  [['solicitud_id'=>90,'etapa'=>'REVISION'],'exito','Mensaje de otra solicitud.',null],
+  [['solicitud_id'=>91,'etapa'=>'OTRA'],'error','Mensaje de otra etapa.',null],
+ ] as [$marca,$tipo,$mensaje,$esperada]){
+  $_SESSION=['fc_prefactura_'.$tipo=>$mensaje,'fc_prefactura_retorno_evidencia'=>$marca];
+  $c=$crear();$c->prefactura_config=$configuracion->invoke($c);$r=$c->consulta_validacion();
+  comprobar(($r['ok']??false)===true&&($c->prefactura_config['evidencia_retorno']??null)===$esperada,'La consulta localizó el mensaje en otra etapa o solicitud');
+  comprobar($c->prefactura_config[$tipo]===$mensaje&&!isset($_SESSION['fc_prefactura_retorno_evidencia']),'El flash se perdió o la marca quedó en sesión');
+  comprobar($c->prefactura_config['evidencia_carga']['almacen_disponible']===false,'La consulta anunció un almacén que no está instalado');
+ }
+ echo "PASS_CONTROLADOR_BANDEJA 3\nPASS_CONTROLADOR_SOLICITUD_FACTURA 7\nPASS_CONTROLADOR_RETORNO_EVIDENCIA 4\n";
 }

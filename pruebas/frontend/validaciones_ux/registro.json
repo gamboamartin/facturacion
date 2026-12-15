@@ -17,6 +17,7 @@
     "copia_visible_antes_de_decidir",
     "checklist_detecta_incompletos_y_recupera_estado",
     "checklist_responsables_sin_permiso_y_guardado_explicito",
+    "evidencia_por_etapa_con_previsualizacion_y_envio",
     "politica_origen_radios_compactos_sin_desbordamiento_y_configuracion_conservada",
     "configuracion_y_revision_operables_a_390_pixeles",
     "propuesta_se_envia_separada_y_muestra_diferencias"
