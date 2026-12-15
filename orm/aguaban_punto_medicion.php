@@ -36,7 +36,30 @@ class aguaban_punto_medicion extends modelo
             columnas: $columnas,
             no_duplicados: $no_duplicados
         );
+        $this->NAMESPACE = __NAMESPACE__;
 
         $this->etiqueta = 'Punto de Medición';
     }
+
+    public function rutas_disponibles(): array
+    {
+        $sql = "
+            SELECT
+                id,
+                codigo,
+                descripcion
+            FROM aguaban_ruta
+            WHERE status = :status
+            ORDER BY codigo ASC
+        ";
+
+        $stmt = $this->link->prepare($sql);
+
+        $stmt->execute(array(
+            'status' => 'activo'
+        ));
+
+        return $stmt->fetchAll(PDO::FETCH_ASSOC);
+    }
+
 }
