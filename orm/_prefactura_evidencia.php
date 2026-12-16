@@ -16,6 +16,16 @@ final class _prefactura_evidencia
         if(strcasecmp((string)$engine,'InnoDB')!==0)throw new RuntimeException('Las evidencias requieren almacenamiento transaccional.');
         return true;
     }
+    public static function clasificacion_disponible(PDO $link): bool
+    {
+        $consulta = $link->query("SELECT COLUMN_TYPE,IS_NULLABLE FROM information_schema.COLUMNS
+            WHERE TABLE_SCHEMA=DATABASE() AND TABLE_NAME='fc_prefactura_validacion_evidencia' AND COLUMN_NAME='documento_codigo'");
+        if (!$consulta) {
+            throw new RuntimeException('No se pudo comprobar la clasificación de evidencias.');
+        }
+        $columna = $consulta->fetch(PDO::FETCH_ASSOC);
+        return $columna !== false && strtolower($columna['COLUMN_TYPE']) === 'varchar(32)' && $columna['IS_NULLABLE'] === 'YES';
+    }
     private function sql(string $sql,array $params=[]): \PDOStatement
     {
         $q=$this->link->prepare($sql);if(!$q||!$q->execute($params))throw new RuntimeException('No se pudo completar la operación de evidencias.');return $q;
@@ -29,9 +39,17 @@ final class _prefactura_evidencia
         $r=$this->sql("SELECT * FROM fc_prefactura_validacion_evidencia WHERE solicitud_id=? AND id=? AND status='activo'",[$solicitudId,$id])->fetch(PDO::FETCH_ASSOC);
         if(!$r)throw new RuntimeException('La evidencia no existe o fue retirada.',404);return $r;
     }
-    public function agregar(int $solicitudId,string $etapa,int $usuarioId,array $archivo,string $clave): int
+    public function agregar(int $solicitudId,string $etapa,int $usuarioId,array $archivo,string $clave,?string $documento_codigo = null): int
     {
-        $this->sql('INSERT INTO fc_prefactura_validacion_evidencia(solicitud_id,etapa,usuario_id,nombre_original,extension,mime,tamano,sha256,clave) VALUES(?,?,?,?,?,?,?,?,?)',[$solicitudId,$etapa,$usuarioId,$archivo['nombre_original'],$archivo['extension'],$archivo['mime'],$archivo['tamano'],$archivo['sha256'],$clave]);
+        $columnas = 'solicitud_id,etapa,usuario_id,nombre_original,extension,mime,tamano,sha256,clave';
+        $parametros = [$solicitudId, $etapa, $usuarioId, $archivo['nombre_original'], $archivo['extension'],
+            $archivo['mime'], $archivo['tamano'], $archivo['sha256'], $clave];
+        if ($documento_codigo !== null) {
+            $columnas .= ',documento_codigo';
+            $parametros[] = _prefactura_validacion_reglas::codigo($documento_codigo);
+        }
+        $marcas = implode(',', array_fill(0, count($parametros), '?'));
+        $this->sql('INSERT INTO fc_prefactura_validacion_evidencia('.$columnas.') VALUES('.$marcas.')', $parametros);
         return (int)$this->link->lastInsertId();
     }
     public function retirar(int $solicitudId,int $id): void
@@ -41,8 +59,32 @@ final class _prefactura_evidencia
     }
     public static function resumen(array $config,array $filas,bool $editable,bool $disponible): array
     {
-        $regla=_prefactura_validacion_reglas::evidencia($config);$archivos=[];
-        foreach($filas as$r)$archivos[]=['id'=>(int)$r['id'],'nombre'=>$r['nombre_original'],'tamano'=>(int)$r['tamano'],'mime'=>$r['mime'],'usuario_id'=>(int)$r['usuario_id'],'fecha_alta'=>$r['fecha_alta'],'puede_retirar'=>$editable&&$disponible];
-        return $regla+['actuales'=>count($archivos),'faltantes'=>max(0,$regla['minimo']-count($archivos)),'archivos'=>$archivos,'puede_adjuntar'=>$editable&&$disponible&&count($archivos)<_prefactura_evidencia_archivo::MAX_ARCHIVOS,'disponible'=>$disponible];
+        $regla = _prefactura_validacion_reglas::evidencia($config);
+        $archivos = [];
+        $actualesPorCodigo = [];
+        foreach ($filas as $fila) {
+            $codigo = $fila['documento_codigo'] ?? null;
+            if ($codigo !== null) {
+                $actualesPorCodigo[$codigo] = ($actualesPorCodigo[$codigo] ?? 0) + 1;
+            }
+            $archivos[] = ['id' => (int)$fila['id'], 'nombre' => $fila['nombre_original'], 'tamano' => (int)$fila['tamano'],
+                'mime' => $fila['mime'], 'usuario_id' => (int)$fila['usuario_id'], 'fecha_alta' => $fila['fecha_alta'],
+                'documento_codigo' => $codigo, 'puede_retirar' => $editable && $disponible];
+        }
+        $documentos = $regla['documentos'] ?? [];
+        $actuales = count($archivos);
+        $faltantes = $documentos === [] ? max(0, $regla['minimo'] - $actuales) : 0;
+        foreach ($documentos as &$documento) {
+            $documento['actuales'] = $actualesPorCodigo[$documento['codigo']] ?? 0;
+            $documento['faltante'] = $documento['obligatorio'] && $documento['actuales'] === 0;
+            if ($documento['faltante']) {
+                $faltantes++;
+            }
+        }
+        unset($documento);
+        $regla['documentos'] = $documentos;
+        return $regla + ['actuales' => $actuales, 'faltantes' => $faltantes, 'archivos' => $archivos,
+            'puede_adjuntar' => $editable && $disponible && $actuales < _prefactura_evidencia_archivo::MAX_ARCHIVOS,
+            'disponible' => $disponible];
     }
 }

@@ -9,7 +9,18 @@ $pv_detalle = $pv_resumen['solicitud'] ?? null;
 <?php if (!empty($pv_resumen['orientacion']['mensaje'])): ?><div class="pf-notice" role="status"><strong><?= $pf_escape($pv_resumen['orientacion']['mensaje']) ?></strong><p><?= $pf_escape($pv_resumen['orientacion']['detalle'] ?? '') ?></p></div><?php endif; ?>
 <p><strong>Estado:</strong> <?= $pf_escape($pf_estados_validacion[$pv_detalle['solicitud']['estado'] ?? ''] ?? 'Sin solicitud de revisión') ?></p>
 <?php foreach ($pv_detalle['etapas'] ?? [] as $pv_etapa): ?><span class="pv-badge"><?= $pf_escape($pv_etapa['nombre'] ?? $pv_etapa['codigo'] ?? '') ?> · <?= $pf_escape($pf_estados_validacion[$pv_etapa['estado'] ?? ''] ?? (($pv_etapa['estado'] ?? '')==='bloqueada'?'Espera otra etapa':'Pendiente')) ?></span><?php endforeach; ?>
-<?php if ($pv_detalle && $pf_permite('consulta_validacion')): $pv_adjuntos=[]; foreach ($pv_detalle['etapas'] ?? [] as $pv_e) { foreach ($pv_e['evidencia']['archivos'] ?? [] as $pv_a) { $pv_adjuntos[]=['etapa'=>$pv_e['nombre'] ?? $pv_e['codigo'],'archivo'=>$pv_a]; } } ?>
+<?php if ($pv_detalle && $pf_permite('consulta_validacion')):
+    $pv_adjuntos=[];
+    foreach ($pv_detalle['etapas'] ?? [] as $pv_e) {
+        $pv_tipos_adjuntos=array_column($pv_e['evidencia']['documentos'] ?? [],'nombre','codigo');
+        foreach ($pv_e['evidencia']['archivos'] ?? [] as $pv_a) {
+            $pv_etiqueta=$pv_e['nombre'] ?? $pv_e['codigo'];
+            $pv_tipo_adjunto=$pv_tipos_adjuntos[$pv_a['documento_codigo'] ?? ''] ?? null;
+            if ($pv_tipo_adjunto!==null) { $pv_etiqueta.=' · '.$pv_tipo_adjunto; }
+            $pv_adjuntos[]=['etapa'=>$pv_etiqueta,'archivo'=>$pv_a];
+        }
+    }
+?>
 <div class="pv-evidence-compact" id="pv-adjuntos"><div class="pv-heading"><h3>Adjuntos de la revisión <span class="pv-badge"><?= count($pv_adjuntos) ?></span></h3><a class="pf-button pf-secondary" href="<?= $pf_escape($pf_url('consulta_validacion',(int)$pv_detalle['solicitud']['id'])) ?>#pv-review-stages">Ver evidencias y decisiones</a></div>
 <?php if (!$pv_adjuntos): ?><p>Consulta los requisitos de evidencia y agrega los archivos desde la revisión de la etapa correspondiente.</p><?php else: ?><ul><?php foreach ($pv_adjuntos as $pv_adjunto): ?><li><a href="<?= $pf_escape($pf_url('consulta_validacion',(int)$pv_detalle['solicitud']['id'],['evidencia_id'=>(int)$pv_adjunto['archivo']['id']])) ?>"><?= $pf_escape($pv_adjunto['archivo']['nombre'] ?? 'Archivo adjunto') ?></a><small><?= $pf_escape($pv_adjunto['etapa']) ?></small></li><?php endforeach; ?></ul><?php endif; ?></div>
 <?php endif; ?>

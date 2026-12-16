@@ -88,6 +88,49 @@
 #fc-prefactura .pv-panel legend{max-width:100%;font-size:1.1em;line-height:1.5;white-space:normal}
 
 #fc-prefactura .pv-evidence-config [hidden] { display: none; }
+#fc-prefactura .pv-document-settings {
+    border-top: 1px solid #e2d7ee;
+    margin-top: 16px;
+    padding-top: 16px;
+}
+#fc-prefactura .pv-document-settings h5 { margin: 0 0 6px; font-weight: 750; color: #39294e; }
+#fc-prefactura .pv-document-settings p { margin: 0 0 12px; color: #5f526d; font-size: .9rem; }
+#fc-prefactura .pv-document-row {
+    display: grid;
+    grid-template-columns: minmax(0, 2fr) minmax(0, 1fr) minmax(0, 1fr) auto;
+    align-items: end;
+    gap: 10px;
+    padding: 10px 12px;
+    border: 1px solid #e2d7ee;
+    border-radius: 9px;
+    margin: 8px 0;
+    background: #fff;
+}
+#fc-prefactura .pv-document-row label { min-width: 0; margin: 0; }
+#fc-prefactura .pv-document-row .pf-button { margin: 0; }
+#fc-prefactura .pv-document-checklist { list-style: none; padding: 0; margin: 14px 0; display: grid; gap: 8px; }
+#fc-prefactura .pv-document-checklist li {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    padding: 10px 12px;
+    border: 1px solid #e2d7ee;
+    border-radius: 9px;
+    background: #fff;
+}
+#fc-prefactura .pv-document-checklist strong { overflow-wrap: anywhere; }
+#fc-prefactura .pv-document-checklist small { margin: 2px 0 0; }
+#fc-prefactura .pv-correction-data { margin: 18px 0 0; }
+#fc-prefactura .pv-correction-data dt { color: #65566f; font-size: .9rem; }
+#fc-prefactura .pv-correction-data dd { margin: 5px 0 0; font-weight: 650; }
+#fc-prefactura .pv-correction-justification { margin-top: 18px; border-top: 1px solid #e2d7ee; padding-top: 14px; }
+#fc-prefactura .pv-correction-justification h3 { margin: 0 0 5px; font-size: 1rem; }
+#fc-prefactura .pv-correction-justification p { margin: 0; white-space: pre-wrap; }
+@media(max-width: 850px) {
+    #fc-prefactura .pv-document-row { grid-template-columns: 1fr; }
+}
 #fc-prefactura .pv-evidence-fields {
     display: grid;
     gap: 16px;

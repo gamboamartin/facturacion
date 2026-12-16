@@ -39,9 +39,9 @@ $pf_estados_validacion = ['en_revision'=>'En revisión', 'aprobada'=>'Aprobada',
 $pf_estado_visible = static fn(string $comercial, mixed $validacion): string => $comercial === 'borrador' && is_string($validacion) && isset($pf_estados_validacion[$validacion]) ? $pf_estados_validacion[$validacion] : ($pf_estados[$comercial] ?? $comercial);
 ?>
 <link rel="stylesheet" href="css/fc_prefactura/prefactura.css?v=1">
-<?php if (isset($pf_config['validacion_resumen']) || isset($pf_config['validacion_admin']) || isset($pf_config['validacion_detalle']) || isset($pf_config['validacion_bandeja'])): ?>
-<link rel="stylesheet" href="css/fc_prefactura/validacion.css?v=7">
-<script defer src="js/fc_prefactura/validacion.js?v=6"></script>
+<?php if (isset($pf_config['validacion_resumen']) || isset($pf_config['validacion_admin']) || isset($pf_config['validacion_detalle']) || isset($pf_config['validacion_bandeja']) || isset($pf_config['correccion_fiscal'])): ?>
+<link rel="stylesheet" href="css/fc_prefactura/validacion.css?v=8">
+<script defer src="js/fc_prefactura/validacion.js?v=8"></script>
 <?php endif; ?>
 <section id="fc-prefactura" class="pf-app" aria-labelledby="pf-titulo">
     <header class="pf-heading">

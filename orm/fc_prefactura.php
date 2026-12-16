@@ -64,7 +64,7 @@ final class fc_prefactura
         $validacion = 'NULL AS validacion_estado';
         if (_prefactura_validacion::disponible($this->link)) {
             $from .= ' LEFT JOIN fc_prefactura_validacion_solicitud v ON v.id=(SELECT MAX(vu.id)
-                FROM fc_prefactura_validacion_solicitud vu WHERE vu.prefactura_id=p.id)';
+                FROM fc_prefactura_validacion_solicitud vu WHERE vu.prefactura_id=p.id AND '._factura_correccion::ES_OPERATIVA.')';
             $validacion = "CASE WHEN v.id IS NULL THEN NULL
                 WHEN p.estado='borrador' AND (v.revision_prefactura<>p.revision OR v.huella_prefactura<>p.huella) THEN 'invalidada'
                 ELSE v.estado END AS validacion_estado";

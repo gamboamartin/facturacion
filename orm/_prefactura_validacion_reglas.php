@@ -57,9 +57,28 @@ final class _prefactura_validacion_reglas
         };
         foreach(array_keys($etapas)as$c)$visitar($c);
         if(!array_filter($etapas,static fn($e)=>$e['obligatoria']))throw new InvalidArgumentException('Debe existir al menos una etapa obligatoria.',422);
-        return ['nombre'=>self::texto($d['nombre']??'',150),'empresa_id'=>($d['empresa_id']??'')===''?null:(isset($d['empresa_id'])?self::entero($d['empresa_id']):null),
+        $config = ['nombre'=>self::texto($d['nombre']??'',150),'empresa_id'=>($d['empresa_id']??'')===''?null:(isset($d['empresa_id'])?self::entero($d['empresa_id']):null),
             'importe_min'=>$min,'importe_max'=>$max,'modo'=>$modo,'permitir_autovalidacion'=>self::booleano($d['permitir_autovalidacion']??false),
             'avisos'=>self::avisos($d['avisos']??[]),'etapas'=>array_values($etapas)];
+        if (self::booleano($d['validar_correccion_fiscal'] ?? false)) {
+            if (!array_filter($etapas, self::etapa_con_evidencia_obligatoria(...))) {
+                throw new InvalidArgumentException('La revisión de correcciones fiscales requiere una etapa obligatoria con documentos o evidencias requeridos.', 422);
+            }
+            $config['validar_correccion_fiscal'] = true;
+        }
+        return $config;
+    }
+
+    private static function etapa_con_evidencia_obligatoria(array $etapa): bool
+    {
+        if (!$etapa['obligatoria']) {
+            return false;
+        }
+        $evidencia = $etapa['evidencia'];
+        if (!isset($evidencia['documentos'])) {
+            return $evidencia['minimo'] > 0;
+        }
+        return in_array(true, array_column($evidencia['documentos'], 'obligatorio'), true);
     }
 
     private static function avisos(mixed $config): array
@@ -75,12 +94,42 @@ final class _prefactura_validacion_reglas
     }
     public static function evidencia(mixed $config): array
     {
-        if(!is_array($config)||array_diff(array_keys($config),['minimo','instrucciones']))throw new InvalidArgumentException('Revisa la configuración de evidencias.',422);
+        if(!is_array($config)||array_diff(array_keys($config),['minimo','instrucciones','documentos']))throw new InvalidArgumentException('Revisa la configuración de evidencias.',422);
         $instrucciones=$config['instrucciones']??'';
         if(!is_string($instrucciones)||!mb_check_encoding($instrucciones,'UTF-8'))throw new InvalidArgumentException('Revisa las instrucciones de evidencia.',422);
         $instrucciones=str_replace(["\r\n","\r"],"\n",$instrucciones);
         if(mb_strlen($instrucciones,'UTF-8')>500||preg_match('/[\p{Cc}\p{Cf}]/u',str_replace(["\n","\t"],'',$instrucciones)))throw new InvalidArgumentException('Usa hasta 500 caracteres sin controles en las instrucciones.',422);
-        return ['minimo'=>self::entero($config['minimo']??0,0,20),'instrucciones'=>trim($instrucciones)];
+        $regla = ['minimo' => self::entero($config['minimo'] ?? 0, 0, 20), 'instrucciones' => trim($instrucciones)];
+        if (array_key_exists('documentos', $config)) {
+            $documentos = self::documentos_evidencia($config['documentos']);
+            if ($documentos !== []) {
+                $regla['documentos'] = $documentos;
+            }
+        }
+        return $regla;
+    }
+
+    private static function documentos_evidencia(mixed $filas): array
+    {
+        if (!is_array($filas) || !array_is_list($filas) || count($filas) > 20) {
+            throw new InvalidArgumentException('Define hasta veinte tipos de documentos por etapa.', 422);
+        }
+        $documentos = [];
+        foreach ($filas as $fila) {
+            if (!is_array($fila) || array_diff(array_keys($fila), ['codigo', 'nombre', 'obligatorio'])) {
+                throw new InvalidArgumentException('Revisa los tipos de documentos de la etapa.', 422);
+            }
+            $codigo = self::codigo($fila['codigo'] ?? '');
+            if (isset($documentos[$codigo])) {
+                throw new InvalidArgumentException('Las claves de documentos no deben repetirse en la misma etapa.', 422);
+            }
+            $documentos[$codigo] = [
+                'codigo' => $codigo,
+                'nombre' => self::texto($fila['nombre'] ?? '', 120),
+                'obligatorio' => self::booleano($fila['obligatorio'] ?? null),
+            ];
+        }
+        return array_values($documentos);
     }
     public static function aplica(array $config, int $empresaId, string $total): bool
     {

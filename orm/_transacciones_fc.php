@@ -249,6 +249,9 @@ class _transacciones_fc extends modelo
             if ($propia) { $this->link->beginTransaction(); }
             else { $this->link->exec('SAVEPOINT '.$punto); }
 
+            if ($modelo_cancelacion instanceof fc_cancelacion) {
+                (new _factura_correccion($this->link, _prefactura_acceso::usuario_sesion()))->bloquear_circuito();
+            }
             $validacion = $this->valida_cancelacion_bloqueada($modelo_cancelacion, $modelo_etapa, $registro_id);
             $resultado = errores::$error ? $validacion : $this->cancela_bd_con_bloqueo(
                 $cat_sat_motivo_cancelacion_id, $modelo_cancelacion, $modelo_etapa, $registro_id);
@@ -331,7 +334,9 @@ class _transacciones_fc extends modelo
         $fc_cancelacion_ins[$this->key_id] = $registro_id;
         $fc_cancelacion_ins['cat_sat_motivo_cancelacion_id'] = $cat_sat_motivo_cancelacion_id;
 
-        $r_fc_cancelacion = $modelo_cancelacion->alta_registro(registro: $fc_cancelacion_ins);
+        $r_fc_cancelacion = $modelo_cancelacion instanceof fc_cancelacion
+            ? $modelo_cancelacion->alta_con_documento_bloqueado(registro: $fc_cancelacion_ins)
+            : $modelo_cancelacion->alta_registro(registro: $fc_cancelacion_ins);
         if(errores::$error){
             return $this->error->error(mensaje: 'Error al cancelar factura',data:  $r_fc_cancelacion);
         }

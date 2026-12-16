@@ -86,4 +86,58 @@ final class PrefacturaEvidenciaArchivoTest extends TestCase
         $r=Evidencia::resumen(['minimo'=>1],[$fila],false,true);self::assertSame(0,$r['faltantes']);self::assertFalse($r['puede_adjuntar']);self::assertFalse($r['archivos'][0]['puede_retirar']);
         $r=Evidencia::resumen(['minimo'=>1],[],true,false);self::assertSame(1,$r['faltantes']);self::assertFalse($r['puede_adjuntar']);
     }
+
+    public function testNormalizaCatalogoDocumentalYRechazaConfiguracionInvalida(): void
+    {
+        $acuse = ['codigo' => 'acuse-cliente', 'nombre' => ' Confirmación del cliente ', 'obligatorio' => '1'];
+        self::assertSame(
+            [['codigo' => 'ACUSE-CLIENTE', 'nombre' => 'Confirmación del cliente', 'obligatorio' => true]],
+            Reglas::evidencia(['documentos' => [$acuse]])['documentos']
+        );
+        self::assertSame(Reglas::evidencia(['minimo' => 2]), Reglas::evidencia(['minimo' => 2, 'documentos' => []]));
+        $duplicado = array_replace($acuse, ['codigo' => 'ACUSE-CLIENTE']);
+        $incorrectos = [null, ['ACUSE' => $acuse], [$acuse, $duplicado], array_fill(0, 21, $acuse),
+            [array_replace($acuse, ['obligatorio' => 'sí'])], [array_replace($acuse, ['nombre' => ' '])]];
+        foreach ($incorrectos as $documentos) {
+            $this->rechaza(fn() => Reglas::evidencia(['documentos' => $documentos]));
+        }
+    }
+
+    public function testAdjuntosOpcionalesOGenericosNoCubrenOtrosDocumentos(): void
+    {
+        $config = ['minimo' => 7, 'documentos' => [
+            ['codigo' => 'ACUSE', 'nombre' => 'Confirmación del cliente', 'obligatorio' => true],
+            ['codigo' => 'DETALLE', 'nombre' => 'Detalle del ajuste', 'obligatorio' => true],
+            ['codigo' => 'FOTO', 'nombre' => 'Imagen de operación', 'obligatorio' => false],
+        ]];
+        $archivo = ['nombre_original' => 'documento.pdf', 'tamano' => 100, 'mime' => 'application/pdf',
+            'usuario_id' => 9, 'fecha_alta' => '2026-12-15 10:00:00'];
+        $resumen = Evidencia::resumen($config, [
+            $archivo + ['id' => 1, 'documento_codigo' => 'FOTO'],
+            $archivo + ['id' => 2, 'documento_codigo' => 'FOTO'],
+            $archivo + ['id' => 3],
+        ], true, true);
+        self::assertSame(2, $resumen['faltantes']);
+        self::assertSame([true, true, false], array_column($resumen['documentos'], 'faltante'));
+        self::assertSame([0, 0, 2], array_column($resumen['documentos'], 'actuales'));
+        self::assertSame(['FOTO', 'FOTO', null], array_column($resumen['archivos'], 'documento_codigo'));
+
+        $resumen = Evidencia::resumen($config, [
+            $archivo + ['id' => 4, 'documento_codigo' => 'ACUSE'],
+            $archivo + ['id' => 5, 'documento_codigo' => 'DETALLE'],
+        ], true, true);
+        self::assertSame(0, $resumen['faltantes']);
+        self::assertSame([1, 1, 0], array_column($resumen['documentos'], 'actuales'));
+    }
+
+    public function testCatalogoTotalmenteOpcionalPermiteAprobarSinAdjuntos(): void
+    {
+        $config = ['minimo' => 3, 'documentos' => [
+            ['codigo' => 'APOYO', 'nombre' => 'Documento de apoyo', 'obligatorio' => false],
+        ]];
+        $resumen = Evidencia::resumen($config, [], true, true);
+        self::assertSame(0, $resumen['faltantes']);
+        self::assertFalse($resumen['documentos'][0]['faltante']);
+        self::assertTrue($resumen['puede_adjuntar']);
+    }
 }

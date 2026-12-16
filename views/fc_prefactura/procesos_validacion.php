@@ -27,11 +27,40 @@ foreach ($pv_procesos as $pv_proceso) {
     $pv_ultimas[$pv_codigo]=max($pv_ultimas[$pv_codigo] ?? 0,(int)($pv_proceso['version'] ?? 0));
 }
 
-$pv_stage=function(array $e, string $i) use($pf_escape,$pv_usuarios): void {
+$pv_documento=function(array $documento, string $nombre_campo='') use($pf_escape): void {
+    $obligatorio=!empty($documento['obligatorio']);
+    ?>
+    <div class="pv-document-row" data-pv-document-row>
+        <label>Nombre del documento
+            <input <?= $nombre_campo!==''?'name="'.$pf_escape($nombre_campo.'[nombre]').'"':'' ?>
+                   value="<?= $pf_escape($documento['nombre'] ?? '') ?>" maxlength="120"
+                   placeholder="Confirmación del cliente" required data-pv-document-field="nombre">
+        </label>
+        <label>Código
+            <input <?= $nombre_campo!==''?'name="'.$pf_escape($nombre_campo.'[codigo]').'"':'' ?>
+                   value="<?= $pf_escape($documento['codigo'] ?? '') ?>" maxlength="32"
+                   pattern="[A-Za-z0-9][A-Za-z0-9_\-]{0,31}" placeholder="CONFIRMACION"
+                   required data-pv-document-field="codigo">
+        </label>
+        <label>Requisito
+            <select <?= $nombre_campo!==''?'name="'.$pf_escape($nombre_campo.'[obligatorio]').'"':'' ?>
+                    data-pv-document-field="obligatorio">
+                <option value="0" <?= !$obligatorio?'selected':'' ?>>Opcional</option>
+                <option value="1" <?= $obligatorio?'selected':'' ?>>Obligatorio</option>
+            </select>
+        </label>
+        <button type="button" class="pf-button pf-secondary" data-pv-document-remove hidden>Quitar</button>
+    </div>
+    <?php
+};
+
+$pv_stage=function(array $e, string $i) use($pf_escape,$pv_usuarios,$pv_documento): void {
     $name='proceso[config][etapas]['.$i.']';
     $minimo=$e['evidencia']['minimo'] ?? 0;
     $evidenciaOpcional=$minimo===0 || $minimo==='0';
     $instrucciones=$e['evidencia']['instrucciones'] ?? '';
+    $documentos=$e['evidencia']['documentos'] ?? [];
+    $documentos=is_array($documentos)?array_values(array_filter($documentos,'is_array')):[];
     ?>
 <fieldset class="pv-stage pv-stage-editor" data-pv-stage><legend><span class="pv-step-number" data-pv-number></span> Etapa de revisión</legend><div class="pv-stage-toolbar" data-pv-stage-toolbar hidden><p data-pv-stage-summary></p><button type="button" class="pf-button pf-secondary" data-pv-toggle-stage aria-expanded="true">Resumir etapa</button></div><div data-pv-stage-fields><div class="pv-grid"><label>Código<input name="<?= $name ?>[codigo]" value="<?= $pf_escape($e['codigo'] ?? '') ?>" required maxlength="32" pattern="[A-Za-z0-9_-]+" data-pv-code placeholder="REVISION"></label><label>Nombre<input name="<?= $name ?>[nombre]" value="<?= $pf_escape($e['nombre'] ?? '') ?>" required maxlength="120" placeholder="Revisión comercial"></label></div>
 <label>Responsables <small>Marca a las personas que pueden revisar esta etapa.</small><select data-pv-picker="responsables" name="<?= $name ?>[responsables][]" multiple size="4" required><?php foreach ($pv_usuarios as $u): ?><option value="<?= $pf_escape($u['id']) ?>" data-pv-reviewer-enabled="<?= ($u['puede_revisar'] ?? false)?'1':'0' ?>" <?= in_array((string)$u['id'],array_map('strval',$e['responsables'] ?? []),true)?'selected':'' ?>><?= $pf_escape($u['nombre'].' · '.$u['grupo'].(($u['puede_revisar'] ?? false)?'':' (habilitar perfil)')) ?></option><?php endforeach; ?></select></label>
@@ -41,7 +70,7 @@ $pv_stage=function(array $e, string $i) use($pf_escape,$pv_usuarios): void {
     <div><h4>Evidencia de esta etapa</h4><p>Define qué necesita el revisor para aprobar.</p></div>
     <span class="pv-badge" data-pv-evidence-summary hidden><?= $evidenciaOpcional?'Opcional':'Obligatoria' ?></span>
 </div>
-<div class="pv-evidence-fields" data-pv-evidence-fields>
+<div class="pv-evidence-fields" data-pv-evidence-fields <?= $documentos?'hidden':'' ?>>
     <div data-pv-evidence-mode-field hidden>
         <label>Requisito de evidencia
             <select data-pv-evidence-mode>
@@ -57,6 +86,16 @@ $pv_stage=function(array $e, string $i) use($pf_escape,$pv_usuarios): void {
         <p class="pv-setting-hint" data-pv-evidence-min-help>Usa 0 para evidencia opcional o indica un mínimo de 1 a 20.</p>
     </div>
 </div>
+<section class="pv-document-settings">
+    <h5>Documentos por tipo</h5>
+    <p>Al agregar tipos, cada documento obligatorio requiere su propio adjunto. Puedes adjuntar documentos opcionales como respaldo.</p>
+    <div data-pv-document-list>
+        <?php foreach ($documentos as $di=>$documento) {
+            $pv_documento($documento,$name.'[evidencia][documentos]['.$di.']');
+        } ?>
+    </div>
+    <button type="button" class="pf-button pf-secondary" data-pv-document-add hidden>Agregar tipo de documento</button>
+</section>
 <label>Instrucciones para el revisor <span class="pv-muted">(opcional)</span>
     <textarea name="<?= $name ?>[evidencia][instrucciones]" maxlength="500" rows="3" data-pv-evidence-instructions placeholder="Por ejemplo, adjunta una foto legible del soporte de la operación."><?= $pf_escape($instrucciones) ?></textarea>
 </label>
@@ -79,6 +118,13 @@ $pv_stage=function(array $e, string $i) use($pf_escape,$pv_usuarios): void {
 <input type="hidden" name="csrf" value="<?= $pf_csrf ?>"><input type="hidden" name="op" value="guardar_proceso"><input type="hidden" name="proceso[version_base]" value="<?= $pf_escape($pv_editar['version_base'] ?? $pv_editar['version'] ?? 0) ?>"><input type="hidden" name="pv_etapas" value="<?= count($pv_cfg['etapas'] ?? []) ?>" data-pv-count>
 <div class="pv-designer-overview" data-pv-designer-overview aria-live="polite"><strong>Tu recorrido de revisión</strong><p data-pv-designer-status>Configura las etapas para ver un resumen.</p><span data-pv-mode-description></span></div><div class="pv-grid"><label>Código del proceso<input name="proceso[codigo]" required pattern="[A-Za-z0-9_-]+" maxlength="32" value="<?= $pf_escape($pv_editar['codigo']) ?>" <?= !empty($pv_editar['version'])?'readonly':'' ?>></label><label>Nombre<input name="proceso[config][nombre]" required maxlength="150" value="<?= $pf_escape($pv_cfg['nombre'] ?? '') ?>"></label><label>Prioridad<input name="proceso[prioridad]" type="number" min="-100000" max="100000" value="<?= $pf_escape($pv_editar['prioridad'] ?? 100) ?>"><small>Si coinciden varios procesos, se usa el número más alto. En empate, el más reciente. Ejemplo: 200 tiene preferencia sobre 100.</small></label><label>Modalidad<select name="proceso[config][modo]" data-pv-mode><?php foreach (['informativa'=>'Informativa: registra revisión sin bloquear','bloquear_timbrado'=>'Requerir aprobación antes del timbrado','bloquear_creacion'=>'Requerir aprobación antes de crear la factura'] as $k=>$v): ?><option value="<?= $k ?>" <?= ($pv_cfg['modo'] ?? '')===$k?'selected':'' ?>><?= $v ?></option><?php endforeach; ?></select></label></div>
 <label class="pv-check"><input type="checkbox" name="proceso[activo]" value="1" <?= ($pv_editar['activo'] ?? false)?'checked':'' ?>> Activo para nuevas solicitudes</label><label class="pv-check"><input type="checkbox" name="proceso[config][permitir_autovalidacion]" value="1" <?= ($pv_cfg['permitir_autovalidacion'] ?? false)?'checked':'' ?>> Permitir que el solicitante valide su propio documento</label>
+<label class="pv-check">
+    <input type="checkbox" name="proceso[config][validar_correccion_fiscal]" value="1"
+           <?= !empty($pv_cfg['validar_correccion_fiscal'])?'checked':'' ?>>
+    <span><strong>Exigir revisión antes de cancelar una factura timbrada</strong>
+        <small>Configura al menos una etapa obligatoria que exija evidencia de la corrección fiscal.</small>
+    </span>
+</label>
 <details class="pv-advanced"><summary>¿A qué documentos se aplica? <small>Empresa e intervalo de importes · opcional</small></summary><div class="pv-grid"><label>Empresa<select name="proceso[config][empresa_id]"><option value="">Todas las empresas</option><?php foreach ($pv_admin['empresas'] ?? [] as $empresa): ?><option value="<?= $pf_escape($empresa['id']) ?>" <?= (string)($pv_cfg['empresa_id'] ?? '')===(string)$empresa['id']?'selected':'' ?>><?= $pf_escape($empresa['nombre']) ?></option><?php endforeach; ?></select></label><label>Importe mínimo (opcional)<input name="proceso[config][importe_min]" inputmode="decimal" pattern="[0-9]+([.][0-9]{1,2})?" value="<?= $pf_escape($pv_cfg['importe_min'] ?? '') ?>"></label><label>Importe máximo (opcional)<input name="proceso[config][importe_max]" inputmode="decimal" pattern="[0-9]+([.][0-9]{1,2})?" value="<?= $pf_escape($pv_cfg['importe_max'] ?? '') ?>"></label></div></details>
 <fieldset class="pv-notice-settings" aria-describedby="pv-avisos-ayuda">
     <legend>Avisos internos de propuestas</legend>
@@ -99,30 +145,34 @@ $pv_stage=function(array $e, string $i) use($pf_escape,$pv_usuarios): void {
 <li data-pv-check="datos"><span data-pv-check-message>Revisa el código, nombre y modalidad del proceso.</span></li>
 <li data-pv-check="responsables"><span data-pv-check-message>Revisa que cada etapa tenga responsables con acceso habilitado.</span></li>
 <li data-pv-check="dependencias"><span data-pv-check-message>Revisa códigos únicos y dependencias sin ciclos.</span></li>
-<li data-pv-check="evidencia"><span data-pv-check-message>Revisa mínimos e instrucciones de evidencia por etapa.</span></li>
+<li data-pv-check="evidencia"><span data-pv-check-message>Revisa los requisitos de evidencia por etapa.</span></li>
 <li data-pv-check="alcance"><span data-pv-check-message>Revisa empresa, intervalo de importes y estado activo para nuevas solicitudes.</span></li>
 </ul>
 <p>Comprobación orientativa: el servidor valida al guardar. Esta lista no activa el proceso.</p>
 </section><div class="pv-editor-save"><p>Revisa el orden y la evidencia solicitada antes de guardar.</p><button class="pf-button pf-primary" data-pv-save>Guardar versión del proceso</button></div><input type="hidden" name="pv_completo" value="1"></form>
-<template id="pv-stage-template"><?php $pv_stage(['obligatoria'=>true],'__INDEX__'); ?></template></section>
+<template id="pv-stage-template"><?php $pv_stage(['obligatoria'=>true],'__INDEX__'); ?></template>
+<template id="pv-document-template"><?php $pv_documento([]); ?></template></section>
 <section class="pf-card pv-panel" id="pv-config-politica" data-pv-workspace-panel><span class="pf-eyebrow">REGLAS DE TODA LA INTERFAZ</span><h2>Política de emisión</h2><p>Estas opciones afectan a la emisión de facturas. Los administradores también deben cumplir la política; no hay aprobación automática.</p><form method="post" action="<?= $pf_escape($pf_url('procesos_validacion')) ?>" data-pv-submit data-pv-confirm="¿Guardar la política de emisión? Revisa su impacto antes de confirmar."><input type="hidden" name="csrf" value="<?= $pf_csrf ?>"><input type="hidden" name="op" value="guardar_politica"><input type="hidden" name="revision" value="<?= $pf_escape($pv_politica['revision'] ?? 1) ?>"><label class="pv-check"><input type="checkbox" name="exigir_prefactura" value="1" <?= ($pv_politica['exigir_prefactura'] ?? false)?'checked':'' ?>> Exigir prefactura para toda emisión</label><p class="pv-setting-hint">Activada: para timbrar se necesita una prefactura vinculada y la revisión exigida. Desactivada: no añade esta obligación general; se conservan las restricciones de cada proceso.</p><label class="pv-check"><input type="checkbox" name="permitir_excepciones" value="1" <?= ($pv_politica['permitir_excepciones'] ?? false)?'checked':'' ?>> Permitir excepciones justificadas y auditadas</label><p class="pv-setting-hint">Permite registrar una autorización especial con motivo e historial. No equivale a la aprobación de los revisores.</p><button class="pf-button pf-primary">Guardar política</button></form><?php require __DIR__.'/_revision_factura_politica.php'; ?></section>
 <section class="pf-card pv-panel" id="pv-config-revisores" data-pv-workspace-panel>
     <h2>Revisores</h2>
     <?php if ($pf_permite('consulta_validacion') && array_key_exists('pendientes_asignacion',$pv_admin)): ?>
+    <?php $pv_hay_correcciones = in_array(true, array_column($pv_pendientes_asignacion, 'correccion_fiscal'), true); ?>
     <section class="pv-stage" aria-labelledby="pv-propuestas-sin-revisor">
         <div class="pv-heading">
-            <h3 id="pv-propuestas-sin-revisor">Propuestas pendientes de asignación</h3>
+            <h3 id="pv-propuestas-sin-revisor"><?= $pv_hay_correcciones ? 'Solicitudes pendientes de asignación' : 'Propuestas pendientes de asignación' ?></h3>
             <span class="pv-badge"><?= count($pv_pendientes_asignacion) ?></span>
         </div>
         <?php if (!$pv_pendientes_asignacion): ?>
             <p>Todas las propuestas tienen revisores disponibles.</p>
         <?php else: ?>
-            <p>Abre el expediente para asignar revisores. El timbrado permanece bloqueado hasta completar la aprobación.</p>
+            <p>Abre el expediente para asignar revisores. <?= $pv_hay_correcciones
+                ? 'Cada operación permanece bloqueada hasta completar su aprobación.'
+                : 'El timbrado permanece bloqueado hasta completar la aprobación.' ?></p>
             <ul class="pv-history">
                 <?php foreach ($pv_pendientes_asignacion as $pv_pendiente): ?>
                 <li>
                     <strong><?= $pf_escape($pv_pendiente['folio']) ?></strong>
-                    <p>Solicitud <?= $pf_escape($pv_pendiente['id']) ?> · <?= $pf_escape(implode(', ',$pv_pendiente['etapas'])) ?></p>
+                    <p><?= !empty($pv_pendiente['correccion_fiscal']) ? 'Corrección fiscal' : 'Solicitud' ?> <?= $pf_escape($pv_pendiente['id']) ?> · <?= $pf_escape(implode(', ',$pv_pendiente['etapas'])) ?></p>
                     <a class="pf-button pf-secondary" href="<?= $pf_escape($pf_url('consulta_validacion',(int)$pv_pendiente['id'])) ?>#pv-review-stages">
                         Abrir solicitud <?= $pf_escape($pv_pendiente['id']) ?>
                     </a>

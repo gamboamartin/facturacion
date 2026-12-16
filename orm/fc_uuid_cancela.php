@@ -6,7 +6,9 @@ use gamboamartin\errores\errores;
 use gamboamartin\facturacion\html\fc_uuid_html;
 use gamboamartin\xml_cfdi_4\timbra;
 use PDO;
+use RuntimeException;
 use stdClass;
+use Throwable;
 
 
 class fc_uuid_cancela extends _modelo_parent {
@@ -36,10 +38,58 @@ class fc_uuid_cancela extends _modelo_parent {
 
     public function alta_bd(array $keys_integra_ds = array('codigo', 'descripcion')): array|stdClass
     {
+        $propia = !$this->link->inTransaction();
+        try {
+            if ($propia) {
+                $this->link->beginTransaction();
+            }
+            $resultado = $this->alta_cancelacion_uuid($keys_integra_ds);
+            if ($propia) {
+                if (errores::$error) {
+                    $this->link->rollBack();
+                } else {
+                    $this->link->commit();
+                }
+            }
+            return $resultado;
+        } catch (Throwable) {
+            if ($propia && $this->link->inTransaction()) {
+                $this->link->rollBack();
+            }
+            return $this->error->error(
+                mensaje: 'No se pudo completar la cancelación por UUID. Verifica su estado antes de reintentar.',
+                data: []);
+        }
+    }
+
+    private function alta_cancelacion_uuid(array $keys_integra_ds): array|stdClass
+    {
+        $correccion = new _factura_correccion($this->link, _prefactura_acceso::usuario_sesion());
+        $correccion->bloquear_circuito();
+
         $fc_uuid = (new fc_uuid(link: $this->link))->registro(registro_id: $this->registro['fc_uuid_id']);
         if(errores::$error){
             return $this->error->error(mensaje: 'Error al generar input',data:  $fc_uuid);
         }
+        $uuid = $fc_uuid['fc_uuid_uuid'];
+        $ids = [];
+        // Las lecturas bloqueantes ven UUID confirmados mientras se esperaba la política.
+        foreach (['SELECT id FROM fc_factura WHERE folio_fiscal=?',
+            'SELECT fc_factura_id FROM fc_cfdi_sellado WHERE uuid=?'] as $consulta) {
+            $facturas = $this->link->prepare($consulta.' FOR UPDATE');
+            if (!$facturas || !$facturas->execute([$uuid])) {
+                throw new RuntimeException('No se pudo verificar el origen del UUID.');
+            }
+            $ids = array_merge($ids, $facturas->fetchAll(PDO::FETCH_COLUMN));
+        }
+        foreach (array_unique($ids) as $factura_id) {
+            if ($correccion->requiere_revision((int)$factura_id, true)) {
+                return $this->error->error(
+                    mensaje: 'Este UUID corresponde a una factura de Facturación. Abre su cancelación desde la factura.',
+                    data: []);
+            }
+        }
+
         $cat_sat_motivo_cancelacion = (new cat_sat_motivo_cancelacion(link: $this->link))->registro(
             registro_id: $this->registro['cat_sat_motivo_cancelacion_id']);
         if(errores::$error){

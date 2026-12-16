@@ -12,8 +12,10 @@ $pv_decisiones=['aprobar'=>'Aprobación registrada','devolver'=>'Devuelto para c
 $pv_eventos=['enviada'=>'Documento enviado a revisión','decision'=>'Decisión registrada','evidencias_adjuntas'=>'Evidencia adjuntada','evidencia_retirada'=>'Adjunto retirado','exceptuada'=>'Excepción autorizada','invalidada_por_cambio'=>'Revisión invalidada por cambios','vinculo_requiere_revision'=>'La factura vinculada requiere revisión','vinculo_aprobado'=>'Factura vinculada con revisión vigente','sustituida'=>'Solicitud sustituida por una nueva revisión','factura_propuesta_enviada'=>'Propuesta de ajuste enviada','factura_propuesta_aplicada'=>'Propuesta de ajuste aplicada','factura_reenvio_original_enviado'=>'Importes aprobados reenviados a revisión','factura_reenvio_original_aprobado'=>'Reenvío de importes aprobados autorizado'];
 $pv_eventos['propuesta_sin_revisor']='Propuesta recibida pendiente de asignación';
 $pv_eventos['responsables_reasignados']='Revisores reasignados';
+$pv_eventos['correccion_fiscal_enviada']='Corrección fiscal enviada a revisión';
 $pv_bytes=static fn(mixed $n):string => (int)$n>=1048576 ? number_format((int)$n/1048576,1).' MB' : number_format((int)$n/1024,1).' KB';
 if ($pv_detalle): $pv_sol=$pv_detalle['solicitud']; $pv_propuesta=$pv_detalle['propuesta'] ?? []; $pv_id=(int)$pv_sol['id'];
+$pv_correccion=$pv_detalle['correccion_fiscal'] ?? [];
 $pv_reenvio_original=!empty($pv_propuesta['reenvio_de']);
 $pv_todas_etapas=$pv_detalle['etapas'] ?? [];
 $pv_sin_revisor=($pv_detalle['sin_revisor'] ?? false) === true && $pv_sol['estado']==='en_revision';
@@ -40,11 +42,15 @@ $pv_etapa_siguiente=$pv_mis_pendientes ? reset($pv_mis_pendientes) : null;
 $pv_etapa_siguiente_id=$pv_mis_pendientes ? array_key_first($pv_mis_pendientes) : null;
 $pv_paso_faltantes=(int)($pv_etapa_siguiente['evidencia']['faltantes'] ?? 0);
 $pv_paso_texto=match(true) {
+    $pv_puede_reasignar && $pv_correccion => 'Reasigna revisores a las etapas pendientes. La cancelación requiere una aprobación vigente.',
     $pv_puede_reasignar => 'Reasigna revisores a las etapas pendientes. El timbrado seguirá bloqueado hasta la aprobación.',
+    !$pv_etapa_siguiente && $pv_sin_revisor && $pv_correccion => 'La corrección espera la asignación de revisores. La cancelación requiere una aprobación vigente.',
     !$pv_etapa_siguiente && $pv_sin_revisor => 'La propuesta quedó guardada. El timbrado seguirá bloqueado hasta que se asignen los revisores y se complete la aprobación.',
     !$pv_etapa_siguiente => 'Consulta las evidencias y las decisiones registradas en cada etapa.',
     $pv_captura_obsoleta => 'Esta versión requiere una nueva revisión. Si debe corregirse, puedes devolverla con un motivo.',
     $pv_paso_faltantes>0 && !$pv_almacen => 'Falta evidencia y la carga no está disponible. Puedes devolver la revisión con un motivo.',
+    $pv_paso_faltantes>0 && !empty($pv_etapa_siguiente['evidencia']['documentos']) =>
+        'Consulta cuáles documentos obligatorios faltan y adjúntalos antes de aprobar tu etapa.',
     $pv_paso_faltantes>0 => $pv_paso_faltantes===1
         ? 'Falta 1 archivo para aprobar tu etapa. Revisa las indicaciones antes de adjuntarlo.'
         : 'Faltan '.$pv_paso_faltantes.' archivos para aprobar tu etapa. Revisa las indicaciones antes de adjuntarlos.',
@@ -59,23 +65,35 @@ $pv_aviso_propuesta = match ($pv_sol['estado']) {
     default => $pv_reenvio_original ? 'Los importes aprobados se conservan durante la revisión.' : 'Los importes propuestos se aplican al completar la aprobación.'
 };
 $pv_titulo_propuesta=$pv_reenvio_original ? 'Reenvío de importes aprobados' : 'Propuesta de ajuste por partida';
-
+$pv_titulo_revision=match(true) {
+    (bool)$pv_correccion => 'Revisión de corrección fiscal',
+    (bool)$pv_propuesta => $pv_reenvio_original ? 'Reenvío de importes aprobados' : 'Revisión de propuesta de ajuste',
+    ($pv_sol['tipo_documento'] ?? '')==='factura' => 'Revisión de la factura actual vinculada',
+    default => 'Revisión de prefactura'
+};
+$pv_explicacion_revision=$pv_propuesta
+    ? $pv_aviso_propuesta
+    : 'La validación corresponde exclusivamente a esta copia. Cambios posteriores requieren una revisión nueva.';
+if ($pv_correccion) {
+    $pv_explicacion_revision='Revisa el motivo de cancelación, los UUID y la documentación. La cancelación se realiza después de la aprobación.';
+}
 ?>
 <?php if ($pv_captura_obsoleta): ?><div class="ev-review-outdated" role="alert" data-fcr-outdated><strong>Esta captura requiere una nueva revisión</strong><p>La factura cambió después de esta captura o requiere actualizar su respaldo. No apruebes esta versión: solicita una nueva revisión.</p><?php if (!empty($pf_config['factura_revision_estado']['mensaje'])): ?><p><?= $pf_escape($pf_config['factura_revision_estado']['mensaje']) ?></p><?php endif; ?></div><?php endif; ?>
-<div class="pf-notice"><strong><?= $pv_propuesta ? ($pv_reenvio_original ? 'Reenvío de importes aprobados' : 'Revisión de propuesta de ajuste') : (($pv_sol['tipo_documento'] ?? '') === 'factura' ? 'Revisión de la factura actual vinculada' : 'Revisión de prefactura') ?></strong><p>Solicitud <?= $pf_escape($pv_id) ?> · Estado <?= $pf_escape($pv_sin_revisor ? 'Pendiente de asignación' : ($pv_estado_labels[$pv_sol['estado']] ?? $pv_sol['estado'])) ?> · Revisión <?= $pf_escape($pv_sol['revision']) ?></p><p><?= $pv_propuesta ? $pv_aviso_propuesta : 'La validación corresponde exclusivamente a esta copia. Cambios posteriores requieren una revisión nueva.' ?></p></div>
+<div class="pf-notice"><strong><?= $pf_escape($pv_titulo_revision) ?></strong><p>Solicitud <?= $pf_escape($pv_id) ?> · Estado <?= $pf_escape($pv_sin_revisor ? 'Pendiente de asignación' : ($pv_estado_labels[$pv_sol['estado']] ?? $pv_sol['estado'])) ?> · Revisión <?= $pf_escape($pv_sol['revision']) ?></p><p><?= $pf_escape($pv_explicacion_revision) ?></p></div>
 <section class="pv-review-overview" aria-labelledby="pv-next-title">
     <div>
         <span class="pf-eyebrow">TU SIGUIENTE PASO</span>
-        <h2 id="pv-next-title"><?= $pv_puede_reasignar ? 'Reasigna los revisores' : ($pv_etapa_siguiente ? 'Tu etapa: '.$pf_escape($pv_etapa_siguiente['nombre'] ?? $pv_etapa_siguiente['codigo']) : ($pv_sin_revisor ? 'La propuesta espera asignación' : 'Consulta el avance de la revisión')) ?></h2>
+        <h2 id="pv-next-title"><?= $pv_puede_reasignar ? 'Reasigna los revisores' : ($pv_etapa_siguiente ? 'Tu etapa: '.$pf_escape($pv_etapa_siguiente['nombre'] ?? $pv_etapa_siguiente['codigo']) : ($pv_sin_revisor ? ($pv_correccion?'La corrección espera asignación':'La propuesta espera asignación') : 'Consulta el avance de la revisión')) ?></h2>
         <p><?= $pf_escape($pv_paso_texto) ?></p>
         <?php if ($pv_puede_reasignar): ?><a class="pf-button pf-primary" href="#pv-review-reasignar-<?= (int)$pv_etapa_por_asignar ?>">Ir a la reasignación</a><?php endif; ?>
         <?php if ($pv_etapa_siguiente): ?><a class="pf-button <?= $pv_puede_reasignar?'pf-secondary':'pf-primary' ?>" href="#pv-stage-review-<?= (int)$pv_etapa_siguiente_id ?>">Ir a mi etapa</a><?php endif; ?>
     </div>
     <div class="pv-review-progress"><strong><?= $pv_aprobadas ?> <span>/ <?= count($pv_todas_etapas) ?></span></strong><span>etapas aprobadas</span><progress value="<?= $pv_aprobadas ?>" max="<?= max(1,count($pv_todas_etapas)) ?>" aria-label="Etapas aprobadas"><?= $pv_aprobadas ?> de <?= count($pv_todas_etapas) ?></progress><small><?= count($pv_mis_pendientes) ?> <?= count($pv_mis_pendientes)===1?'disponible':'disponibles' ?> para ti</small></div>
 </section>
-<?php if ($pv_propuesta && in_array($pv_sol['estado'], ['en_revision','devuelta'], true)): ?><p class="pv-mode-note">El timbrado requiere una nueva aprobación.</p>
-<?php elseif (!$pv_propuesta && isset($pv_modo_texto[$pv_modo])): ?><p class="pv-mode-note"><?= $pf_escape($pv_modo_texto[$pv_modo]) ?></p><?php endif; ?>
-<nav class="pv-quick-nav" aria-label="Revisar esta solicitud"><?php if ($pv_propuesta): ?><a href="#pv-review-proposal"><?= $pv_reenvio_original ? 'Reenvío de importes aprobados' : 'Propuesta de ajuste' ?></a><?php endif; ?><a href="#pv-review-document">1 · Datos del documento</a><a href="#pv-review-stages">2 · Evidencias y decisión</a><a href="#pv-review-history">Historial</a></nav>
+<?php if ($pv_correccion && in_array($pv_sol['estado'], ['en_revision','devuelta'], true)): ?><p class="pv-mode-note">La cancelación requiere una aprobación vigente.</p>
+<?php elseif ($pv_propuesta && in_array($pv_sol['estado'], ['en_revision','devuelta'], true)): ?><p class="pv-mode-note">El timbrado requiere una nueva aprobación.</p>
+<?php elseif (!$pv_correccion && !$pv_propuesta && isset($pv_modo_texto[$pv_modo])): ?><p class="pv-mode-note"><?= $pf_escape($pv_modo_texto[$pv_modo]) ?></p><?php endif; ?>
+<nav class="pv-quick-nav" aria-label="Revisar esta solicitud"><?php if ($pv_correccion): ?><a href="#pv-review-correction">Corrección fiscal</a><?php elseif ($pv_propuesta): ?><a href="#pv-review-proposal"><?= $pv_reenvio_original ? 'Reenvío de importes aprobados' : 'Propuesta de ajuste' ?></a><?php endif; ?><a href="#pv-review-document">1 · Datos del documento</a><a href="#pv-review-stages">2 · Evidencias y decisión</a><a href="#pv-review-history">Historial</a></nav>
 
 <?php
 $pv_documento_resumen=$pv_detalle['documento'] ?? [];
@@ -83,7 +101,23 @@ $pv_snapshot_resumen=$pv_documento_resumen['snapshot'] ?? [];
 $pv_moneda_id=$pv_documento_resumen['cabecera']['cat_sat_moneda_id'] ?? '';
 $pv_moneda_resumen=$pv_snapshot_resumen['moneda']['codigo'] ?? $pv_snapshot_resumen['cat_sat_moneda']['codigo'] ?? $pv_documento_resumen['catalogos_fiscales']['cat_sat_moneda:'.$pv_moneda_id]['codigo'] ?? 'Sin dato de moneda';
 ?>
-<?php if ($pv_propuesta): ?>
+<?php if ($pv_correccion): ?>
+<section class="pf-card pv-panel pv-document-summary" id="pv-review-correction" aria-labelledby="pv-correction-title">
+    <h2 id="pv-correction-title">Datos de la corrección fiscal</h2>
+    <dl class="pv-grid pv-correction-data">
+        <div><dt>Motivo de cancelación</dt><dd><?= $pf_escape(trim(($pv_correccion['motivo_codigo'] ?? '').' '.($pv_correccion['motivo_descripcion'] ?? ''))) ?></dd></div>
+        <div><dt>UUID de la factura original</dt><dd><?= $pf_escape($pv_correccion['uuid_original'] ?? '') ?></dd></div>
+        <?php if (!empty($pv_correccion['uuid_sustitucion'])): ?>
+            <div><dt>UUID de sustitución</dt><dd><?= $pf_escape($pv_correccion['uuid_sustitucion']) ?></dd></div>
+        <?php endif; ?>
+    </dl>
+    <?php if (!empty($pv_correccion['justificacion'])): ?>
+        <div class="pv-correction-justification"><h3>Justificación de la solicitud</h3>
+            <p><?= $pf_escape($pv_correccion['justificacion']) ?></p>
+        </div>
+    <?php endif; ?>
+</section>
+<?php elseif ($pv_propuesta): ?>
 <section class="pf-card pv-panel pv-document-disclosure" id="pv-review-proposal" aria-labelledby="pv-proposal-title">
     <h2 id="pv-proposal-title"><?= $pf_escape($pv_titulo_propuesta) ?></h2>
     <p>Moneda de la factura <?= $pf_escape($pv_moneda_resumen) ?></p>
@@ -109,9 +143,14 @@ $pv_moneda_resumen=$pv_snapshot_resumen['moneda']['codigo'] ?? $pv_snapshot_resu
 <?php foreach ($pv_detalle['etapas'] ?? [] as $pv_idx=>$pv_etapa):
 $pv_evidencia=is_array($pv_etapa['evidencia'] ?? null)?$pv_etapa['evidencia']:[];
 $pv_archivos=is_array($pv_evidencia['archivos'] ?? null)?$pv_evidencia['archivos']:[];
+$pv_documentos=$pv_evidencia['documentos'] ?? [];
+$pv_documentos_nombre=array_column($pv_documentos,'nombre','codigo');
+$pv_requeridos=count(array_filter($pv_documentos,static fn(array $documento):bool=>!empty($documento['obligatorio'])));
 $pv_minimo=max(0,(int)($pv_evidencia['minimo'] ?? 0));
 $pv_actuales=max(0,(int)($pv_evidencia['actuales'] ?? count($pv_archivos)));
-$pv_faltantes=max(0,(int)($pv_evidencia['faltantes'] ?? ($pv_minimo-$pv_actuales)));
+$pv_faltantes=max(0,(int)($pv_evidencia['faltantes'] ?? ($pv_documentos
+    ? count(array_filter($pv_documentos,static fn(array $documento):bool=>!empty($documento['faltante'])))
+    : $pv_minimo-$pv_actuales)));
 $pv_puede_aprobar=($pv_etapa['puede_aprobar'] ?? ($pv_faltantes===0)) && $pv_faltantes===0 && !$pv_captura_obsoleta;
 $pv_evidencia_id='pv-evidencia-'.$pv_etapa['codigo'];
 $pv_cupo_envio=max(0,min(20-$pv_actuales,$pv_archivos_envio));
@@ -166,13 +205,17 @@ $pv_reasignacion=$pv_etapa['reasignacion'] ?? null;
     <div class="pv-evidence-head">
         <div>
             <h4 id="<?= $pf_escape($pv_evidencia_id) ?>-titulo">Evidencias de la etapa</h4>
-            <p><?= $pv_minimo>0 ? 'Obligatoria para aprobar' : 'Opcional: puedes aportar archivos de respaldo.' ?></p>
+            <?php if ($pv_documentos): ?>
+                <p><?= $pv_requeridos ? 'Adjunta y revisa cada documento obligatorio antes de aprobar.' : 'Puedes aportar cualquiera de estos documentos como respaldo.' ?></p>
+            <?php else: ?>
+                <p><?= $pv_minimo>0 ? 'Obligatoria para aprobar' : 'Opcional: puedes aportar archivos de respaldo.' ?></p>
+            <?php endif; ?>
         </div>
         <div class="pv-evidence-meter">
             <span class="pv-evidence-count" data-pv-evidence-count>
-                <strong><?= $pv_actuales ?></strong><?= $pv_minimo>0?' de '.$pv_minimo.' requeridos':($pv_actuales===1?' archivo guardado':' archivos guardados') ?>
+                <strong><?= $pv_actuales ?></strong><?= !$pv_documentos && $pv_minimo>0?' de '.$pv_minimo.' requeridos':($pv_actuales===1?' archivo guardado':' archivos guardados') ?>
             </span>
-            <?php if ($pv_minimo>0): ?>
+            <?php if (!$pv_documentos && $pv_minimo>0): ?>
                 <progress value="<?= min($pv_actuales,$pv_minimo) ?>" max="<?= $pv_minimo ?>" aria-label="Archivos guardados de los requeridos"></progress>
             <?php endif; ?>
         </div>
@@ -189,9 +232,37 @@ $pv_reasignacion=$pv_etapa['reasignacion'] ?? null;
             <p class="pv-evidence-instructions"><?= $pf_escape($pv_evidencia['instrucciones']) ?></p>
         </div>
     <?php endif; ?>
+    <?php if ($pv_documentos): ?>
+        <ul class="pv-document-checklist" aria-label="Documentos solicitados">
+            <?php foreach ($pv_documentos as $pv_documento):
+                $pv_doc_requerido=!empty($pv_documento['obligatorio']);
+                $pv_doc_faltante=!empty($pv_documento['faltante']);
+                $pv_doc_archivos=(int)($pv_documento['actuales'] ?? 0);
+                $pv_doc_estado=match(true) {
+                    $pv_doc_archivos===1 => '1 archivo adjunto',
+                    $pv_doc_archivos>1 => $pv_doc_archivos.' archivos adjuntos',
+                    $pv_doc_faltante => 'Pendiente de adjuntar',
+                    default => 'Sin adjuntos'
+                };
+                ?>
+                <li>
+                    <div><strong><?= $pf_escape($pv_documento['nombre']) ?></strong>
+                        <small><?= $pv_doc_requerido?'Obligatorio':'Opcional' ?></small>
+                    </div>
+                    <span class="pv-state <?= $pv_doc_archivos?'pv-state-approved':($pv_doc_faltante?'pv-state-bloqueada':'') ?>">
+                        <?= $pf_escape($pv_doc_estado) ?>
+                    </span>
+                </li>
+            <?php endforeach; ?>
+        </ul>
+    <?php endif; ?>
 <?php if ($pv_archivos): ?><div class="ev-toolbar"><label>Buscar en esta etapa<input type="search" data-evidence-search placeholder="Nombre de un archivo…" autocomplete="off"></label><p data-evidence-results role="status" aria-live="polite"><?= count($pv_archivos) ?> archivos</p></div><?php endif; ?>
 <?php if ($pv_faltantes>0 && !$pv_etapa_cerrada): ?>
-    <p class="pv-evidence-status" role="status">Falta<?= $pv_faltantes===1?'':'n' ?> <?= $pv_faltantes ?> archivo<?= $pv_faltantes===1?'':'s' ?> para aprobar.</p>
+    <p class="pv-evidence-status" role="status">
+        Falta<?= $pv_faltantes===1?'':'n' ?> <?= $pv_faltantes ?>
+        <?= $pv_documentos ? ($pv_faltantes===1?'documento obligatorio':'documentos obligatorios') : ($pv_faltantes===1?'archivo':'archivos') ?>
+        para aprobar.
+    </p>
 <?php endif; ?>
 <?php if (!$pv_archivos): ?><p class="pv-evidence-empty">Todavía no hay archivos adjuntos en esta etapa.</p><?php else: ?><ul class="pv-evidence-files ev-files">
 <?php foreach ($pv_archivos as $pv_archivo):
@@ -201,13 +272,26 @@ $pv_file_preview=in_array($pv_file_mime,['application/pdf','image/jpeg','image/p
 $pv_file_download=$pf_url('consulta_validacion',$pv_id,['evidencia_id'=>(int)$pv_archivo['id']]);
 $pv_file_view=$pf_url('consulta_validacion',$pv_id,['evidencia_id'=>(int)$pv_archivo['id'],'vista_previa'=>1]);
 $pv_file_origin=($pv_sol['tipo_documento'] ?? '')==='factura'?'factura':'prefactura';
-$pv_file_meta=$pv_bytes($pv_archivo['tamano'] ?? 0).' · '.($pv_etapa['nombre'] ?? $pv_etapa['codigo']).' · '.($pv_archivo['fecha_alta'] ?? '');
+$pv_file_documento=$pv_documentos_nombre[$pv_archivo['documento_codigo'] ?? ''] ?? null;
+$pv_file_meta=$pv_bytes($pv_archivo['tamano'] ?? 0).' · '.($pv_etapa['nombre'] ?? $pv_etapa['codigo'])
+    .' · '.($pv_archivo['fecha_alta'] ?? '').($pv_file_documento!==null?' · '.$pv_file_documento:'');
 ?><li class="ev-file" data-evidence-card data-evidence-source="<?= $pf_escape($pv_file_origin) ?>" data-evidence-search-text="<?= $pf_escape($pv_file_name) ?>"><div class="pv-file-icon ev-file-icon" aria-hidden="true"><?= $pf_escape(strtoupper(pathinfo($pv_file_name,PATHINFO_EXTENSION)) ?: 'DOC') ?></div><div class="pv-file-info ev-file-main"><a href="<?= $pf_escape($pv_file_download) ?>" class="pv-file-download ev-file-title"><?= $pf_escape($pv_file_name) ?></a><small class="ev-file-meta"><?= $pf_escape($pv_file_meta) ?></small><span class="ev-origin"><?= $pv_file_origin==='factura'?'Factura':'Prefactura' ?> · Revisión <?= $pv_id ?></span><div class="ev-file-actions"><?php if ($pv_file_preview): ?><a href="<?= $pf_escape($pv_file_view) ?>" target="_blank" rel="noopener noreferrer" class="ev-button ev-button-primary" data-evidence-open data-evidence-preview-url="<?= $pf_escape($pv_file_view) ?>" data-evidence-download-url="<?= $pf_escape($pv_file_download) ?>" data-evidence-name="<?= $pf_escape($pv_file_name) ?>" data-evidence-mime="<?= $pf_escape($pv_file_mime) ?>" data-evidence-meta="<?= $pf_escape($pv_file_meta) ?>">Ver evidencia</a><?php endif; ?><a class="ev-button" href="<?= $pf_escape($pv_file_download) ?>">Descargar</a></div><?php if (!$pv_file_preview): ?><p class="ev-file-hint">Descarga este formato para verlo en tu equipo.</p><?php endif; ?></div>
 <?php if (($pv_archivo['puede_retirar'] ?? false) && $pf_permite('validar_prefactura')): ?><form method="post" action="<?= $pf_escape($pf_url('validar_prefactura')) ?>" data-pv-submit data-pv-confirm="¿Retirar este adjunto de la evidencia activa? La operación quedará en el historial."><input type="hidden" name="csrf" value="<?= $pf_csrf ?>"><input type="hidden" name="op" value="retirar_evidencia"><input type="hidden" name="solicitud_id" value="<?= $pv_id ?>"><input type="hidden" name="revision_solicitud" value="<?= $pf_escape($pv_sol['revision']) ?>"><input type="hidden" name="evidencia_id" value="<?= (int)$pv_archivo['id'] ?>"><input type="hidden" name="etapa" value="<?= $pf_escape($pv_etapa['codigo']) ?>"><button class="pf-button pf-secondary" aria-label="Retirar <?= $pf_escape($pv_archivo['nombre'] ?? 'adjunto') ?>">Retirar</button></form><?php endif; ?></li><?php endforeach; ?></ul><p class="ev-no-results" data-evidence-no-results hidden>No hay archivos con ese nombre en esta etapa.</p><?php endif; ?>
 <?php if ($pv_puede_adjuntar && $pv_almacen && $pv_cupo_envio>0 && $pv_limite_archivo>0 && $pv_limite_envio>0): ?>
 <form method="post" enctype="multipart/form-data" action="<?= $pf_escape($pf_url('validar_prefactura')) ?>" data-pv-submit data-pv-upload
     data-pv-files-available="<?= $pv_cupo_envio ?>" data-pv-file-bytes="<?= $pv_limite_archivo ?>" data-pv-batch-bytes="<?= $pv_limite_envio ?>">
 <input type="hidden" name="csrf" value="<?= $pf_csrf ?>"><input type="hidden" name="op" value="adjuntar_evidencias"><input type="hidden" name="solicitud_id" value="<?= $pv_id ?>"><input type="hidden" name="revision_solicitud" value="<?= $pf_escape($pv_sol['revision']) ?>"><input type="hidden" name="etapa" value="<?= $pf_escape($pv_etapa['codigo']) ?>">
+<?php if ($pv_documentos): ?>
+    <label>Tipo de documento
+        <select name="documento_codigo" required aria-describedby="<?= $pf_escape($pv_evidencia_id) ?>-tipo-ayuda">
+            <?php if (count($pv_documentos)>1): ?><option value="">Selecciona el tipo de documento</option><?php endif; ?>
+            <?php foreach ($pv_documentos as $pv_documento): ?>
+                <option value="<?= $pf_escape($pv_documento['codigo']) ?>"><?= $pf_escape($pv_documento['nombre']) ?> · <?= !empty($pv_documento['obligatorio'])?'Obligatorio':'Opcional' ?></option>
+            <?php endforeach; ?>
+        </select>
+        <small id="<?= $pf_escape($pv_evidencia_id) ?>-tipo-ayuda">Todos los archivos de este envío se guardan con el tipo que selecciones.</small>
+    </label>
+<?php endif; ?>
 <div class="pv-dropzone" data-pv-dropzone>
     <label>Selecciona o arrastra archivos
         <input type="file" name="evidencias[]" multiple required accept=".jpg,.jpeg,.png,.webp,.pdf,.doc,.docx,.xls,.xlsx,.eml,.msg"

@@ -4,7 +4,7 @@ declare(strict_types=1);
 // Opt-in por interfaz. Nunca se incluye desde una acción web.
 if (PHP_SAPI !== 'cli') { http_response_code(404);exit; }
 ini_set('display_errors', '0');
-$opciones = getopt('', ['database:', 'apply', 'journal:', 'output-private:']);
+$opciones = getopt('', ['database:', 'apply', 'journal:', 'output-private:', 'clasificar-documentos']);
 require dirname(__DIR__, 2).'/config/database.php';
 require __DIR__.'/_prefactura_evidencia.php';
 try {
@@ -48,7 +48,9 @@ try {
             }
         };
     } elseif ($ruta !== null) { throw new RuntimeException('El diario se utiliza únicamente con --apply.'); }
-    echo json_encode(PrefacturaEvidenciaMigracion::preparar($pdo, isset($opciones['apply']), $guardar), JSON_PRETTY_PRINT|JSON_THROW_ON_ERROR), PHP_EOL;
+    echo json_encode(PrefacturaEvidenciaMigracion::preparar(
+        $pdo, isset($opciones['apply']), $guardar, isset($opciones['clasificar-documentos'])
+    ), JSON_PRETTY_PRINT|JSON_THROW_ON_ERROR), PHP_EOL;
 } catch (Throwable $error) {
     fwrite(STDERR, 'No se pudo preparar evidencias de prefactura: '.($error instanceof PDOException ? 'revisa compatibilidad y permisos de la base.' : $error->getMessage()).PHP_EOL);
     exit(1);

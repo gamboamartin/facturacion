@@ -55,7 +55,7 @@ final class _factura_revision
         $v=$this->sql('SELECT prefactura_id FROM fc_prefactura_factura WHERE factura_id=?'.($lock?' FOR UPDATE':''),[$fid])->fetchColumn();
         $this->exigir((bool)$v,'La factura no está vinculada con una prefactura.',404);
         $pf=(new _prefactura_validacion_documento($this->link))->prefactura((int)$v,$lock);
-        $r=$this->sql('SELECT * FROM fc_prefactura_validacion_solicitud WHERE prefactura_id=? ORDER BY id DESC LIMIT 1'.($lock?' FOR UPDATE':''),[$v])->fetch(PDO::FETCH_ASSOC);
+        $r=$this->sql('SELECT * FROM fc_prefactura_validacion_solicitud WHERE prefactura_id=? AND '._factura_correccion::ES_OPERATIVA.' ORDER BY id DESC LIMIT 1'.($lock?' FOR UPDATE':''),[$v])->fetch(PDO::FETCH_ASSOC);
         $fc=(new _prefactura_validacion_documento($this->link))->factura($fid,$lock);
         return['prefactura'=>$pf,'solicitud'=>$r?:null,'factura'=>$fc];
     }
@@ -101,9 +101,9 @@ final class _factura_revision
     }
     private function aprobacion_previa(int $pfId):bool
     {
-        $rows=$this->sql("SELECT e.tipo,e.datos FROM fc_prefactura_validacion_evento e JOIN fc_prefactura_validacion_solicitud s ON s.id=e.solicitud_id WHERE s.prefactura_id=? AND e.tipo IN ('decision','exceptuada','vinculo_aprobado') ORDER BY e.id",[$pfId])->fetchAll(PDO::FETCH_ASSOC);
+        $rows=$this->sql("SELECT e.tipo,e.datos FROM fc_prefactura_validacion_evento e JOIN fc_prefactura_validacion_solicitud s ON s.id=e.solicitud_id WHERE s.prefactura_id=? AND "._factura_correccion::ES_OPERATIVA." AND e.tipo IN ('decision','exceptuada','vinculo_aprobado') ORDER BY e.id",[$pfId])->fetchAll(PDO::FETCH_ASSOC);
         foreach($rows as$r){$d=json_decode($r['datos'],true,64,JSON_THROW_ON_ERROR);if($r['tipo']!=='decision'||($d['estado']??'')==='aprobada')return true;}
-        return(bool)$this->sql("SELECT id FROM fc_prefactura_validacion_solicitud WHERE prefactura_id=? AND estado IN ('aprobada','exceptuada') LIMIT 1",[$pfId])->fetchColumn();
+        return(bool)$this->sql("SELECT id FROM fc_prefactura_validacion_solicitud WHERE prefactura_id=? AND "._factura_correccion::ES_OPERATIVA." AND estado IN ('aprobada','exceptuada') LIMIT 1",[$pfId])->fetchColumn();
     }
     public function resumen(int $fid):array
     {
@@ -186,7 +186,7 @@ final class _factura_revision
 
     private function aprobacion_vigente(array $p, array $fc): bool
     {
-        $r=$this->sql("SELECT * FROM fc_prefactura_validacion_solicitud WHERE prefactura_id=? AND estado='aprobada' ORDER BY id DESC LIMIT 1".($this->link->inTransaction()?' FOR UPDATE':''),
+        $r=$this->sql("SELECT * FROM fc_prefactura_validacion_solicitud WHERE prefactura_id=? AND "._factura_correccion::ES_OPERATIVA." AND estado='aprobada' ORDER BY id DESC LIMIT 1".($this->link->inTransaction()?' FOR UPDATE':''),
             [$p['registro']['id']])->fetch(PDO::FETCH_ASSOC);
         if (!$r || (int)$r['factura_id']!==(int)$fc['documento']['id'] || !hash_equals($r['huella_prefactura'],$p['registro']['huella'])) {
             return false;
@@ -264,7 +264,7 @@ final class _factura_revision
         if (!$pf) {
             return false;
         }
-        $r=$this->sql('SELECT estado,snapshot FROM fc_prefactura_validacion_solicitud WHERE prefactura_id=? ORDER BY id DESC LIMIT 1'.$lock,[$pf])->fetch(PDO::FETCH_ASSOC);
+        $r=$this->sql('SELECT estado,snapshot FROM fc_prefactura_validacion_solicitud WHERE prefactura_id=? AND '._factura_correccion::ES_OPERATIVA.' ORDER BY id DESC LIMIT 1'.$lock,[$pf])->fetch(PDO::FETCH_ASSOC);
         $snapshot=$r?json_decode($r['snapshot'],true,64,JSON_THROW_ON_ERROR):[];
         return self::propuesta_impide_edicion($r?:null,$snapshot)||($modo==='propuesta'&&$this->aprobacion_previa((int)$pf));
     }
@@ -281,7 +281,7 @@ final class _factura_revision
         $igual=_factura_revision_reglas::comparable($p['captura'],true)===_factura_revision_reglas::comparable($doc);$adenda=null;
         if($politica['politica_origen']==='coincidir')$this->exigir($igual,'La política exige corregir la factura para que coincida con su prefactura original. No se modificó el origen.');
         if($politica['politica_origen']==='adenda'&&!$igual){$adenda=$this->adenda(['prefactura'=>$p,'factura'=>$fc]);$this->exigir($adenda&&hash_equals($adenda['huella_cobro'],$hash)&&hash_equals($adenda['huella_prefactura'],$p['registro']['huella'])&&(int)$adenda['revision_prefactura']===(int)$p['registro']['revision'],'Un administrador debe registrar la adenda de estos cambios antes de enviarlos a revisión.');}
-        $prev=$this->sql('SELECT * FROM fc_prefactura_validacion_solicitud WHERE prefactura_id=? ORDER BY id DESC LIMIT 1 FOR UPDATE',[$p['registro']['id']])->fetch(PDO::FETCH_ASSOC);
+        $prev=$this->sql('SELECT * FROM fc_prefactura_validacion_solicitud WHERE prefactura_id=? AND '._factura_correccion::ES_OPERATIVA.' ORDER BY id DESC LIMIT 1 FOR UPDATE',[$p['registro']['id']])->fetch(PDO::FETCH_ASSOC);
         $snapshotAnterior=$prev?json_decode($prev['snapshot'],true,64,JSON_THROW_ON_ERROR):[];
         $anterior=$snapshotAnterior['documento']??null;
         $aprobada=$this->aprobacion_previa((int)$p['registro']['id']);
@@ -310,16 +310,16 @@ final class _factura_revision
     public function expediente(int $fid):array
     {
         $c=$this->contexto($fid);$this->exigir($this->puede_expediente($c['solicitud']),'No tienes acceso al expediente de esta factura.',403);$pfId=(int)$c['prefactura']['registro']['id'];$sid=$c['solicitud']?(int)$c['solicitud']['id']:null;
-        $rows=$this->sql("SELECT e.*,s.tipo_documento,s.factura_id FROM fc_prefactura_validacion_evidencia e JOIN fc_prefactura_validacion_solicitud s ON s.id=e.solicitud_id WHERE s.prefactura_id=? AND (s.factura_id IS NULL OR s.factura_id=?) AND e.status='activo' ORDER BY s.id DESC,e.etapa,e.id",[$pfId,$fid])->fetchAll(PDO::FETCH_ASSOC);
+        $rows=$this->sql("SELECT e.*,s.tipo_documento,s.factura_id FROM fc_prefactura_validacion_evidencia e JOIN fc_prefactura_validacion_solicitud s ON s.id=e.solicitud_id WHERE s.prefactura_id=? AND (s.factura_id IS NULL OR s.factura_id=?) AND "._factura_correccion::ES_OPERATIVA." AND e.status='activo' ORDER BY s.id DESC,e.etapa,e.id",[$pfId,$fid])->fetchAll(PDO::FETCH_ASSOC);
         $archivos=[];foreach($rows as$r)$archivos[]=['solicitud_id'=>(int)$r['solicitud_id'],'id'=>(int)$r['id'],'etapa'=>$r['etapa'],'nombre'=>$r['nombre_original'],'mime'=>$r['mime'],'tamano'=>(int)$r['tamano'],'fecha_alta'=>$r['fecha_alta'],'origen'=>$r['tipo_documento'],'heredada'=>(int)$r['solicitud_id']!==$sid];
-        $hist=$this->sql('SELECT e.tipo,e.usuario_id,u.descripcion AS usuario_nombre,e.datos,e.fecha FROM fc_prefactura_validacion_evento e JOIN fc_prefactura_validacion_solicitud s ON s.id=e.solicitud_id LEFT JOIN adm_usuario u ON u.id=e.usuario_id WHERE s.prefactura_id=? AND (s.factura_id IS NULL OR s.factura_id=?) AND e.tipo<>? ORDER BY e.id',[$pfId,$fid,_prefactura_validacion::EVENTO_AVISO])->fetchAll(PDO::FETCH_ASSOC);
+        $hist=$this->sql('SELECT e.tipo,e.usuario_id,u.descripcion AS usuario_nombre,e.datos,e.fecha FROM fc_prefactura_validacion_evento e JOIN fc_prefactura_validacion_solicitud s ON s.id=e.solicitud_id LEFT JOIN adm_usuario u ON u.id=e.usuario_id WHERE s.prefactura_id=? AND (s.factura_id IS NULL OR s.factura_id=?) AND '._factura_correccion::ES_OPERATIVA.' AND e.tipo<>? ORDER BY e.id',[$pfId,$fid,_prefactura_validacion::EVENTO_AVISO])->fetchAll(PDO::FETCH_ASSOC);
         foreach($hist as&$r)$r['datos']=json_decode($r['datos'],true,64,JSON_THROW_ON_ERROR);unset($r);
         return['factura_id'=>$fid,'prefactura'=>['id'=>$pfId,'codigo'=>$c['prefactura']['registro']['codigo']],'solicitud_id'=>$sid,'archivos'=>$archivos,'historial'=>$hist];
     }
     public function descargar(int $fid,int $sid,int $eid,string $storage):array
     {
         return$this->tx(function()use($fid,$sid,$eid,$storage){$this->configuracion(true);$c=$this->contexto($fid,true);$this->exigir($this->puede_expediente($c['solicitud']),'No tienes acceso al expediente de esta factura.',403);
-            $r=$this->sql('SELECT prefactura_id,factura_id FROM fc_prefactura_validacion_solicitud WHERE id=? FOR UPDATE',[$sid])->fetch(PDO::FETCH_ASSOC);
+            $r=$this->sql('SELECT prefactura_id,factura_id FROM fc_prefactura_validacion_solicitud WHERE id=? AND '._factura_correccion::ES_OPERATIVA.' FOR UPDATE',[$sid])->fetch(PDO::FETCH_ASSOC);
             $this->exigir($r&&(int)$r['prefactura_id']===(int)$c['prefactura']['registro']['id']&&($r['factura_id']===null||(int)$r['factura_id']===$fid),'La evidencia no pertenece a esta factura.',404);
             $a=(new _prefactura_evidencia($this->link))->obtener($sid,$eid);$almacen=new _prefactura_evidencia_archivo($storage);$ruta=$almacen->ruta($a['clave']);$this->exigir(filesize($ruta)===(int)$a['tamano']&&hash_equals($a['sha256'],(string)hash_file('sha256',$ruta)),'No se confirmó la integridad de la evidencia.');
             $this->evento($sid,'factura_evidencia_consultada',['factura_id'=>$fid,'evidencia_id'=>$eid,'sha256'=>$a['sha256']]);return['ruta'=>$ruta,'nombre'=>$a['nombre_original'],'mime'=>$a['mime'],'tamano'=>(int)$a['tamano'],'sha256'=>$a['sha256']];});
@@ -327,7 +327,7 @@ final class _factura_revision
     /** Usado antes de una decisión o de modificar adjuntos: nunca aprobar una captura obsoleta. */
     public function exigir_captura_vigente(array $r):void
     {
-        if($r['tipo_documento']!=='factura'||!$r['factura_id'])return;
+        if(!in_array($r['tipo_documento'], ['factura',_factura_correccion::TIPO], true)||!$r['factura_id'])return;
         $s=json_decode($r['snapshot'],true,64,JSON_THROW_ON_ERROR);$actual=(new _prefactura_validacion_documento($this->link))->factura((int)$r['factura_id']);
         $huella=isset($s['propuesta'])&&$r['estado']!=='aprobada'
             ?$s['propuesta']['huella_anterior']:_factura_revision_reglas::huella($s['documento']);

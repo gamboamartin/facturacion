@@ -1211,6 +1211,135 @@ caso_pf('factura_bloqueada_conserva_folio_y_motivo_exacto_antes_del_pac',functio
     }
 });
 
+caso_pf('documentos_por_etapa_migran_y_solo_bloquean_obligatorios',function() use ($p): void {
+    require_once '/var/www/html/facturacion/tools/migrations/_prefactura_evidencia.php';
+    $plan = PrefacturaEvidenciaMigracion::preparar($p, clasificar_documentos:true);
+    check_pf($plan['agregar_documento_codigo'] && $plan['estado'] === 'PLAN_SOLO_LECTURA', 'El plan no detectó la clasificación pendiente');
+    $aplicada = PrefacturaEvidenciaMigracion::preparar($p, true, static function(array $diario): void {}, true);
+    check_pf($aplicada['documento_codigo_agregado'] && !PrefacturaEvidenciaMigracion::preparar($p, clasificar_documentos:true)['agregar_documento_codigo'],
+        'La clasificación no se instaló idempotentemente');
+    $config = proceso_validacion_pf(['modo'=>'informativa']);
+    $config['codigo'] = 'RF04DCT';
+    $config['prioridad'] = 100000;
+    $config['config']['etapas'][0]['evidencia'] = ['minimo'=>5,'documentos'=>[
+        ['codigo'=>'RESPALDO','nombre'=>'Respaldo revisado','obligatorio'=>true],
+        ['codigo'=>'EXTRA','nombre'=>'Anexo opcional','obligatorio'=>false],
+    ]];
+    $proceso = validacion_pf()->guardar_proceso($config);
+    $pf = nuevo_pf()->crear(datos_validacion_pf());
+    $solicitud = validacion_pf()->enviar($pf['id'], $pf['revision']);
+    $sid = $solicitud['solicitud']['id'];
+    try {
+        $subir = static fn(array $s, ?string $tipo):array => validacion_evidencia_qa(2)->adjuntar_evidencias(
+            $sid, 'REV', [archivo_evidencia_qa()], $s['solicitud']['revision'], evidencia_root_qa(), $tipo);
+        rechaza_pf(fn()=>$subir($solicitud, 'OTRO'), 'Permitió un tipo ajeno al proceso');
+        rechaza_pf(fn()=>$subir($solicitud, null), 'Permitió adjuntar sin clasificar');
+        $opcional = $subir($solicitud, 'EXTRA');
+        check_pf($opcional['etapas'][0]['evidencia']['faltantes'] === 1, 'El opcional sustituyó al requerido');
+        rechaza_pf(fn()=>aprobar_evidencia_qa($opcional), 'Aprobó sin el respaldo obligatorio');
+        $completo = $subir($opcional, 'RESPALDO');
+        $sinOpcional = validacion_evidencia_qa(2)->retirar_evidencia($sid,
+            $opcional['etapas'][0]['evidencia']['archivos'][0]['id'], $completo['solicitud']['revision'], evidencia_root_qa());
+        check_pf($sinOpcional['etapas'][0]['evidencia']['archivos'][0]['documento_codigo'] === 'RESPALDO'
+            && aprobar_evidencia_qa($sinOpcional)['solicitud']['estado'] === 'aprobada', 'La ausencia opcional bloqueó la aprobación');
+    } finally {
+        validacion_pf()->cambiar_estado_proceso($proceso['id'], false, $proceso['revision']);
+    }
+});
+
+caso_pf('correccion_fiscal_con_uuid_necesita_aprobacion_propia_e_inmutable',function() use ($p,$insert): void {
+    $csd = (int)q_pf('SELECT COALESCE(MAX(id),0)+1 FROM fc_csd')->fetchColumn();
+    clonar_validacion_pf('fc_csd', 2, $csd, ['serie'=>'RF04F','codigo'=>'RF04F-CSD','codigo_bis'=>'RF04F-CSD',
+        'descripcion_select'=>'RF04F-CSD','alias'=>'RF04F-CSD']);
+    $datos = datos_validacion_pf();
+    $datos['cabecera']['fc_csd_id'] = $csd;
+    $original = nueva_factura_revision_qa(datos:$datos);
+    $sustituta = nueva_factura_revision_qa(datos:$datos);
+    $fid = $original['factura_id'];
+    $fidSustituta = $sustituta['factura_id'];
+    $pf = $original['prefactura'];
+    $uuidOriginal = '9A000001-0000-0000-0000-000000000001';
+    $uuidSustituto = '9A000001-0000-0000-0000-000000000002';
+    foreach ([$fid=>$uuidOriginal,$fidSustituta=>$uuidSustituto] as $id=>$uuid) {
+        q_pf("UPDATE fc_factura SET etapa='TIMBRADO',folio_fiscal=? WHERE id=?", [$uuid,$id]);
+        $selloId = (int)q_pf('SELECT COALESCE(MAX(id),0)+1 FROM fc_cfdi_sellado')->fetchColumn();
+        $insert('fc_cfdi_sellado', ['id'=>$selloId,'fc_factura_id'=>$id,'uuid'=>$uuid]);
+    }
+    $p->exec("CREATE TABLE IF NOT EXISTS cat_sat_motivo_cancelacion(
+        id BIGINT PRIMARY KEY, codigo VARCHAR(2) NOT NULL, descripcion VARCHAR(255) NOT NULL, status VARCHAR(10) NOT NULL) ENGINE=InnoDB");
+    q_pf("INSERT INTO cat_sat_motivo_cancelacion(id,codigo,descripcion,status) VALUES
+        (1,'01','Con relación','activo'),(2,'02','Sin relación','activo')");
+    foreach (['cancela','cancela_bd'] as $accion) {
+        $aid = (int)q_pf('SELECT MAX(id)+1 FROM adm_accion')->fetchColumn();
+        $codigo = 'RF04-FIS-'.$accion;
+        $insert('adm_accion', ['id'=>$aid,'adm_seccion_id'=>1,'descripcion'=>$accion,'codigo'=>$codigo,
+            'codigo_bis'=>$codigo,'alias'=>$codigo,'descripcion_select'=>$codigo,'seguridad'=>'activo']);
+        q_pf("INSERT INTO adm_accion_grupo(adm_accion_id,adm_grupo_id,codigo,descripcion) VALUES(?,1,?,?)", [$aid,$codigo,$accion]);
+    }
+    $tipo = (int)q_pf("SELECT id FROM cat_sat_tipo_relacion WHERE codigo='04' LIMIT 1")->fetchColumn();
+    $relacion = (int)q_pf('SELECT COALESCE(MAX(id),0)+1 FROM fc_relacion')->fetchColumn();
+    $relacionada = (int)q_pf('SELECT COALESCE(MAX(id),0)+1 FROM fc_factura_relacionada')->fetchColumn();
+
+    $servicio = new factura_modelos\_factura_correccion($p, 1);
+    check_pf(!$servicio->requiere_revision($fid), 'Activó la corrección con la configuración apagada');
+    $servicio->exigir_cancelacion($fid, 2, null);
+    $config = proceso_validacion_pf(['modo'=>'informativa','validar_correccion_fiscal'=>true,'permitir_autovalidacion'=>true]);
+    $config['codigo'] = 'RF04FIS';
+    $config['prioridad'] = 100000;
+    $config['config']['etapas'][0]['evidencia'] = ['minimo'=>1];
+    $proceso = validacion_pf()->guardar_proceso($config);
+    try {
+        $fiscal = fiscal_pf();
+        check_pf($servicio->requiere_revision($fid), 'La opción activa no protegió la factura');
+        rechaza_pf(fn()=>$servicio->exigir_cancelacion($fid, 2, null), 'La aprobación de prefactura abrió la cancelación');
+        $enviar = static fn(int $motivo, ?string $uuid):array => validacion_pf()->enviar_correccion(
+            $pf['id'], $fid, $pf['revision'], $motivo, $uuid, 'Justificación ficticia de corrección');
+        rechaza_pf(fn()=>$enviar(1, null), 'Aceptó motivo 01 sin UUID');
+        rechaza_pf(fn()=>$enviar(1, $uuidOriginal), 'Aceptó sustituir un CFDI por sí mismo');
+        rechaza_pf(fn()=>$enviar(1, $uuidSustituto), 'Aceptó una sustituta sin relación 04');
+        q_pf("INSERT INTO fc_relacion(id,codigo,status,usuario_alta_id,usuario_update_id,descripcion_select,alias,codigo_bis,descripcion,cat_sat_tipo_relacion_id,fc_factura_id)
+            VALUES(?,'RF04-R','activo',1,1,'RF04-R','RF04-R','RF04-R','RF04-R',?,?)", [$relacion,$tipo,$fidSustituta]);
+        q_pf("INSERT INTO fc_factura_relacionada(id,codigo,status,usuario_alta_id,usuario_update_id,descripcion_select,alias,codigo_bis,descripcion,fc_relacion_id,fc_factura_id)
+            VALUES(?,'RF04-FR','activo',1,1,'RF04-FR','RF04-FR','RF04-FR','RF04-FR',?,?)", [$relacionada,$relacion,$fid]);
+        $solicitud = $enviar(1, strtolower($uuidSustituto));
+        $sid = $solicitud['solicitud']['id'];
+        check_pf($solicitud['correccion_fiscal']['uuid_sustitucion'] === $uuidSustituto
+            && validacion_pf()->resumen($pf['id'])['solicitud']['solicitud']['id'] === $original['solicitud']['solicitud']['id'],
+            'La corrección sustituyó la revisión comercial o cambió el UUID');
+        rechaza_pf(fn()=>$servicio->exigir_cancelacion($fid, 1, $uuidSustituto), 'Permitió cancelar con la revisión pendiente');
+        rechaza_pf(fn()=>aprobar_evidencia_qa($solicitud), 'Aprobó sin evidencia');
+        $respaldada = subir_evidencia_qa($solicitud, [archivo_evidencia_qa()]);
+        $devuelta = validacion_pf(2)->resolver($sid, 'REV', 'devolver', 'Falta conformidad del área', $respaldada['solicitud']['revision']);
+        check_pf($devuelta['solicitud']['estado'] === 'devuelta'
+            && $servicio->estado($fid)['observacion_devolucion'] === 'Falta conformidad del área',
+            'La corrección no quedó devuelta con un motivo visible');
+        rechaza_pf(fn()=>$servicio->exigir_cancelacion($fid, 1, $uuidSustituto), 'Permitió cancelar con revisión devuelta');
+        $nueva = $enviar(1, $uuidSustituto);
+        check_pf($nueva['etapas'][0]['evidencia']['actuales'] === 0, 'Reutilizó evidencia de una revisión devuelta');
+        $suplente = (int)q_pf('SELECT MAX(id)+1 FROM adm_usuario')->fetchColumn();
+        clonar_validacion_pf('adm_usuario', 2, $suplente, ['user'=>'rf04_fiscal_suplente']);
+        q_pf("UPDATE adm_usuario SET status='inactivo' WHERE id=2");
+        try {
+            $nuevaId = $nueva['solicitud']['id'];
+            $detalle = validacion_pf()->detalle($nuevaId);
+            check_pf($detalle['etapas'][0]['sin_revisor'], 'La corrección fiscal quedó sin vía de reasignación');
+            $reasignada = validacion_pf()->reasignar_responsables($nuevaId, 'REV', [$suplente], $nueva['solicitud']['revision'], 'Revisor fiscal suplente');
+            rechaza_pf(fn()=>$servicio->exigir_cancelacion($fid, 1, $uuidSustituto), 'Reasignar permitió cancelar antes de aprobar');
+            $aprobada = aprobar_evidencia_qa(subir_evidencia_qa($reasignada, [archivo_evidencia_qa()], $suplente), $suplente);
+        } finally {
+            q_pf("UPDATE adm_usuario SET status='activo' WHERE id=2");
+        }
+        check_pf($aprobada['solicitud']['estado'] === 'aprobada', 'La corrección no quedó aprobada');
+        $servicio->exigir_cancelacion($fid, 1, $uuidSustituto, $uuidOriginal);
+        rechaza_pf(fn()=>$servicio->exigir_cancelacion($fid, 1, $uuidSustituto, $uuidSustituto), 'Permitió enviar al PAC un UUID original distinto del revisado');
+        rechaza_pf(fn()=>$servicio->exigir_cancelacion($fid, 2, null), 'La aprobación autorizó un motivo distinto');
+        check_pf(fiscal_pf() === $fiscal, 'La revisión cambió los comprobantes fiscales');
+    } finally {
+        validacion_pf()->cambiar_estado_proceso($proceso['id'], false, $proceso['revision']);
+    }
+    check_pf($servicio->requiere_revision($fid), 'Desactivar la regla omitió una corrección ya iniciada');
+});
+
 $clases=$baseline['clases_reales'];
 foreach([_factura_revision::class,_factura_revision_reglas::class,\gamboamartin\facturacion\models\_factura_propuesta::class]as$clase){$f=(new ReflectionClass($clase))->getFileName();check_pf(is_string($f)&&str_starts_with($f,'/var/www/html/facturacion/'),'Clase nueva fuera de aplicación real');$clases[$clase]=['archivo'=>$f,'sha256'=>hash_file('sha256',$f)];}
 echo json_encode(['estado'=>'PASS_PREFACTURA_SQL_CASOS','suite'=>'factura_revision_integracion','baseline_casos'=>count($baseline['casos']),'casos'=>$casos,'aserciones'=>$aserciones,'pac_real'=>false,'clases_reales'=>$clases],JSON_THROW_ON_ERROR);

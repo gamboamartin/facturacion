@@ -8,8 +8,9 @@ final class PrefacturaEvidenciaMigracion
     public const VERSION = 'prefactura-evidencia-v1';
     private const TABLA = 'fc_prefactura_validacion_evidencia';
     private const SQL = __DIR__.'/sql/fc_prefactura_validacion_evidencia.sql';
+    private const SQL_DOCUMENTOS = __DIR__.'/sql/fc_prefactura_validacion_evidencia_documentos.sql';
 
-    public static function preparar(PDO $pdo, bool $aplicar = false, ?callable $guardar = null): array
+    public static function preparar(PDO $pdo, bool $aplicar = false, ?callable $guardar = null, bool $clasificar_documentos = false): array
     {
         if ($pdo->inTransaction() || ($aplicar && $guardar === null)) {
             throw new RuntimeException('Se requiere conexión libre y diario privado durable.');
@@ -22,7 +23,7 @@ final class PrefacturaEvidenciaMigracion
         try {
             PrefacturaValidacionMigracion::validarEsquema($pdo);
             $existe = self::filas($pdo, 'SELECT TABLE_NAME FROM information_schema.TABLES WHERE TABLE_SCHEMA=DATABASE() AND TABLE_NAME=?', [self::TABLA]) !== [];
-            if ($existe) { self::validarEsquema($pdo); }
+            $clasificacionInstalada = $existe && self::inspeccionarEsquema($pdo);
             $sql = file_get_contents(self::SQL);
             if (!is_string($sql) || substr_count($sql, 'CREATE TABLE '.self::TABLA.' (') !== 1) {
                 throw new RuntimeException('Falta la definición de evidencias.');
@@ -31,6 +32,17 @@ final class PrefacturaEvidenciaMigracion
                 'tabla'=>self::TABLA, 'crear_tabla'=>!$existe, 'tabla_creada'=>false,
                 'sql_sha256'=>hash('sha256', $sql), 'permisos_modificados'=>0,
                 'configuraciones_modificadas'=>0, 'decisiones_modificadas'=>0, 'facturas_modificadas'=>0];
+            $sqlDocumentos = null;
+            if ($clasificar_documentos) {
+                $sqlDocumentos = file_get_contents(self::SQL_DOCUMENTOS);
+                if (!is_string($sqlDocumentos) || substr_count($sqlDocumentos, 'ALTER TABLE '.self::TABLA) !== 1) {
+                    throw new RuntimeException('Falta la definición de clasificación de documentos.');
+                }
+                $plan['version'] = 'prefactura-evidencia-documentos-v1';
+                $plan['agregar_documento_codigo'] = !$clasificacionInstalada;
+                $plan['documento_codigo_agregado'] = false;
+                $plan['sql_documentos_sha256'] = hash('sha256', $sqlDocumentos);
+            }
             if (!$aplicar) { return $plan; }
             $plan['estado'] = 'PREPARADO';
             $guardar($plan); // Nunca crear una tabla sin dejar primero intención durable.
@@ -38,7 +50,13 @@ final class PrefacturaEvidenciaMigracion
                 $pdo->exec($sql);
                 $plan['tabla_creada'] = true;
             }
-            self::validarEsquema($pdo);
+            if ($sqlDocumentos !== null && !$clasificacionInstalada) {
+                $pdo->exec($sqlDocumentos);
+                $plan['documento_codigo_agregado'] = true;
+            }
+            if (!self::inspeccionarEsquema($pdo) && $clasificar_documentos) {
+                throw new RuntimeException('No se confirmó la clasificación de documentos.');
+            }
             $plan['estado'] = 'APLICADO';
             $guardar($plan);
             return $plan;
@@ -49,6 +67,11 @@ final class PrefacturaEvidenciaMigracion
     }
 
     public static function validarEsquema(PDO $pdo): void
+    {
+        self::inspeccionarEsquema($pdo);
+    }
+
+    private static function inspeccionarEsquema(PDO $pdo): bool
     {
         if ((int)$pdo->query('SELECT @@foreign_key_checks')->fetchColumn() !== 1) {
             throw new RuntimeException('Las claves foráneas deben estar activas.');
@@ -63,6 +86,8 @@ final class PrefacturaEvidenciaMigracion
             'tamano'=>'bigint unsigned', 'sha256'=>'char(64)', 'clave'=>'char(64)',
             'status'=>'varchar(20)', 'fecha_alta'=>'timestamp', 'fecha_retiro'=>'timestamp'];
         $cols = self::filas($pdo, 'SELECT COLUMN_NAME,COLUMN_TYPE,IS_NULLABLE,COLLATION_NAME,COLUMN_DEFAULT,EXTRA FROM information_schema.COLUMNS WHERE TABLE_SCHEMA=DATABASE() AND TABLE_NAME=? ORDER BY ORDINAL_POSITION', [self::TABLA]);
+        $clasificacionInstalada = in_array('documento_codigo', array_column($cols, 'COLUMN_NAME'), true);
+        if ($clasificacionInstalada) { $tipos['documento_codigo'] = 'varchar(32)'; }
         if (array_column($cols, 'COLUMN_NAME') !== array_keys($tipos)) { throw new RuntimeException('Columnas de evidencias incompatibles.'); }
         foreach ($cols as $c) {
             $nombre = $c['COLUMN_NAME'];
@@ -70,7 +95,7 @@ final class PrefacturaEvidenciaMigracion
             $extra = strtolower($c['EXTRA']);
             $default = self::valorDefault($c['COLUMN_DEFAULT']);
             $esperado = match ($nombre) { 'status'=>'activo', 'fecha_alta'=>'current_timestamp', default=>null };
-            if ($tipo !== $tipos[$nombre] || $c['IS_NULLABLE'] !== ($nombre === 'fecha_retiro' ? 'YES' : 'NO')
+            if ($tipo !== $tipos[$nombre] || $c['IS_NULLABLE'] !== (in_array($nombre, ['fecha_retiro','documento_codigo'], true) ? 'YES' : 'NO')
                 || $default !== $esperado || str_contains($extra, 'auto_increment') !== ($nombre === 'id')
                 || trim(str_replace('default_generated', '', $extra)) !== ($nombre === 'id' ? 'auto_increment' : '')) {
                 throw new RuntimeException('Tipo, default o auditoría de evidencias incompatible.');
@@ -104,6 +129,7 @@ final class PrefacturaEvidenciaMigracion
         if (self::filas($pdo, 'SELECT TRIGGER_NAME FROM information_schema.TRIGGERS WHERE TRIGGER_SCHEMA=DATABASE() AND EVENT_OBJECT_TABLE=?', [self::TABLA]) !== []) {
             throw new RuntimeException('La tabla de evidencias tiene disparadores no previstos.');
         }
+        return $clasificacionInstalada;
     }
 
     private static function valorDefault(mixed $valor): ?string

@@ -1684,7 +1684,7 @@
     {
       "id": "prefactura_validacion_reglas",
       "ejecutor": "ejecutar_phpunit.py",
-      "comprobaciones_esperadas": 9,
+      "comprobaciones_esperadas": 11,
       "fuentes": {
         "orm/_prefactura_validacion_reglas.php": "c3a78b3dd8a71fcf76de6f16243d07d55f9c636fc315370a23728bb911bce316"
       },
@@ -1699,7 +1699,9 @@
         "testRechazaRangoInvertido",
         "testReglaTodosMantieneDependenciaBloqueadaHastaUltimaFirma",
         "testReglaUnoLiberaConUnaFirmaYDevolucionQuedaVisible",
-        "testNoPermiteProcesoSinEtapaObligatoria"
+        "testNoPermiteProcesoSinEtapaObligatoria",
+        "testValidarCorreccionFiscalSeActivaConEvidenciaObligatoria",
+        "testValidarCorreccionFiscalRechazaExpedienteSinEvidenciaObligatoria"
       ]
     },
     {
@@ -1721,7 +1723,7 @@
     {
       "id": "prefactura_evidencia_archivo",
       "ejecutor": "ejecutar_phpunit.py",
-      "comprobaciones_esperadas": 13,
+      "comprobaciones_esperadas": 16,
       "clase_phpunit": "prefactura_evidencia/PrefacturaEvidenciaArchivoTest.php",
       "casos": [
         "testNombresInvalidosNoSeConviertenEnRutas",
@@ -1736,7 +1738,10 @@
         "testAlmacenRechazaRutasYClavesOSymlinks",
         "testConfiguracionHistoricaEsOpcionalYMinimosSeValidan",
         "testInstruccionesMultilineaSeConservanSinAceptarControles",
-        "testDtoCuentaMinimosSinExponerClavesRutasOHashes"
+        "testDtoCuentaMinimosSinExponerClavesRutasOHashes",
+        "testNormalizaCatalogoDocumentalYRechazaConfiguracionInvalida",
+        "testAdjuntosOpcionalesOGenericosNoCubrenOtrosDocumentos",
+        "testCatalogoTotalmenteOpcionalPermiteAprobarSinAdjuntos"
       ],
       "fuentes": {
         "orm/_prefactura_evidencia_archivo.php": "8237b1ce9f183ecefe37652612312551b16422b639d4b3a7e670f2924096e7ea",
@@ -2323,7 +2328,7 @@
       "registro": "pruebas/prefactura_integracion/factura_revision_registro.json",
       "ejecutor": "pruebas/prefactura_integracion/pruebarevision_factura.py",
       "obligatoria_antes_commit": true,
-      "casos": 40
+      "casos": 42
     },
     {
       "id": "pdf_fuentes_aguaban",

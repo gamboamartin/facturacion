@@ -9,6 +9,7 @@ use Dompdf\Options;
 use gamboamartin\administrador\models\adm_menu;
 use gamboamartin\administrador\models\adm_seccion;
 use gamboamartin\errores\errores;
+use gamboamartin\facturacion\models\_factura_correccion;
 use gamboamartin\facturacion\models\_prefactura_acceso;
 use gamboamartin\facturacion\models\_prefactura_evidencia_http;
 use gamboamartin\facturacion\models\fc_prefactura;
@@ -72,7 +73,7 @@ final class controlador_fc_prefactura extends controler
         if ($id !== null) {
             $query['registro_id'] = $id;
         }
-        foreach (['q', 'estado', 'desde', 'hasta', 'pagina', 'limite', 'factura_q', 'evidencia_id', 'factura_id', 'vista_previa'] as $key) {
+        foreach (['q', 'estado', 'desde', 'hasta', 'pagina', 'limite', 'factura_q', 'evidencia_id', 'factura_id', 'vista_previa', 'correccion_fiscal'] as $key) {
             if (isset($extra[$key]) && is_scalar($extra[$key])) {
                 $query[$key] = (string)$extra[$key];
             }
@@ -177,8 +178,10 @@ final class controlador_fc_prefactura extends controler
                         throw new InvalidArgumentException('Selecciona los revisores y explica el motivo de la reasignación.');
                     }
                     $ids = array_map(fn($id): int => $this->entero($id, 'El revisor'), $responsables);
-                    $servicio->reasignar_responsables($solicitud, $etapa, $ids, $revision, $motivo);
-                    $_SESSION['fc_prefactura_exito'] = 'Revisores reasignados. La propuesta sigue pendiente de aprobación.';
+                    $resultado = $servicio->reasignar_responsables($solicitud, $etapa, $ids, $revision, $motivo);
+                    $_SESSION['fc_prefactura_exito'] = empty($resultado['correccion_fiscal'])
+                        ? 'Revisores reasignados. La propuesta sigue pendiente de aprobación.'
+                        : 'Revisores reasignados. La corrección fiscal sigue pendiente de aprobación.';
                     header('Location: '.$retornoReasignacion, true, 303); exit;
                 } else { throw new InvalidArgumentException('La operación no es válida.'); }
                 $_SESSION['fc_prefactura_exito'] = $mensaje;
@@ -231,7 +234,7 @@ final class controlador_fc_prefactura extends controler
             }
             $fid=(int)($detalle['solicitud']['factura_id'] ?? 0);
             $revisionFactura=new \gamboamartin\facturacion\models\_factura_revision($this->link,_prefactura_acceso::usuario_sesion());
-            if ($fid>0 && \gamboamartin\facturacion\models\_factura_revision::disponible($this->link)) {
+            if ($fid>0 && empty($detalle['correccion_fiscal']) && \gamboamartin\facturacion\models\_factura_revision::disponible($this->link)) {
                 try {
                     $resumen=$revisionFactura->resumen($fid);
                     $historica=(bool)($resumen['verificacion_origen_pendiente'] ?? false);
@@ -267,6 +270,17 @@ final class controlador_fc_prefactura extends controler
                 $resumen = $servicio->resumen($fid);
                 if ((int)($resumen['prefactura']['id'] ?? 0) !== $this->id()) {
                     throw new RuntimeException('La factura no corresponde a esta prefactura.', 409);
+                }
+                if (($_GET['correccion_fiscal'] ?? '') === '1') {
+                    $correccion = new _factura_correccion($this->link, _prefactura_acceso::usuario_sesion());
+                    if (!$resumen['puede_cancelar'] || !$correccion->requiere_revision($fid)) {
+                        throw new RuntimeException('Esta factura no admite el envío a revisión de corrección fiscal.', 403);
+                    }
+                    $this->prefactura_config['correccion_fiscal'] = [
+                        'factura_id'=>$fid, 'prefactura'=>$resumen['prefactura'],
+                        'estado'=>$correccion->estado($fid), 'motivos'=>$correccion->motivos(),
+                    ];
+                    return;
                 }
                 $expediente = !empty($resumen['puede_ver_expediente']) ? $servicio->expediente($fid) : ['archivos'=>[]];
                 $this->revision_factura_config = _revision_factura_presentacion::panel(
@@ -322,6 +336,18 @@ final class controlador_fc_prefactura extends controler
                         throw new RuntimeException('La factura no corresponde a esta prefactura.',409);
                     }
                     $op=$_POST['op'] ?? 'enviar';
+                    if ($op === 'enviar_correccion') {
+                        $pfId = (int)$contexto['prefactura']['id'];
+                        $urlReenvio = $this->url_prefactura('enviar_validacion', $pfId, ['factura_id'=>$fid,'correccion_fiscal'=>1]);
+                        $motivoId = $this->entero($_POST['motivo_cancelacion_id'] ?? null, 'El motivo de cancelación');
+                        $uuid = $_POST['uuid_sustitucion'] ?? '';
+                        if (!is_string($uuid) || strlen($uuid) > 36) {
+                            throw new InvalidArgumentException('Ingresa un UUID sustituto válido.');
+                        }
+                        $this->validaciones()->enviar_correccion($pfId, $fid, $revisionPf, $motivoId, $uuid, $motivo);
+                        $_SESSION['fc_prefactura_exito'] = 'Corrección enviada a revisión documental. La cancelación queda bloqueada hasta aprobarla.';
+                        header('Location: '.$urlReenvio, true, 303); exit;
+                    }
                     if ($op==='adenda') {
                         $revisionFactura->autorizar_adenda($fid,$revisionPf,$motivo);
                         $_SESSION['fc_prefactura_exito']='Rectificación registrada con evidencia. Aún se necesita solicitar y aprobar la revisión de esta factura.';
@@ -365,7 +391,9 @@ final class controlador_fc_prefactura extends controler
                     if ($op === 'adjuntar_evidencias') {
                         if (!is_string($etapa)) { throw new InvalidArgumentException('Selecciona la etapa de la evidencia.'); }
                         $archivos = _prefactura_evidencia_http::archivos($_FILES);
-                        $this->validaciones()->adjuntar_evidencias($id,$etapa,$archivos,$revision,$this->directorio_evidencias());
+                        $documento = $_POST['documento_codigo'] ?? null;
+                        if ($documento !== null && !is_string($documento)) { throw new InvalidArgumentException('Selecciona un tipo de documento válido.'); }
+                        $this->validaciones()->adjuntar_evidencias($id,$etapa,$archivos,$revision,$this->directorio_evidencias(),$documento);
                         $cantidad = count($archivos);
                         $mensajeExito = $cantidad === 1 ? 'Se adjuntó 1 archivo a la etapa.' : "Se adjuntaron $cantidad archivos a la etapa.";
                     } elseif ($op === 'retirar_evidencia') {

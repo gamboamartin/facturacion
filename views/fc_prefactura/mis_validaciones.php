@@ -18,7 +18,11 @@ $pv_bandeja_estados=['en_revision'=>'En revisión','aprobada'=>'Aprobada','devue
     <div class="pv-grid">
         <?php foreach ($pv_bandeja['registros'] ?? [] as $pv_item):
             $pv_sol=$pv_item['solicitud'];
-            $pv_tipo=($pv_sol['tipo_documento'] ?? '')==='factura' ? 'Factura' : 'Prefactura';
+            $pv_tipo=match(true) {
+                !empty($pv_item['correccion_fiscal']) => 'Corrección fiscal',
+                ($pv_sol['tipo_documento'] ?? '')==='factura' => 'Factura',
+                default => 'Prefactura'
+            };
             $pv_folio=$pv_item['documento']['codigo'] ?? 'Solicitud '.$pv_sol['id'];
             $pv_url=$pf_url('consulta_validacion',(int)$pv_sol['id']);
             $pv_siguiente=null;
@@ -29,7 +33,10 @@ $pv_bandeja_estados=['en_revision'=>'En revisión','aprobada'=>'Aprobada','devue
                 }
             }
             $pv_faltan=(int)($pv_siguiente['evidencia']['faltantes'] ?? 0);
+            $pv_por_documento=!empty($pv_siguiente['evidencia']['documentos']);
             $pv_descripcion=match(true) {
+                $pv_por_documento && $pv_faltan===1 => 'Falta 1 documento obligatorio para aprobar',
+                $pv_por_documento && $pv_faltan>1 => 'Faltan '.$pv_faltan.' documentos obligatorios para aprobar',
                 $pv_faltan===1 => 'Falta 1 archivo para aprobar',
                 $pv_faltan>1 => 'Faltan '.$pv_faltan.' archivos para aprobar',
                 isset($pv_siguiente['evidencia']['minimo']) => 'Puedes revisar el expediente y decidir',

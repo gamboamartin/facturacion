@@ -1,6 +1,16 @@
 <?php
 $pf_titulo=!empty($controlador->prefactura_config['solicitud_factura']) ? 'Solicitar revisión de la factura' : 'Resultado de la revisión';
+$pf_correccion = $controlador->prefactura_config['correccion_fiscal'] ?? null;
+if ($pf_correccion !== null) {
+    $pf_titulo = 'Corrección fiscal';
+    $pf_subtitulo = 'Envía el motivo y el CFDI sustituto a revisión documental.';
+}
 require __DIR__.'/_inicio.php';
+if ($pf_correccion !== null) {
+    require __DIR__.'/correccion_fiscal.php';
+    echo '</section>';
+    return;
+}
 if (!empty($pf_config['solicitud_factura'])) {
     require __DIR__.'/../../templates/fc_factura/revision_documental.php';
     echo '</section>';

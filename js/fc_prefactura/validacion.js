@@ -1,6 +1,20 @@
 (() => {
 'use strict';
 const root=document.getElementById('fc-prefactura'); if(!root || root.dataset.pvReady)return; root.dataset.pvReady='1';
+const correccion=root.querySelector('[data-pv-correccion]');
+if(correccion){
+ const motivo=correccion.querySelector('[name=motivo_cancelacion_id]');
+ const campo=correccion.querySelector('[data-pv-correccion-uuid]');
+ const uuid=campo.querySelector('input');
+ const actualizar=()=>{
+  const aplica=motivo.selectedOptions[0]?.dataset.satCodigo==='01';
+  campo.hidden=!aplica;
+  uuid.disabled=!aplica;
+  uuid.required=aplica;
+ };
+ motivo.addEventListener('change',actualizar);
+ actualizar();
+}
 const facturaPolicy=root.querySelector('[data-pv-factura-policy]');
 if (facturaPolicy) {
  const mode=facturaPolicy.querySelector('[name="politica_origen"][value="propuesta"]');
@@ -64,6 +78,7 @@ const enhancePicker=select=>{
 const editor=root.querySelector('[data-pv-editor]');
 if(editor){
  const stages=editor.querySelector('[data-pv-stages]'), template=root.querySelector('#pv-stage-template'), preview=editor.querySelector('[data-pv-preview]');
+ const documentTemplate=root.querySelector('#pv-document-template');
  const viewControls=editor.querySelector('[data-pv-stage-view-controls]'), toggleAll=editor.querySelector('[data-pv-toggle-all]');
  if(viewControls)viewControls.hidden=false;
  const collapseStage=(row,collapsed)=>{const fields=row.querySelector('[data-pv-stage-fields]'),toggle=row.querySelector('[data-pv-toggle-stage]');if(!fields||!toggle)return;row.dataset.pvCollapsed=collapsed?'1':'0';fields.hidden=collapsed;toggle.setAttribute('aria-expanded',collapsed?'false':'true');toggle.textContent=collapsed?'Editar etapa':'Resumir etapa';};
@@ -80,43 +95,79 @@ if(editor){
   const count=Number(input.value);
   return /^(0|[1-9]\d*)$/.test(input.value)&&count>=Number(input.min)&&count<=Number(input.max);
  };
- const updateEvidencePreview=(group)=>{
+ const updateDocumentSettings=(group,rows)=>{
+  const prefix=group.querySelector('[data-pv-evidence-min]').name.replace(/\[minimo\]$/,'');
+  const codes=rows.map(row=>row.querySelector('[data-pv-document-field="codigo"]').value.toUpperCase());
+  let required=0;
+  let valid=true;
+  rows.forEach((row,index)=>{
+   const name=row.querySelector('[data-pv-document-field="nombre"]');
+   const code=row.querySelector('[data-pv-document-field="codigo"]');
+   const requirement=row.querySelector('[data-pv-document-field="obligatorio"]');
+   for(const field of [name,code,requirement]){
+    field.name=prefix+'[documentos]['+index+']['+field.dataset.pvDocumentField+']';
+   }
+   name.setCustomValidity(name.value.trim()?'':'Escribe el nombre del documento.');
+   const duplicate=code.value!==''&&codes.indexOf(codes[index])!==codes.lastIndexOf(codes[index]);
+   code.setCustomValidity(duplicate?'Los códigos de documento deben ser únicos en la etapa.':'');
+   valid=valid&&name.validity.valid&&code.validity.valid;
+   if(requirement.value==='1')required++;
+   const remove=row.querySelector('[data-pv-document-remove]');
+   remove.hidden=false;
+   remove.setAttribute('aria-label','Quitar tipo de documento '+(name.value.trim()||index+1));
+  });
+  const add=group.querySelector('[data-pv-document-add]');
+  add.hidden=false;
+  add.disabled=rows.length>=20;
+  add.textContent=add.disabled?'Máximo de 20 tipos alcanzado':'Agregar tipo de documento';
+  return {valid,required};
+ };
+ const updateEvidence=(group)=>{
   const input=group.querySelector('[data-pv-evidence-min]');
   const count=Number(input.value);
+  const rows=[...group.querySelectorAll('[data-pv-document-row]')];
+  const byDocument=rows.length>0;
   const required=group.querySelector('[data-pv-evidence-mode]').value==='obligatoria';
-  const valid=validEvidenceMinimum(input);
+  const minimumFields=group.querySelector('[data-pv-evidence-fields]');
+  minimumFields.hidden=byDocument;
+  minimumFields.dataset.pvEvidenceRequired=String(required);
+  input.min=required?'1':'0';
+  input.readOnly=byDocument||!required;
+  group.querySelector('[data-pv-evidence-min-field]').hidden=!required;
+  group.querySelector('[data-pv-evidence-min-help]').textContent='Indica un mínimo entero de 1 a 20 archivos.';
+  group.querySelector('[data-pv-evidence-mode-field]').hidden=false;
+  group.querySelector('[data-pv-evidence-preview]').hidden=false;
+  const documents=updateDocumentSettings(group,rows);
+  const valid=byDocument?documents.valid:validEvidenceMinimum(input);
+  input.setCustomValidity(byDocument||valid?'':'Indica un mínimo entero de 1 a 20 archivos.');
   const amount=count+' archivo'+(count===1?'':'s');
   const instructions=group.querySelector('[data-pv-evidence-instructions]').value.trim();
   const summary=group.querySelector('[data-pv-evidence-summary]');
   const previewInstructions=group.querySelector('[data-pv-evidence-preview-instructions]');
-  summary.textContent=required?(valid?'Mínimo '+amount:'Mínimo pendiente'):'Opcional';
-  group.querySelector('[data-pv-evidence-preview-rule]').textContent=required
-   ?(valid?'Adjunta al menos '+amount+' para poder aprobar.':'Define cuántos archivos se necesitan para aprobar.')
-   :'Puedes aprobar sin adjuntos. Si tienes respaldo, puedes adjuntarlo.';
+  summary.hidden=false;
   previewInstructions.textContent=instructions;
   previewInstructions.hidden=!instructions;
+  const previewRule=group.querySelector('[data-pv-evidence-preview-rule]');
+  if(byDocument){
+   const optional=rows.length-documents.required;
+   const label=documents.required+' obligatorio'+(documents.required===1?'':'s')+' · '+optional+' opcional'+(optional===1?'':'es');
+   summary.textContent=label;
+   previewRule.textContent=documents.required
+    ?'Adjunta al menos un archivo para cada documento obligatorio antes de aprobar.'
+    :'Puedes aprobar sin adjuntos y aportar cualquiera de los documentos opcionales como respaldo.';
+   return {valid,label,orderLabel:label,required:documents.required>0};
+  }
+  summary.textContent=required?(valid?'Mínimo '+amount:'Mínimo pendiente'):'Opcional';
+  previewRule.textContent=required
+   ?(valid?'Adjunta al menos '+amount+' para poder aprobar.':'Define cuántos archivos se necesitan para aprobar.')
+   :'Puedes aprobar sin adjuntos. Si tienes respaldo, puedes adjuntarlo.';
   const label=required?(valid?'mínimo '+amount:'mínimo pendiente'):'evidencia opcional';
-  return {valid,label,orderLabel:required&&valid?amount:label};
- };
- const updateEvidence=(group)=>{
-  const input=group.querySelector('[data-pv-evidence-min]');
-  const required=group.querySelector('[data-pv-evidence-mode]').value==='obligatoria';
-  group.querySelector('[data-pv-evidence-fields]').dataset.pvEvidenceRequired=String(required);
-  input.min=required?'1':'0';
-  input.readOnly=!required;
-  group.querySelector('[data-pv-evidence-min-field]').hidden=!required;
-  group.querySelector('[data-pv-evidence-min-help]').textContent='Indica un mínimo entero de 1 a 20 archivos.';
-  group.querySelector('[data-pv-evidence-mode-field]').hidden=false;
-  group.querySelector('[data-pv-evidence-summary]').hidden=false;
-  group.querySelector('[data-pv-evidence-preview]').hidden=false;
-  const state=updateEvidencePreview(group);
-  input.setCustomValidity(state.valid?'':'Indica un mínimo entero de 1 a 20 archivos.');
-  return state;
+  return {valid,label,orderLabel:required&&valid?amount:label,required};
  };
  const update=()=>{
   const rows=[...stages.querySelectorAll('[data-pv-stage]')], codes=rows.map(r=>r.querySelector('[data-pv-code]').value.trim());
   let error='';const dependencies=new Map(), requirements=[];
-  let evidenceValid=rows.length>0;
+  let evidenceValid=rows.length>0,evidenceRequired=0;
   rows.forEach((row,i)=>{
    row.querySelector('[data-pv-number]').textContent=String(i+1);
    row.querySelectorAll('[name]').forEach(el=>{el.name=el.name.replace(/\[etapas\]\[[^\]]+\]/,'[etapas]['+i+']');});
@@ -131,6 +182,7 @@ if(editor){
 
    const evidence=updateEvidence(row.querySelector('[data-pv-evidence-config]'));
    evidenceValid=evidenceValid&&evidence.valid;
+   if(evidence.required)evidenceRequired++;
    requirements.push((codes[i]||'Etapa '+(i+1))+': '+evidence.orderLabel);
    const stageSummary=row.querySelector('[data-pv-stage-summary]');
    if(stageSummary){const name=row.querySelector('input[name$="[nombre]"]').value.trim()||codes[i]||'Etapa '+(i+1),responsables=row.querySelector('select[data-pv-picker="responsables"]').selectedOptions.length,deps=dependencies.get(codes[i])||[];stageSummary.textContent=name+' · '+responsables+' responsable'+(responsables===1?'':'s')+' · '+evidence.label+' · '+(deps.length?'espera '+deps.slice(0,2).join(', ')+(deps.length>2?' y '+(deps.length-2)+' más':''):'sin dependencias');}
@@ -146,7 +198,7 @@ if(editor){
   preview.classList.toggle('pv-invalid',!!error);preview.textContent=error||'Orden posible de revisión: '+order.join(' → ')+'. Las etapas sin dependencias pueden revisarse en paralelo. '+requirements.join(' · ')+'.';
   editor.dataset.pvInvalid=error;
   const overview=editor.querySelector('[data-pv-designer-status]'),mode=editor.querySelector('[data-pv-mode]'),description=editor.querySelector('[data-pv-mode-description]');
-  if(overview)overview.textContent=rows.length+' etapa'+(rows.length===1?'':'s')+' · '+rows.filter(row=>row.querySelector('select[data-pv-picker="responsables"]').selectedOptions.length>0).length+' con responsables · '+rows.filter(row=>Number(row.querySelector('[data-pv-evidence-min]')?.value)>0).length+' con evidencia obligatoria';
+  if(overview)overview.textContent=rows.length+' etapa'+(rows.length===1?'':'s')+' · '+rows.filter(row=>row.querySelector('select[data-pv-picker="responsables"]').selectedOptions.length>0).length+' con responsables · '+evidenceRequired+' con evidencia obligatoria';
   const descriptions={informativa:'Informativa: este proceso registra la revisión. La política general puede exigir requisitos adicionales.',bloquear_timbrado:'Restrictiva: se puede preparar la factura; para timbrarla se necesita aprobación.',bloquear_creacion:'Restrictiva: la prefactura necesita aprobación antes de generar su factura.'};
   if(description&&mode)description.textContent=descriptions[mode.value]||'';
   if(checklist){
@@ -160,7 +212,7 @@ if(editor){
    const enabled=assigned&&reviewers.every(options=>options.every(option=>option.dataset.pvReviewerEnabled==='1'));
    setCheck('responsables',enabled,enabled?'Los responsables seleccionados tienen acceso de revisión.':assigned?'Hay responsables sin acceso de revisión comprobado. Guarda inactivo y revisa sus perfiles.':'Selecciona responsables en cada etapa.');
    setCheck('dependencias',!error,error||'Las dependencias no presentan ciclos ni etapas inexistentes.');
-   setCheck('evidencia',evidenceValid,evidenceValid?'Los requisitos de evidencia están listos.':'Indica de 1 a 20 archivos en cada etapa que exija evidencia.');
+   setCheck('evidencia',evidenceValid,evidenceValid?'Los requisitos de evidencia están listos.':'Revisa los mínimos y completa los nombres y códigos únicos de los tipos de documento.');
    setCheck('alcance',false,'Revisión manual: confirma modalidad, empresa, importes, prioridad y autovalidación antes de activar.');
   }
   const save=editor.querySelector('[data-pv-save]');
@@ -170,6 +222,24 @@ if(editor){
  if(toggleAll)toggleAll.addEventListener('click',()=>{const rows=[...stages.querySelectorAll('[data-pv-stage]')],collapse=rows.some(row=>row.dataset.pvCollapsed!=='1');rows.forEach(row=>collapseStage(row,collapse));update();});
  let invalidFocusPending=false;
  editor.addEventListener('invalid',event=>{const row=event.target.closest('[data-pv-stage]');if(!row)return;collapseStage(row,false);update();if(!invalidFocusPending){invalidFocusPending=true;const field=event.target;requestAnimationFrame(()=>{field.focus();invalidFocusPending=false;});}},true);
+ stages.addEventListener('click',event=>{
+  const add=event.target.closest('[data-pv-document-add]');
+  const remove=event.target.closest('[data-pv-document-remove]');
+  if(!add&&!remove)return;
+  const group=(add||remove).closest('[data-pv-evidence-config]');
+  const list=group.querySelector('[data-pv-document-list]');
+  if(add){
+   list.append(documentTemplate.content.cloneNode(true));
+   update();
+   list.lastElementChild.querySelector('input').focus();
+  }else{
+   const row=remove.closest('[data-pv-document-row]');
+   const next=row.nextElementSibling||row.previousElementSibling;
+   row.remove();
+   update();
+   (next?.querySelector('input')||group.querySelector('[data-pv-document-add]')).focus();
+  }
+ });
  stages.addEventListener('click',event=>{const toggle=event.target.closest('[data-pv-toggle-stage]');if(toggle){const row=toggle.closest('[data-pv-stage]');collapseStage(row,row.dataset.pvCollapsed!=='1');update();return;}const remove=event.target.closest('[data-pv-remove]');if(remove){remove.closest('[data-pv-stage]').remove();update();}});
  stages.addEventListener('change',event=>{
   const mode=event.target.closest('[data-pv-evidence-mode]');
@@ -184,7 +254,7 @@ if(editor){
  stages.addEventListener('input',event=>{
   if(event.target.closest('[data-pv-picker-box]')||event.target.matches('[data-pv-evidence-mode]'))return;
   if(event.target.matches('[data-pv-evidence-instructions]')){
-   updateEvidencePreview(event.target.closest('[data-pv-evidence-config]'));
+   updateEvidence(event.target.closest('[data-pv-evidence-config]'));
    return;
   }
   update();
