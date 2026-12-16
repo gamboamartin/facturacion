@@ -251,6 +251,14 @@ class controlador_aguaban_punto_medicion extends system
             array(
                 'codigo' => 'activo',
                 'descripcion' => 'Activo'
+            ),
+            array(
+                'codigo' => 'inactivo',
+                'descripcion' => 'Inactivo'
+            ),
+            array(
+                'codigo' => 'pendiente',
+                'descripcion' => 'Pendiente'
             )
         );
 
