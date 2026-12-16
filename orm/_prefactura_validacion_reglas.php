@@ -7,6 +7,8 @@ use InvalidArgumentException;
 final class _prefactura_validacion_reglas
 {
     public const EVENTOS_AVISO = ['asignacion','reasignacion','devolucion'];
+    private const CARGA_POR_TIPO = ['prefactura' => 'carga_prefactura', 'factura' => 'carga_factura'];
+    private const MODOS_CARGA = ['revision', 'solicitante', 'ambos'];
 
     public static function texto(mixed $v, int $max, bool $obligatorio = true): string
     {
@@ -55,7 +57,7 @@ final class _prefactura_validacion_reglas
             if(($color[$c]??0)===2)return;$color[$c]=1;
             foreach($etapas[$c]['dependencias']as$dep){if(!isset($etapas[$dep]))throw new InvalidArgumentException('Una dependencia no existe.',422);$visitar($dep);}$color[$c]=2;
         };
-        foreach(array_keys($etapas)as$c)$visitar($c);
+        foreach(array_keys($etapas)as$c)$visitar((string)$c);
         if(!array_filter($etapas,static fn($e)=>$e['obligatoria']))throw new InvalidArgumentException('Debe existir al menos una etapa obligatoria.',422);
         $config = ['nombre'=>self::texto($d['nombre']??'',150),'empresa_id'=>($d['empresa_id']??'')===''?null:(isset($d['empresa_id'])?self::entero($d['empresa_id']):null),
             'importe_min'=>$min,'importe_max'=>$max,'modo'=>$modo,'permitir_autovalidacion'=>self::booleano($d['permitir_autovalidacion']??false),
@@ -66,7 +68,27 @@ final class _prefactura_validacion_reglas
             }
             $config['validar_correccion_fiscal'] = true;
         }
+        self::validar_maximo_envio($config);
         return $config;
+    }
+
+    private static function validar_maximo_envio(array $config): void
+    {
+        foreach (array_keys(self::CARGA_POR_TIPO) as $tipo) {
+            $minimo = 0;
+            foreach (self::etapas_carga($config, $tipo) as $etapa) {
+                if (self::carga_evidencia($etapa, $tipo) !== 'solicitante') {
+                    continue;
+                }
+                $evidencia = $etapa['evidencia'];
+                $minimo += isset($evidencia['documentos'])
+                    ? count(array_filter(array_column($evidencia['documentos'], 'obligatorio')))
+                    : $evidencia['minimo'];
+            }
+            if ($minimo > 20) {
+                throw new InvalidArgumentException('El envío de '.$tipo.' admite hasta veinte archivos. Reduce los adjuntos obligatorios al enviar.', 422);
+            }
+        }
     }
 
     private static function etapa_con_evidencia_obligatoria(array $etapa): bool
@@ -94,7 +116,9 @@ final class _prefactura_validacion_reglas
     }
     public static function evidencia(mixed $config): array
     {
-        if(!is_array($config)||array_diff(array_keys($config),['minimo','instrucciones','documentos']))throw new InvalidArgumentException('Revisa la configuración de evidencias.',422);
+        if (!is_array($config) || array_diff(array_keys($config), ['minimo','instrucciones','documentos', ...array_values(self::CARGA_POR_TIPO)])) {
+            throw new InvalidArgumentException('Revisa la configuración de evidencias.', 422);
+        }
         $instrucciones=$config['instrucciones']??'';
         if(!is_string($instrucciones)||!mb_check_encoding($instrucciones,'UTF-8'))throw new InvalidArgumentException('Revisa las instrucciones de evidencia.',422);
         $instrucciones=str_replace(["\r\n","\r"],"\n",$instrucciones);
@@ -106,7 +130,27 @@ final class _prefactura_validacion_reglas
                 $regla['documentos'] = $documentos;
             }
         }
+        foreach (self::CARGA_POR_TIPO as $campo) {
+            if (array_key_exists($campo, $config)) {
+                if (!in_array($config[$campo], self::MODOS_CARGA, true)) {
+                    throw new InvalidArgumentException('Selecciona quién puede cargar evidencias al enviar el documento.', 422);
+                }
+                $regla[$campo] = $config[$campo];
+            }
+        }
         return $regla;
+    }
+
+    public static function carga_evidencia(array $etapa, string $tipo): string
+    {
+        $campo = self::CARGA_POR_TIPO[$tipo] ?? null;
+        return $campo === null ? 'revision' : ($etapa['evidencia'][$campo] ?? 'revision');
+    }
+
+    public static function etapas_carga(array $config, string $tipo): array
+    {
+        return array_values(array_filter($config['etapas'],
+            static fn(array $etapa): bool => self::carga_evidencia($etapa, $tipo) !== 'revision'));
     }
 
     private static function documentos_evidencia(mixed $filas): array

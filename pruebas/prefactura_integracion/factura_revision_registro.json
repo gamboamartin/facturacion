@@ -43,7 +43,9 @@
     "factura_con_uuid_orienta_correccion_y_bloquea_revision",
     "factura_bloqueada_conserva_folio_y_motivo_exacto_antes_del_pac",
     "documentos_por_etapa_migran_y_solo_bloquean_obligatorios",
-    "correccion_fiscal_con_uuid_necesita_aprobacion_propia_e_inmutable"
+    "correccion_fiscal_con_uuid_necesita_aprobacion_propia_e_inmutable",
+    "prefactura_carga_solicitante_exige_respaldo_y_lo_entrega_al_revisor",
+    "factura_carga_mixta_previsualiza_umbrales_y_mantiene_bloqueo_hasta_aprobar"
   ],
   "limites": "SQL y clases reales en motor efímero sin red/PAC; baseline anterior se verifica completo sin cambiar expectativas."
 }

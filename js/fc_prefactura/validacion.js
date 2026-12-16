@@ -153,14 +153,14 @@ if(editor){
    const label=documents.required+' obligatorio'+(documents.required===1?'':'s')+' · '+optional+' opcional'+(optional===1?'':'es');
    summary.textContent=label;
    previewRule.textContent=documents.required
-    ?'Adjunta al menos un archivo para cada documento obligatorio antes de aprobar.'
-    :'Puedes aprobar sin adjuntos y aportar cualquiera de los documentos opcionales como respaldo.';
+    ?'Se requiere al menos un archivo por cada tipo obligatorio.'
+    :'Puedes aportar cualquiera de los documentos como respaldo.';
    return {valid,label,orderLabel:label,required:documents.required>0};
   }
   summary.textContent=required?(valid?'Mínimo '+amount:'Mínimo pendiente'):'Opcional';
   previewRule.textContent=required
-   ?(valid?'Adjunta al menos '+amount+' para poder aprobar.':'Define cuántos archivos se necesitan para aprobar.')
-   :'Puedes aprobar sin adjuntos. Si tienes respaldo, puedes adjuntarlo.';
+   ?(valid?'Se requiere un mínimo de '+amount+'.':'Define cuántos archivos se necesitan.')
+   :'Puedes continuar sin adjuntos.';
   const label=required?(valid?'mínimo '+amount:'mínimo pendiente'):'evidencia opcional';
   return {valid,label,orderLabel:required&&valid?amount:label,required};
  };

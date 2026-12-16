@@ -69,11 +69,13 @@ const {chromium}=require('/home/em3/.cache/codex-runtimes/codex-primary-runtime/
  const evidencePayload=()=>firstStage.evaluate(stage=>[...new FormData(stage.closest('form'))].filter(([name])=>name.startsWith('proceso[config][etapas][0][evidencia]')));
  await evidenceMode.selectOption('opcional');
  assert(!(await evidenceMin.isVisible()));
- assert((await previewRule.innerText()).includes('Puedes aprobar sin adjuntos'));
+ assert((await previewRule.innerText()).includes('Puedes continuar sin adjuntos'));
  await evidenceInstructions.fill(instructions);
  assert.equal(await previewInstructions.textContent(),instructions);
  assert.equal(await previewInstructions.locator('b').count(),0);
  assert.deepEqual(await evidencePayload(),[
+  ['proceso[config][etapas][0][evidencia][carga_prefactura]','revision'],
+  ['proceso[config][etapas][0][evidencia][carga_factura]','revision'],
   ['proceso[config][etapas][0][evidencia][minimo]','0'],
   ['proceso[config][etapas][0][evidencia][instrucciones]',instructions]
  ]);
@@ -83,8 +85,13 @@ const {chromium}=require('/home/em3/.cache/codex-runtimes/codex-primary-runtime/
  await evidenceMin.fill('0');
  assert(!(await evidenceMin.evaluate(field=>field.checkValidity())));
  await evidenceMin.fill('3');
- assert((await previewRule.innerText()).includes('al menos 3 archivos'));
- assert.equal((await evidencePayload())[0][1],'3');
+ assert((await previewRule.innerText()).includes('un mínimo de 3 archivos'));
+ assert.equal(new Map(await evidencePayload()).get('proceso[config][etapas][0][evidencia][minimo]'),'3');
+ await firstStage.locator('select[name$="[carga_prefactura]"]').selectOption('solicitante');
+ await firstStage.locator('select[name$="[carga_factura]"]').selectOption('ambos');
+ const modosCarga=new Map(await evidencePayload());
+ assert.equal(modosCarga.get('proceso[config][etapas][0][evidencia][carga_prefactura]'),'solicitante');
+ assert.equal(modosCarga.get('proceso[config][etapas][0][evidencia][carga_factura]'),'ambos');
  for(const width of [1440,390]){
   await page.setViewportSize({width,height:900});
   const evidenceBlock=firstStage.locator('[data-pv-evidence-config]');

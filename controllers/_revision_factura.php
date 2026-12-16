@@ -4,6 +4,7 @@ namespace gamboamartin\facturacion\controllers;
 
 use gamboamartin\facturacion\models\_factura_revision;
 use gamboamartin\facturacion\models\_prefactura_acceso;
+use gamboamartin\facturacion\models\_prefactura_evidencia_http;
 use gamboamartin\facturacion\models\_prefactura_validacion;
 use PDO;
 use Throwable;
@@ -53,6 +54,23 @@ trait _revision_factura
 /** Rutas de adjuntos autorizados: nunca contiene ubicaciones físicas o URL externas. */
 final class _revision_factura_presentacion
 {
+    public static function carga_adjuntos(array $etapas): array
+    {
+        if ($etapas === []) {
+            return [];
+        }
+        $archivos = filter_var(ini_get('file_uploads'), FILTER_VALIDATE_BOOLEAN) ? (int)ini_get('max_file_uploads') : 0;
+        $limites = _prefactura_evidencia_http::limites_carga(ini_parse_quantity((string)ini_get('upload_max_filesize')),
+            ini_parse_quantity((string)ini_get('post_max_size')), $archivos);
+        try {
+            $config = new \config\generales();
+            $ruta = _prefactura_evidencia_http::directorio((string)$config->path_base, $config->path_evidencias_prefactura ?? null);
+            $disponible = is_writable($ruta);
+        } catch (\RuntimeException) {
+            $disponible = false;
+        }
+        return $limites + ['almacen_disponible'=>$disponible];
+    }
 
     /** DTO común; sólo presenta datos consultados, nunca ejecuta guardas de emisión. */
     public static function panel(array $r, array $permisos, string $sesion, string $csrf, array $archivos=[]): array
@@ -90,6 +108,7 @@ final class _revision_factura_presentacion
             $sinRevisor=>'La propuesta espera un revisor habilitado. El timbrado sigue bloqueado.',
             default=>$mensajes[$r['estado']] ?? 'Consulta el estado de la revisión.',
         };
+        $etapasCarga = $posTimbrado ? [] : ($r['etapas_carga'] ?? []);
         return [
             'orientacion'=>$orientacion,'habilitado'=>true,'pos_timbrado'=>$posTimbrado,'cancelada'=>$cancelada,'factura_id'=>(int)$r['factura_id'],'prefactura_id'=>$pf,
             'revision_prefactura'=>(int)$r['prefactura']['revision'],
@@ -103,6 +122,8 @@ final class _revision_factura_presentacion
             'solicitud_devuelta_id'=>$r['solicitud_devuelta_id'] ?? null,
             'partidas_propuesta'=>$r['partidas_propuesta'] ?? [],'propuesta'=>$r['propuesta'] ?? null,
             'huella_cobro'=>$r['huella_cobro'] ?? '',
+            'etapas_carga'=>$etapasCarga,'evidencia_carga'=>self::carga_adjuntos($etapasCarga),
+            'previsualizar_adjuntos'=>!$posTimbrado && !empty($r['previsualizar_adjuntos']),
             'edicion_partidas_bloqueada'=>(bool)($r['edicion_partidas_bloqueada'] ?? false),
             'evidencias'=>_revision_factura_presentacion::archivos($archivos,(int)$r['factura_id'],$sesion),
             'csrf'=>$csrf,'puede_solicitar'=>$puedeSolicitar,'puede_ver_evidencias'=>$puedeVer,

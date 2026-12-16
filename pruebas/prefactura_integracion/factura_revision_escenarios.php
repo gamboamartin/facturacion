@@ -1340,6 +1340,116 @@ caso_pf('correccion_fiscal_con_uuid_necesita_aprobacion_propia_e_inmutable',func
     check_pf($servicio->requiere_revision($fid), 'Desactivar la regla omitió una corrección ya iniciada');
 });
 
+caso_pf('prefactura_carga_solicitante_exige_respaldo_y_lo_entrega_al_revisor', function (): void {
+    $config = proceso_validacion_pf();
+    $config['codigo'] = 'RF04-CARGA-PF';
+    $config['prioridad'] = 100000;
+    $config['config']['etapas'][0]['evidencia'] = [
+        'carga_prefactura' => 'solicitante',
+        'documentos' => [
+            ['codigo'=>'RESPALDO','nombre'=>'Respaldo','obligatorio'=>true],
+            ['codigo'=>'ANEXO','nombre'=>'Anexo','obligatorio'=>false],
+        ],
+    ];
+    $proceso = validacion_pf()->guardar_proceso($config);
+    try {
+        $prefactura = nuevo_pf()->crear(datos_validacion_pf());
+        $id = $prefactura['id'];
+        $revision = $prefactura['revision'];
+        $servicio = validacion_evidencia_qa(1);
+        $enviar = static fn (array $adjuntos = []): array => $servicio->enviar(
+            $id, $revision, evidencias:$adjuntos, storageRoot:evidencia_root_qa());
+        $anexo = ['etapa'=>'REV','documento_codigo'=>'ANEXO','archivo'=>archivo_evidencia_qa('Anexo.pdf')];
+        $respaldo = ['etapa'=>'REV','documento_codigo'=>'RESPALDO','archivo'=>archivo_evidencia_qa('Respaldo.pdf')];
+        $rutas = rutas_evidencias_qa();
+
+        check_pf(array_column($servicio->etapas_carga_prefactura($id), 'codigo') === ['REV'],
+            'No expuso la etapa de carga desde la prefactura');
+        rechaza_pf(fn () => $enviar(), 'Envió la prefactura sin respaldo');
+        rechaza_pf(fn () => $enviar([$anexo]), 'Un anexo opcional cubrió el respaldo requerido');
+        check_pf((int)q_pf('SELECT COUNT(*) FROM fc_prefactura_validacion_solicitud WHERE prefactura_id=?', [$id])->fetchColumn() === 0
+            && rutas_evidencias_qa() === $rutas, 'El envío rechazado dejó una solicitud o archivos');
+        $solicitud = $enviar([$respaldo]);
+        $sid = $solicitud['solicitud']['id'];
+        $detalle = validacion_evidencia_qa()->detalle($sid);
+        $evidencia = $detalle['etapas'][0]['evidencia'];
+        check_pf($evidencia['faltantes'] === 0 && $evidencia['puede_adjuntar'] === false
+            && $detalle['etapas'][0]['puede_aprobar'] === true, 'El solicitante no entregó el respaldo utilizable por el revisor');
+        check_pf($evidencia['archivos'][0]['documento_codigo'] === 'RESPALDO'
+            && $evidencia['archivos'][0]['usuario_id'] === 1, 'Se perdió el tipo o la autoría del archivo');
+        rechaza_pf(fn () => validacion_evidencia_qa()->adjuntar_evidencias(
+            $sid, 'REV', [archivo_evidencia_qa()], $detalle['solicitud']['revision'], evidencia_root_qa(), 'ANEXO'),
+            'El revisor pudo cargar en una etapa exclusiva del solicitante');
+        rechaza_pf(fn () => convertir_pf($id, $revision, '2026-12-07'), 'El respaldo sustituyó la aprobación de la prefactura');
+        check_pf(aprobar_evidencia_qa($detalle)['solicitud']['estado'] === 'aprobada', 'No aprobó usando el respaldo existente');
+    } finally {
+        validacion_pf()->cambiar_estado_proceso($proceso['id'], false, $proceso['revision']);
+    }
+});
+
+caso_pf('factura_carga_mixta_previsualiza_umbrales_y_mantiene_bloqueo_hasta_aprobar', function (): void {
+    configurar_revision_qa('propuesta');
+    $csd = (int)q_pf('SELECT COALESCE(MAX(id),0)+1 FROM fc_csd')->fetchColumn();
+    clonar_validacion_pf('fc_csd', 2, $csd, ['serie'=>'RF04C','codigo'=>'RF04C-CSD','codigo_bis'=>'RF04C-CSD',
+        'descripcion_select'=>'RF04C-CSD','alias'=>'RF04C-CSD']);
+    $datos = datos_validacion_pf();
+    $datos['cabecera']['fc_csd_id'] = $csd;
+    $f = nueva_factura_revision_qa(datos:$datos);
+    $fid = $f['factura_id'];
+    $pf = $f['prefactura'];
+    $config = proceso_validacion_pf(['importe_min'=>'200.00']);
+    $config['codigo'] = 'RF04-CARGA-FC';
+    $config['prioridad'] = 100000;
+    $config['config']['etapas'][0]['evidencia'] = [
+        'carga_factura' => 'ambos',
+        'documentos' => [
+            ['codigo'=>'RESPALDO','nombre'=>'Respaldo','obligatorio'=>true],
+            ['codigo'=>'ANEXO','nombre'=>'Anexo','obligatorio'=>false],
+        ],
+    ];
+    $proceso = validacion_pf()->guardar_proceso($config);
+    try {
+        $motivo = 'Se ajustan los conceptos respaldados por el servicio entregado.';
+        $antes = captura_propuesta_qa($fid);
+        $huella = revision_qa()->resumen($fid)['huella_cobro'];
+        $partidaId = (int)$antes['partidas'][0]['id'];
+        $propuesta = partida_propuesta_qa($partidaId);
+        $menor = [$partidaId=>['cantidad'=>'1','valor_unitario'=>'110','descuento'=>'0']];
+        $solicitudes = (int)q_pf('SELECT COUNT(*) FROM fc_prefactura_validacion_solicitud WHERE factura_id=?', [$fid])->fetchColumn();
+        check_pf(revision_qa()->etapas_carga_propuesta($fid, $pf['revision'], $motivo, $huella, $menor) === [],
+            'La vista previa mostró un proceso cuyo importe mínimo no se alcanza');
+        $etapas = revision_qa()->etapas_carga_propuesta($fid, $pf['revision'], $motivo, $huella, $propuesta);
+        check_pf(($etapas[0]['evidencia']['carga_factura'] ?? null) === 'ambos',
+            'La vista previa no aplicó la regla sobre el importe propuesto');
+        check_pf(captura_propuesta_qa($fid) === $antes
+            && (int)q_pf('SELECT COUNT(*) FROM fc_prefactura_validacion_solicitud WHERE factura_id=?', [$fid])->fetchColumn() === $solicitudes,
+            'La vista previa alteró el documento o la solicitud');
+
+        $anexo = ['etapa'=>'REV','documento_codigo'=>'ANEXO','archivo'=>archivo_evidencia_qa('Anexo.pdf')];
+        $ajuste = ['factura_id'=>$fid,'huella_cobro'=>$huella,'partidas'=>$propuesta];
+        $solicitud = validacion_evidencia_qa(1)->enviar($pf['id'], $pf['revision'], $motivo, $ajuste,
+            [$anexo], evidencia_root_qa());
+        $sid = $solicitud['solicitud']['id'];
+        check_pf($solicitud['solicitud']['tipo_documento'] === 'factura' && $solicitud['etapas'][0]['evidencia']['faltantes'] === 1
+            && $solicitud['etapas'][0]['evidencia']['archivos'][0]['documento_codigo'] === 'ANEXO',
+            'La carga opcional se perdió o satisfizo el tipo obligatorio');
+        rechaza_pf(fn () => aprobar_evidencia_qa($solicitud), 'Aprobó el ajuste con un respaldo pendiente');
+        rechaza_pf(fn () => guardia_validacion_pf($fid), 'Liberó la factura antes de completar la revisión');
+        $respaldada = validacion_evidencia_qa()->adjuntar_evidencias(
+            $sid, 'REV', [archivo_evidencia_qa('Respaldo.pdf')], $solicitud['solicitud']['revision'],
+            evidencia_root_qa(), 'RESPALDO');
+        check_pf($respaldada['etapas'][0]['evidencia']['faltantes'] === 0
+            && array_column($respaldada['etapas'][0]['evidencia']['archivos'], 'usuario_id') === [1,2],
+            'El revisor no pudo completar el expediente del solicitante');
+        check_pf(captura_propuesta_qa($fid) === $antes, 'Cambió los importes durante la revisión');
+        rechaza_pf(fn () => guardia_validacion_pf($fid), 'La evidencia sustituyó la aprobación');
+        check_pf(aprobar_evidencia_qa($respaldada)['solicitud']['estado'] === 'aprobada'
+            && guardia_validacion_pf($fid), 'El ajuste aprobado no liberó la guardia local');
+    } finally {
+        validacion_pf()->cambiar_estado_proceso($proceso['id'], false, $proceso['revision']);
+    }
+});
+
 $clases=$baseline['clases_reales'];
 foreach([_factura_revision::class,_factura_revision_reglas::class,\gamboamartin\facturacion\models\_factura_propuesta::class]as$clase){$f=(new ReflectionClass($clase))->getFileName();check_pf(is_string($f)&&str_starts_with($f,'/var/www/html/facturacion/'),'Clase nueva fuera de aplicación real');$clases[$clase]=['archivo'=>$f,'sha256'=>hash_file('sha256',$f)];}
 echo json_encode(['estado'=>'PASS_PREFACTURA_SQL_CASOS','suite'=>'factura_revision_integracion','baseline_casos'=>count($baseline['casos']),'casos'=>$casos,'aserciones'=>$aserciones,'pac_real'=>false,'clases_reales'=>$clases],JSON_THROW_ON_ERROR);

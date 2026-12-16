@@ -43,6 +43,58 @@ final class ValidacionReglasTest extends TestCase
         $d=$this->config();foreach($d['etapas']as&$e)$e['obligatoria']=false;unset($e);$this->expectException(InvalidArgumentException::class);Reglas::configurar($d);
     }
 
+    public function testModalidadDeCargaEsIndependientePorTipoYEtapa(): void
+    {
+        $config = $this->config();
+        $config['etapas'][0]['evidencia'] = [
+            'carga_prefactura' => 'solicitante', 'carga_factura' => 'revision',
+            'documentos' => [
+                ['codigo' => 'RESPALDO', 'nombre' => 'Respaldo de operación', 'obligatorio' => true],
+                ['codigo' => 'ANEXO', 'nombre' => 'Anexo complementario', 'obligatorio' => false],
+            ],
+        ];
+        $config['etapas'][1]['evidencia'] = ['carga_prefactura' => 'ambos', 'carga_factura' => 'solicitante', 'minimo' => 2];
+        $normalizado = Reglas::configurar($config);
+        [$primera, $segunda] = $normalizado['etapas'];
+
+        self::assertSame('solicitante', Reglas::carga_evidencia($primera, 'prefactura'));
+        self::assertSame('revision', Reglas::carga_evidencia($primera, 'factura'));
+        self::assertSame('ambos', Reglas::carga_evidencia($segunda, 'prefactura'));
+        self::assertSame('solicitante', Reglas::carga_evidencia($segunda, 'factura'));
+        self::assertSame([$primera, $segunda], Reglas::etapas_carga($normalizado, 'prefactura'));
+        self::assertSame([$segunda], Reglas::etapas_carga($normalizado, 'factura'));
+        self::assertSame([true, false], array_column($primera['evidencia']['documentos'], 'obligatorio'));
+        self::assertSame(2, $segunda['evidencia']['minimo']);
+    }
+
+    public function testEvidenciasHistoricasYCorreccionFiscalConservanCargaEnRevision(): void
+    {
+        $config = Reglas::configurar($this->config());
+        $etapa = $config['etapas'][0];
+        self::assertArrayNotHasKey('carga_prefactura', $etapa['evidencia']);
+        self::assertArrayNotHasKey('carga_factura', $etapa['evidencia']);
+        self::assertSame('revision', Reglas::carga_evidencia($etapa, 'prefactura'));
+        self::assertSame('revision', Reglas::carga_evidencia($etapa, 'factura'));
+        self::assertSame([], Reglas::etapas_carga($config, 'prefactura'));
+        $config['etapas'][0]['evidencia']['carga_factura'] = 'solicitante';
+        self::assertSame('revision', Reglas::carga_evidencia($config['etapas'][0], 'correccion_fiscal'));
+        self::assertSame([], Reglas::etapas_carga($config, 'correccion_fiscal'));
+    }
+
+    public function testRechazaModalidadesDeCargaInvalidas(): void
+    {
+        foreach (['carga_prefactura', 'carga_factura'] as $campo) {
+            foreach (['administrador', '', null, true, ['ambos']] as $valor) {
+                try {
+                    Reglas::evidencia([$campo => $valor]);
+                    self::fail('Aceptó una modalidad de carga inválida.');
+                } catch (InvalidArgumentException $error) {
+                    self::assertSame(422, $error->getCode());
+                }
+            }
+        }
+    }
+
     public function testValidarCorreccionFiscalSeActivaConEvidenciaObligatoria(): void
     {
         $config = $this->config();

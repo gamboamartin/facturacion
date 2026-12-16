@@ -67,15 +67,36 @@ $pv_stage=function(array $e, string $i) use($pf_escape,$pv_usuarios,$pv_document
 <div class="pv-grid"><label>Regla de aprobación<select name="<?= $name ?>[regla]"><option value="uno">Aprueba uno de los responsables</option><option value="todos" <?= ($e['regla'] ?? '')==='todos'?'selected':'' ?>>Deben aprobar todos</option></select></label><div><label class="pv-check"><input type="checkbox" name="<?= $name ?>[obligatoria]" value="1" <?= ($e['obligatoria'] ?? true)?'checked':'' ?>> Obligatoria</label></div></div>
 <label>Etapas que deben terminar antes<select name="<?= $name ?>[dependencias][]" multiple size="3" data-pv-picker="dependencias" data-pv-deps><?php foreach ($e['dependencias'] ?? [] as $d): ?><option selected value="<?= $pf_escape($d) ?>"><?= $pf_escape($d) ?></option><?php endforeach; ?></select><small>Sin selección: esta etapa puede comenzar sin esperar a otra. El número de etapa es una referencia visual; solo las dependencias controlan la espera.</small></label><div class="pv-evidence-config" data-pv-evidence-config>
 <div class="pv-heading">
-    <div><h4>Evidencia de esta etapa</h4><p>Define qué necesita el revisor para aprobar.</p></div>
+    <div><h4>Evidencia de esta etapa</h4><p>Define los documentos y quién puede cargarlos.</p></div>
     <span class="pv-badge" data-pv-evidence-summary hidden><?= $evidenciaOpcional?'Opcional':'Obligatoria' ?></span>
 </div>
+<div class="pv-grid">
+    <?php
+    $modos_carga = [
+        'revision' => 'Revisor durante la revisión',
+        'solicitante' => 'Solicitante al enviar',
+        'ambos' => 'Solicitante al enviar o revisor durante la revisión',
+    ];
+    foreach (['prefactura' => 'Carga para prefacturas', 'factura' => 'Carga para facturas vinculadas'] as $tipo_carga => $etiqueta_carga):
+        $campo_carga = 'carga_'.$tipo_carga;
+        $modo_carga = $e['evidencia'][$campo_carga] ?? 'revision';
+    ?>
+    <label><?= $pf_escape($etiqueta_carga) ?>
+        <select name="<?= $name ?>[evidencia][<?= $campo_carga ?>]">
+            <?php foreach ($modos_carga as $valor_carga => $texto_carga): ?>
+            <option value="<?= $valor_carga ?>" <?= $modo_carga === $valor_carga ? 'selected' : '' ?>><?= $pf_escape($texto_carga) ?></option>
+            <?php endforeach; ?>
+        </select>
+    </label>
+    <?php endforeach; ?>
+</div>
+<p class="pv-setting-hint">Si solo carga el solicitante, debe entregar los adjuntos obligatorios al enviar. Si pueden cargar ambos, el revisor puede completar lo que falte antes de aprobar.</p>
 <div class="pv-evidence-fields" data-pv-evidence-fields <?= $documentos?'hidden':'' ?>>
     <div data-pv-evidence-mode-field hidden>
         <label>Requisito de evidencia
             <select data-pv-evidence-mode>
                 <option value="opcional" <?= $evidenciaOpcional?'selected':'' ?>>Opcional</option>
-                <option value="obligatoria" <?= !$evidenciaOpcional?'selected':'' ?>>Obligatoria para aprobar</option>
+                <option value="obligatoria" <?= !$evidenciaOpcional?'selected':'' ?>>Obligatoria</option>
             </select>
         </label>
     </div>
@@ -96,11 +117,11 @@ $pv_stage=function(array $e, string $i) use($pf_escape,$pv_usuarios,$pv_document
     </div>
     <button type="button" class="pf-button pf-secondary" data-pv-document-add hidden>Agregar tipo de documento</button>
 </section>
-<label>Instrucciones para el revisor <span class="pv-muted">(opcional)</span>
+<label>Instrucciones de evidencia <span class="pv-muted">(opcional)</span>
     <textarea name="<?= $name ?>[evidencia][instrucciones]" maxlength="500" rows="3" data-pv-evidence-instructions placeholder="Por ejemplo, adjunta una foto legible del soporte de la operación."><?= $pf_escape($instrucciones) ?></textarea>
 </label>
 <div class="pv-evidence-preview" data-pv-evidence-preview hidden>
-    <strong class="pv-evidence-preview-title">Así lo verá el revisor</strong>
+    <strong class="pv-evidence-preview-title">Resumen de la evidencia</strong>
     <p class="pv-evidence-preview-rule" data-pv-evidence-preview-rule></p>
     <p class="pv-evidence-preview-instructions" data-pv-evidence-preview-instructions hidden></p>
 </div>

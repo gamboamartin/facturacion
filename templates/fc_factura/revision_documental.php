@@ -19,6 +19,10 @@ $fcr_partidas_propuesta = $fcr['partidas_propuesta'] ?? [];
 $fcr_puede_proponer = !$fcr_pos_timbrado && !empty($fcr['puede_proponer']) && !empty($fcr_enlaces['solicitar']) && $fcr_partidas_propuesta;
 $fcr_solicitud_devuelta = (int)($fcr['solicitud_devuelta_id'] ?? 0);
 $fcr_puede_reenviar = !$fcr_pos_timbrado && !empty($fcr['puede_reenviar_original']) && $fcr_solicitud_devuelta > 0 && !empty($fcr_enlaces['solicitar']);
+$fcr_previsualizar_adjuntos = $fcr_puede_proponer && !empty($fcr['previsualizar_adjuntos']);
+$ev_tipo = 'factura';
+$ev_etapas = $fcr_pos_timbrado ? [] : ($fcr['etapas_carga'] ?? []);
+$ev_carga = $fcr['evidencia_carga'] ?? [];
 $fcr_propuesta = $fcr['propuesta'] ?? [];
 $fcr_necesita_revision = in_array($fcr_estado, ['requiere_revision','sin_revision','devuelta','invalidada','cambiada'], true);
 $fcr_accion_principal = match (true) {
@@ -46,6 +50,10 @@ $fcr_orientacion = is_array($fcr['orientacion'] ?? null) ? $fcr['orientacion'] :
 $fcr_politicas = ['conservar'=>'Los cambios se revisan en la factura. La prefactura original se conserva.','coincidir'=>'La factura debe coincidir con la prefactura antes de enviarse a revisión.','adenda'=>'Los cambios del origen requieren una rectificación documentada y una nueva revisión.','propuesta'=>'Captura los ajustes por partida en una propuesta. La factura conserva sus importes hasta la aprobación final.'];
 ?>
 <link rel="stylesheet" href="css/documentos/evidencia-visor.css?v=1">
+<?php if ($ev_etapas || $fcr_previsualizar_adjuntos): ?>
+<link rel="stylesheet" href="css/documentos/evidencia-envio.css?v=1">
+<script defer src="js/documentos/evidencia-envio.js?v=1"></script>
+<?php endif; ?>
 <link rel="stylesheet" href="css/fc_factura/revision-documental.css?v=4">
 <section id="fc-revision-documental" class="fcr-panel" aria-labelledby="fcr-title" data-fcr-panel>
     <header class="fcr-heading"><span class="fcr-symbol" aria-hidden="true">↗</span><div><span class="fcr-eyebrow">REVISIÓN Y RESPALDO</span><h2 id="fcr-title">Evidencias y aprobación</h2><p><?= $fcr_escape($fcr['mensaje'] ?? 'Consulta el respaldo de esta factura y el estado de su revisión.') ?></p></div><span data-fcr-status class="fcr-status fcr-status-<?= $fcr_estado_visual ?>"><?= $fcr_escape($fcr_etiqueta_estado) ?></span></header>
@@ -76,7 +84,7 @@ $fcr_politicas = ['conservar'=>'Los cambios se revisan en la factura. La prefact
     <?php if ($fcr_puede_reenviar): ?>
     <details id="fcr-reenviar-original" class="fcr-request" data-fcr-request>
         <summary>Enviar los mismos importes a una nueva revisión</summary>
-        <form method="post" action="<?= $fcr_escape($fcr_enlaces['solicitar']) ?>" data-fcr-submit>
+        <form method="post" action="<?= $fcr_escape($fcr_enlaces['solicitar']) ?>" <?= $ev_etapas ? 'enctype="multipart/form-data"' : '' ?> data-fcr-submit>
             <input type="hidden" name="csrf" value="<?= $fcr_escape($fcr['csrf'] ?? '') ?>">
             <input type="hidden" name="op" value="reenviar_original">
             <input type="hidden" name="factura_id" value="<?= (int)($fcr['factura_id'] ?? 0) ?>">
@@ -87,6 +95,7 @@ $fcr_politicas = ['conservar'=>'Los cambios se revisan en la factura. La prefact
             <label>Motivo del reenvío
                 <textarea name="motivo" minlength="20" maxlength="500" required rows="3" placeholder="Explica por qué se conservan los importes aprobados."></textarea>
             </label>
+            <?php require __DIR__.'/../documentos/evidencia_envio.php'; ?>
             <button type="submit" class="fcr-button fcr-primary">Enviar a nueva revisión</button>
             <p role="status" data-fcr-submit-status></p>
         </form>
@@ -94,9 +103,11 @@ $fcr_politicas = ['conservar'=>'Los cambios se revisan en la factura. La prefact
     <?php endif; ?>
     <?php if ($fcr_puede_proponer): require __DIR__.'/propuesta_ajuste_form.php'; endif; ?>
     <?php if ($fcr_puede_solicitar): ?>
-    <details id="fcr-solicitar-revision" class="fcr-request" data-fcr-request><summary>Enviar la factura actual a revisión</summary><form method="post" action="<?= $fcr_escape($fcr_enlaces['solicitar']) ?>" data-fcr-submit>
+    <details id="fcr-solicitar-revision" class="fcr-request" data-fcr-request><summary>Enviar la factura actual a revisión</summary><form method="post" action="<?= $fcr_escape($fcr_enlaces['solicitar']) ?>" <?= $ev_etapas ? 'enctype="multipart/form-data"' : '' ?> data-fcr-submit>
         <input type="hidden" name="csrf" value="<?= $fcr_escape($fcr['csrf'] ?? '') ?>"><input type="hidden" name="op" value="enviar"><input type="hidden" name="factura_id" value="<?= (int)($fcr['factura_id'] ?? 0) ?>"><input type="hidden" name="revision_prefactura" value="<?= (int)($fcr['revision_prefactura'] ?? 0) ?>">
-        <label>¿Qué debe revisar el responsable?<textarea name="motivo" minlength="20" maxlength="500" required rows="3" placeholder="Explica el cambio y el respaldo que debe comprobar…"></textarea></label><p>Al enviarla se conserva una copia de los datos guardados. No modifica la prefactura ni timbra la factura.</p><button type="submit" class="fcr-button fcr-primary">Enviar a revisión</button><p role="status" data-fcr-submit-status></p>
+        <label>¿Qué debe revisar el responsable?<textarea name="motivo" minlength="20" maxlength="500" required rows="3" placeholder="Explica el cambio y el respaldo que debe comprobar…"></textarea></label><p>Al enviarla se conserva una copia de los datos guardados. No modifica la prefactura ni timbra la factura.</p>
+        <?php require __DIR__.'/../documentos/evidencia_envio.php'; ?>
+        <button type="submit" class="fcr-button fcr-primary">Enviar a revisión</button><p role="status" data-fcr-submit-status></p>
     </form></details><?php endif; ?>
     <?php if (!$fcr_pos_timbrado && !empty($fcr['puede_adenda']) && !empty($fcr_enlaces['solicitar'])): ?>
     <details class="fcr-request fcr-amendment"><summary>Registrar una rectificación documentada</summary><p>La prefactura original se conserva. Esta rectificación registra el cambio en el origen y su justificación; después será necesario solicitar y aprobar una nueva revisión de la factura.</p><form method="post" action="<?= $fcr_escape($fcr_enlaces['solicitar']) ?>" data-fcr-submit>
@@ -112,4 +123,4 @@ $fcr_politicas = ['conservar'=>'Los cambios se revisan en la factura. La prefact
 </section>
 <?php if ($fcr_ver_evidencias) { require __DIR__.'/../documentos/evidencia_visor.php'; } ?>
 <script defer src="js/documentos/evidencia-visor.js?v=1"></script>
-<script defer src="js/fc_factura/revision-documental.js?v=2"></script>
+<script defer src="js/fc_factura/revision-documental.js?v=3"></script>

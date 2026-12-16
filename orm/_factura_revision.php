@@ -142,10 +142,15 @@ final class _factura_revision
         $puedeReenviar=$politica['permitir_reenvio_original']&&$puedeProponer
             &&self::es_propuesta_devuelta($r,$propuesta,$p['registro'],(int)$doc['id'],$hash);
         $propuestaPendiente=self::propuesta_impide_edicion($r,$snapshot??[]);
+        $puedeRevisar=$puedeEnviar&&!$aprobacionVigente&&!$propuestaPendiente;
+        $validacion=new _prefactura_validacion($this->link,$this->usuario);
+        $identidad=$c['factura']['identidad'];
+        $etapasCarga=$puedeRevisar || $puedeProponer ? $validacion->etapas_carga_documento($doc,$identidad,'factura') : [];
         return['habilitado'=>true,'factura_id'=>$fid,'prefactura'=>['id'=>(int)$p['registro']['id'],'codigo'=>$p['registro']['codigo'],'revision'=>(int)$p['registro']['revision']],
             'control_revision'=>['exigir_prefactura'=>(bool)$politicaGeneral['exigir_prefactura'],'permitir_excepciones'=>(bool)$politicaGeneral['permitir_excepciones'],'modo_proceso'=>$modoProceso,'proteccion_cambios'=>$proteccionCambios],
             'politica'=>$politica,'estado'=>$requiere?'requiere_revision':($r['estado']??'sin_revision'),'cambio_cobro'=>(bool)$cambio,'verificacion_origen_pendiente'=>(bool)$verificacionOrigen,'huella_cobro'=>$hash,'solicitud'=>$dto,
-            'puede_enviar'=>$puedeEnviar&&!$aprobacionVigente&&!$propuestaPendiente,
+            'puede_enviar'=>$puedeRevisar,'etapas_carga'=>$etapasCarga,
+            'previsualizar_adjuntos'=>$puedeProponer && $validacion->previsualizar_adjuntos_factura((int)$identidad['emisor']['id']),
             'puede_proponer'=>$puedeProponer,'propuesta'=>$propuesta,
             'pos_timbrado'=>$fiscal['pos_timbrado'],'cancelada'=>$fiscal['cancelada'],
             'puede_cancelar'=>$fiscal['admite_cancelacion']&&$acceso->puede_cancelar_factura(),
@@ -159,28 +164,42 @@ final class _factura_revision
             'adenda_vigente'=>$adenda&&hash_equals($adenda['huella_cobro'],$hash)&&hash_equals($adenda['huella_prefactura'],$p['registro']['huella'])&&(int)$adenda['revision_prefactura']===(int)$p['registro']['revision'],
             'origen_compatible'=>$origenCompatible,'historial'=>$dto['historial']??[]];
     }
-    public function enviar(int $fid,int $revisionPF,string $motivo=''):array
+    public function enviar(int $fid,int $revisionPF,string $motivo='',array $evidencias=[],string $storageRoot=''):array
     {
-        $this->acceso()->exigir_factura('modifica');$v=$this->sql('SELECT prefactura_id FROM fc_prefactura_factura WHERE factura_id=?',[$fid])->fetchColumn();$this->exigir((bool)$v,'La factura no tiene prefactura vinculada.');
-        return(new _prefactura_validacion($this->link,$this->usuario))->enviar((int)$v,$revisionPF,$motivo);
+        $prefacturaId=$this->prefactura_editable($fid);
+        return (new _prefactura_validacion($this->link,$this->usuario))->enviar(
+            $prefacturaId,$revisionPF,$motivo,evidencias:$evidencias,storageRoot:$storageRoot
+        );
     }
-    public function proponer(int $fid, int $revisionPF, string $motivo, string $huellaCobro, array $partidas): array
+    public function proponer(int $fid,int $revisionPF,string $motivo,string $huellaCobro,array $partidas,array $evidencias=[],string $storageRoot=''):array
     {
-        return $this->enviar_ajuste($fid,$revisionPF,$motivo,['huella_cobro'=>$huellaCobro,'partidas'=>$partidas]);
-    }
-
-    public function reenviar_original(int $fid, int $revisionPF, int $solicitudDevueltaId, string $motivo, string $huellaCobro): array
-    {
-        return $this->enviar_ajuste($fid,$revisionPF,$motivo,['huella_cobro'=>$huellaCobro,'reenvio_de'=>$solicitudDevueltaId]);
+        return $this->enviar_ajuste($fid,$revisionPF,$motivo,['huella_cobro'=>$huellaCobro,'partidas'=>$partidas],$evidencias,$storageRoot);
     }
 
-    private function enviar_ajuste(int $fid,int $revisionPF,string $motivo,array $datos): array
+    public function reenviar_original(int $fid,int $revisionPF,int $solicitudDevueltaId,string $motivo,string $huellaCobro,array $evidencias=[],string $storageRoot=''):array
+    {
+        return $this->enviar_ajuste($fid,$revisionPF,$motivo,['huella_cobro'=>$huellaCobro,'reenvio_de'=>$solicitudDevueltaId],$evidencias,$storageRoot);
+    }
+
+    public function etapas_carga_propuesta(int $fid,int $revisionPF,string $motivo,string $huellaCobro,array $partidas):array
+    {
+        $prefacturaId=$this->prefactura_editable($fid);
+        return (new _prefactura_validacion($this->link,$this->usuario))->etapas_carga_propuesta($prefacturaId,$revisionPF,$motivo,
+            ['factura_id'=>$fid,'huella_cobro'=>$huellaCobro,'partidas'=>$partidas]);
+    }
+
+    private function prefactura_editable(int $fid):int
     {
         $this->acceso()->exigir_factura('modifica');
         $v=$this->sql('SELECT prefactura_id FROM fc_prefactura_factura WHERE factura_id=?',[$fid])->fetchColumn();
         $this->exigir((bool)$v,'La factura no tiene prefactura vinculada.');
+        return (int)$v;
+    }
+    private function enviar_ajuste(int $fid,int $revisionPF,string $motivo,array $datos,array $evidencias,string $storageRoot):array
+    {
+        $prefacturaId=$this->prefactura_editable($fid);
         return (new _prefactura_validacion($this->link,$this->usuario))->enviar(
-            (int)$v,$revisionPF,$motivo,['factura_id'=>$fid]+$datos
+            $prefacturaId,$revisionPF,$motivo,['factura_id'=>$fid]+$datos,$evidencias,$storageRoot
         );
     }
 

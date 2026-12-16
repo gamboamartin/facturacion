@@ -7,7 +7,7 @@ $fcr_campos_ajuste = [
 ?>
 <details id="fcr-proponer-ajuste" class="fcr-request fcr-proposal" data-fcr-request>
     <summary>Capturar una propuesta de ajuste</summary>
-    <form method="post" action="<?= $fcr_escape($fcr_enlaces['solicitar']) ?>" data-fcr-submit data-fcr-proposal>
+    <form method="post" action="<?= $fcr_escape($fcr_enlaces['solicitar']) ?>" <?= $ev_etapas ? 'enctype="multipart/form-data"' : '' ?> data-fcr-submit data-fcr-proposal>
         <input type="hidden" name="csrf" value="<?= $fcr_escape($fcr['csrf'] ?? '') ?>">
         <input type="hidden" name="op" value="proponer_ajuste">
         <input type="hidden" name="factura_id" value="<?= (int)($fcr['factura_id'] ?? 0) ?>">
@@ -36,6 +36,12 @@ $fcr_campos_ajuste = [
         <label>Motivo del ajuste
             <textarea name="motivo" minlength="20" maxlength="500" required rows="3" placeholder="Explica el motivo y el respaldo del cambio…"></textarea>
         </label>
+        <?php if ($fcr_previsualizar_adjuntos): ?>
+        <p>Consulta los requisitos cuando cambies las partidas. La evidencia depende del importe propuesto.</p>
+        <button type="button" class="fcr-button" data-fcr-preview-files hidden>Consultar adjuntos requeridos</button>
+        <p role="status" data-fcr-preview-status></p>
+        <?php endif; ?>
+        <div data-fcr-preview-fields><?php require __DIR__.'/../documentos/evidencia_envio.php'; ?></div>
         <p>Los importes de la factura se actualizarán cuando se complete la aprobación de esta propuesta.</p>
         <button type="submit" class="fcr-button fcr-primary">Enviar propuesta a revisión</button>
         <p role="status" data-fcr-submit-status></p>

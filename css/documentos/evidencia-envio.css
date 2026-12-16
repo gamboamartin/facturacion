@@ -1,0 +1,81 @@
+.ev-submit-files,
+.ev-submit-stage {
+    min-width: 0;
+    padding: 12px 16px;
+    border: 1px solid #e1d8ee;
+    border-radius: 10px;
+}
+
+.ev-submit-files {
+    margin: 16px 0;
+    background: #faf7ff;
+}
+
+.ev-submit-files:disabled {
+    opacity: .65;
+}
+
+[data-fcr-preview-files][hidden] {
+    display: none;
+}
+
+.ev-submit-stage {
+    margin-top: 12px;
+    background: #fff;
+}
+
+.ev-submit-files legend {
+    display: block;
+    width: auto;
+    max-width: 100%;
+    margin: 0;
+    padding: 0 5px;
+    border: 0;
+    color: #492b6a;
+    font-size: 1rem;
+    font-weight: 700;
+    overflow-wrap: anywhere;
+}
+
+.ev-submit-files p {
+    margin-bottom: 6px;
+}
+
+.ev-submit-instructions {
+    white-space: pre-line;
+}
+
+.ev-submit-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 15rem), 1fr));
+    gap: 4px 16px;
+}
+
+.ev-submit-files label {
+    min-width: 0;
+    overflow-wrap: anywhere;
+}
+
+.ev-submit-files label small {
+    display: block;
+    color: #625575;
+    font-weight: 400;
+}
+
+.ev-submit-files input[type=file] {
+    display: block;
+    box-sizing: border-box;
+    width: 100%;
+    max-width: 100%;
+}
+
+.ev-submit-files input[type=file]::file-selector-button {
+    min-height: 32px;
+}
+
+.ev-submit-files .ev-submit-error {
+    padding: 8px 10px;
+    border-radius: 5px;
+    background: #ffefec;
+    color: #842c24;
+}

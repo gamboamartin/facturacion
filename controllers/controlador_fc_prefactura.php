@@ -291,7 +291,40 @@ final class controlador_fc_prefactura extends controler
                 $this->prefactura_config['solicitud_factura'] = true;
             });
         }
+        if (($_POST['op'] ?? '') === 'previsualizar_adjuntos') {
+            $this->previsualizar_adjuntos();
+        }
         return $this->escribir_validacion('enviar_validacion');
+    }
+
+    private function previsualizar_adjuntos(): never
+    {
+        try {
+            $this->validacion_post('enviar_validacion');
+            $fid = $this->entero($_POST['factura_id'] ?? null, 'La factura');
+            $revision = $this->entero($_POST['revision_prefactura'] ?? null, 'La versión de la prefactura');
+            $motivo = $_POST['motivo'] ?? null;
+            $huella = $_POST['huella_cobro'] ?? null;
+            $partidas = $_POST['partidas'] ?? null;
+            if (!is_string($motivo) || !is_string($huella) || !is_array($partidas)) {
+                throw new InvalidArgumentException('Completa los valores de la propuesta de ajuste.', 422);
+            }
+            $servicio = new \gamboamartin\facturacion\models\_factura_revision($this->link, _prefactura_acceso::usuario_sesion());
+            if ((int)($servicio->resumen($fid)['prefactura']['id'] ?? 0) !== $this->id()) {
+                throw new RuntimeException('La factura no corresponde a esta prefactura.', 409);
+            }
+            $ev_tipo = 'factura';
+            $ev_etapas = $servicio->etapas_carga_propuesta($fid, $revision, $motivo, $huella, $partidas);
+            $ev_carga = _revision_factura_presentacion::carga_adjuntos($ev_etapas);
+            header('Content-Type: text/html; charset=utf-8');
+            header('Cache-Control: no-store');
+            require __DIR__.'/../templates/documentos/evidencia_envio.php';
+        } catch (Throwable $error) {
+            $resultado = $this->error($error);
+            header('Content-Type: text/plain; charset=utf-8');
+            echo $resultado['mensaje'];
+        }
+        exit;
     }
     public function validar_prefactura(bool $header = true, bool $ws = false): array
     { return $this->escribir_validacion('validar_prefactura'); }
@@ -311,9 +344,21 @@ final class controlador_fc_prefactura extends controler
         $this->exigir($accion);
         if (($_SERVER['REQUEST_METHOD'] ?? '') !== 'POST') { throw new RuntimeException('Esta operación requiere confirmar el formulario.',405); }
         $token = $_POST['csrf'] ?? null;
+        $limite = ini_parse_quantity((string)ini_get('post_max_size'));
+        if ($token === null && $limite > 0 && (int)($_SERVER['CONTENT_LENGTH'] ?? 0) > $limite) {
+            throw new InvalidArgumentException('El envío supera el tamaño permitido. Selecciona archivos más pequeños.', 413);
+        }
         if (!is_string($token) || !hash_equals((string)($_SESSION['fc_prefactura_csrf'] ?? ''), $token) || $token === '') {
             throw new RuntimeException('Tu sesión cambió. Recarga la página antes de continuar.',403);
         }
+    }
+
+    private function carga_de_envio(): array
+    {
+        $cantidad = $_POST['evidencias_esperadas'] ?? null;
+        $archivos = _prefactura_evidencia_http::archivos_envio($_FILES ?? [],
+            $cantidad === null || $cantidad === '' ? null : $this->validacion_no_negativo($cantidad));
+        return $archivos === [] ? [] : ['evidencias'=>$archivos, 'storageRoot'=>$this->directorio_evidencias()];
     }
 
     private function escribir_validacion(string $accion): array
@@ -336,6 +381,7 @@ final class controlador_fc_prefactura extends controler
                         throw new RuntimeException('La factura no corresponde a esta prefactura.',409);
                     }
                     $op=$_POST['op'] ?? 'enviar';
+                    $urlReenvio = $this->url_prefactura('enviar_validacion', (int)$contexto['prefactura']['id'], ['factura_id'=>$fid]);
                     if ($op === 'enviar_correccion') {
                         $pfId = (int)$contexto['prefactura']['id'];
                         $urlReenvio = $this->url_prefactura('enviar_validacion', $pfId, ['factura_id'=>$fid,'correccion_fiscal'=>1]);
@@ -359,25 +405,32 @@ final class controlador_fc_prefactura extends controler
                         if (!is_string($huella)||!is_array($partidas)) {
                             throw new InvalidArgumentException('Completa los valores de la propuesta de ajuste.');
                         }
-                        $resultado=$revisionFactura->proponer($fid,$revisionPf,$motivo,$huella,$partidas);
+                        $revisionFactura->proponer($fid,$revisionPf,$motivo,$huella,$partidas,...$this->carga_de_envio());
                         $_SESSION['fc_prefactura_exito']='Propuesta enviada a revisión.';
                         header('Location: '.($this->url_factura_vinculada($fid) ?: $this->url_prefactura('mis_validaciones')),true,303); exit;
                     }
                     if ($op === 'reenviar_original') {
-                        $urlReenvio = $this->url_prefactura('enviar_validacion', (int)$contexto['prefactura']['id'], ['factura_id'=>$fid]);
                         $huella = $_POST['huella_cobro'] ?? null;
                         if (!is_string($huella)) { throw new InvalidArgumentException('Recarga la factura antes de reenviar sus valores.'); }
                         $devuelta = $this->entero($_POST['solicitud_devuelta_id'] ?? null, 'La solicitud devuelta');
-                        $revisionFactura->reenviar_original($fid, $revisionPf, $devuelta, $motivo, $huella);
+                        $revisionFactura->reenviar_original($fid, $revisionPf, $devuelta, $motivo, $huella, ...$this->carga_de_envio());
                         $_SESSION['fc_prefactura_exito'] = 'Valores aprobados enviados a una nueva revisión. El timbrado sigue bloqueado.';
                         header('Location: '.$urlReenvio, true, 303); exit;
                     }
                     if ($op!=='enviar') { throw new InvalidArgumentException('Selecciona una operación válida.'); }
-                    $resultado=$revisionFactura->enviar($fid,$revisionPf,$motivo);
+                    $resultado=$revisionFactura->enviar($fid,$revisionPf,$motivo,...$this->carga_de_envio());
                 } else {
-                    $resultado = $this->validaciones()->enviar($this->entero($_GET['registro_id'] ?? $_POST['registro_id'] ?? null, 'La prefactura'), $this->revision());
+                    $pfId = $this->entero($_GET['registro_id'] ?? $_POST['registro_id'] ?? null, 'La prefactura');
+                    $permisos = $this->prefactura_config['permisos'] ?? [];
+                    if (!empty($permisos['consulta']) || !empty($permisos['modifica'])) {
+                        $urlReenvio = $this->url_prefactura(!empty($permisos['consulta']) ? 'consulta' : 'modifica', $pfId);
+                    }
+                    $resultado = $this->validaciones()->enviar($pfId, $this->revision(), ...$this->carga_de_envio());
                 }
                 $id = (int)($resultado['solicitud']['id'] ?? 0);
+                if (!empty($resultado['permisos']['consultar']) && !empty($this->prefactura_config['permisos']['consulta_validacion'])) {
+                    $urlReenvio = '';
+                }
             } else {
                 $id = $this->entero($_POST['solicitud_id'] ?? null, 'La solicitud');
                 $revision = $this->entero($_POST['revision_solicitud'] ?? null, 'La revisión');
@@ -697,6 +750,13 @@ final class controlador_fc_prefactura extends controler
             $this->prefactura_config['factura_q'] = $busqueda;
             $this->prefactura_config['registro'] = $this->prefacturas->obtener($this->id(), $accion);
             $this->prefactura_config['validacion_resumen'] = $this->validaciones()->resumen($this->id());
+            if (($this->prefactura_config['registro']['estado'] ?? '') === 'borrador'
+                && !empty($this->prefactura_config['validacion_resumen']['control_revision']['conocido'])
+                && !empty($this->prefactura_config['permisos']['enviar_validacion'])) {
+                $etapasCarga = $this->validaciones()->etapas_carga_prefactura($this->id());
+                $this->prefactura_config['etapas_carga'] = $etapasCarga;
+                $this->prefactura_config['evidencia_carga'] = _revision_factura_presentacion::carga_adjuntos($etapasCarga);
+            }
             $this->prefactura_config['validacion_resumen']['orientacion'] = _revision_factura_presentacion::orientacion_prefactura(
                 $this->prefactura_config['validacion_resumen'], $this->prefactura_config['registro'], $this->prefactura_config['permisos']);
             $this->prefactura_config['revision_factura_habilitada'] =
@@ -891,7 +951,7 @@ final class controlador_fc_prefactura extends controler
         $conocido = ($error instanceof InvalidArgumentException || $error instanceof RuntimeException)
             && !$error instanceof \PDOException;
         $mensaje = $conocido ? $error->getMessage() : 'No se pudo completar la operación de prefactura.';
-        $codigo = in_array($error->getCode(), [403,404,405,409], true) ? $error->getCode() : ($conocido ? 422 : 500);
+        $codigo = in_array($error->getCode(), [403,404,405,409,413], true) ? $error->getCode() : ($conocido ? 422 : 500);
         http_response_code($codigo);
         $this->prefactura_config['error'] = $mensaje;
         return ['ok' => false, 'mensaje' => $mensaje];

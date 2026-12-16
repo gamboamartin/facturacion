@@ -1684,7 +1684,7 @@
     {
       "id": "prefactura_validacion_reglas",
       "ejecutor": "ejecutar_phpunit.py",
-      "comprobaciones_esperadas": 11,
+      "comprobaciones_esperadas": 14,
       "fuentes": {
         "orm/_prefactura_validacion_reglas.php": "c3a78b3dd8a71fcf76de6f16243d07d55f9c636fc315370a23728bb911bce316"
       },
@@ -1700,6 +1700,9 @@
         "testReglaTodosMantieneDependenciaBloqueadaHastaUltimaFirma",
         "testReglaUnoLiberaConUnaFirmaYDevolucionQuedaVisible",
         "testNoPermiteProcesoSinEtapaObligatoria",
+        "testModalidadDeCargaEsIndependientePorTipoYEtapa",
+        "testEvidenciasHistoricasYCorreccionFiscalConservanCargaEnRevision",
+        "testRechazaModalidadesDeCargaInvalidas",
         "testValidarCorreccionFiscalSeActivaConEvidenciaObligatoria",
         "testValidarCorreccionFiscalRechazaExpedienteSinEvidenciaObligatoria"
       ]
@@ -1753,12 +1756,15 @@
     {
       "id": "prefactura_evidencia_http",
       "ejecutor": "ejecutar_phpunit.py",
-      "comprobaciones_esperadas": 6,
+      "comprobaciones_esperadas": 9,
       "clase_phpunit": "prefactura_evidencia_http/EvidenciaHttpTest.php",
       "casos": [
         "testMultipartCompletoConservaArchivosSinConfiarEnTipoDelNavegador",
         "testMultipartTruncadoAnidadoOMayorAlLimiteSeRechaza",
         "testErroresDeCargaNoSeConfundenConEvidenciasIntegradas",
+        "testEnvioClasificadoConservaEtapaTipoYOmiteSelectoresVacios",
+        "testEnvioClasificadoRechazaTruncamientoYFormaInconsistente",
+        "testEnvioClasificadoRechazaErroresDePhpYLimiteGlobalDeArchivos",
         "testDirectorioDebeExistirYQuedarFueraDeLaRaizPublica",
         "testNombreDeDescargaImpideInyectarCabecerasYConservaUtf8",
         "testLimitesEfectivosRespetanTopesPHPYDeEvidencia"

@@ -64,8 +64,99 @@
         actualizar();
     });
 
+    panel.querySelectorAll('[data-fcr-preview-files]').forEach(boton => {
+        const form = boton.form;
+        const zona = form.querySelector('[data-fcr-preview-fields]');
+        const estado = form.querySelector('[data-fcr-preview-status]');
+        const firma = () => JSON.stringify(Array.from(form.querySelectorAll('[data-fcr-proposal-value]:enabled'))
+            .map(campo => [campo.name, campo.value]));
+        let firmaConsultada = '';
+        let contenidoConsultado = zona.innerHTML.trim();
+        const confirmarPartidas = () => {
+            const pendiente = firma() !== firmaConsultada;
+            form.dataset.fcrPreviewPending = pendiente ? '1' : '0';
+            const campos = zona.querySelector('[data-ev-submit-files]');
+            if (campos) campos.disabled = pendiente;
+            estado.textContent = pendiente && hayAjustes(form)
+                ? 'Consulta los adjuntos requeridos para el importe de este ajuste.' : '';
+        };
+
+        boton.hidden = false;
+        const cambioPartida = event => {
+            if (event.target.matches('[data-fcr-proposal-value], [data-fcr-proposal-select]')) confirmarPartidas();
+        };
+        form.addEventListener('input', cambioPartida);
+        form.addEventListener('change', cambioPartida);
+        confirmarPartidas();
+        boton.addEventListener('click', async () => {
+            const firmaActual = firma();
+            if (!hayAjustes(form)) {
+                estado.textContent = 'Selecciona una partida y cambia al menos un valor.';
+                return;
+            }
+            const motivo = form.querySelector('[name=motivo]');
+            if (motivo.value.trim().length < 20) {
+                estado.textContent = 'Explica el motivo del ajuste con al menos 20 caracteres antes de consultar.';
+                motivo.focus();
+                return;
+            }
+            const campoInvalido = form.querySelector('[data-fcr-proposal-value]:enabled:invalid');
+            if (campoInvalido) {
+                campoInvalido.reportValidity();
+                return;
+            }
+            const datos = new FormData(form);
+            for (const clave of [...datos.keys()]) {
+                if (clave.startsWith('evidencias[') || clave === 'evidencias_esperadas') datos.delete(clave);
+            }
+            datos.set('op', 'previsualizar_adjuntos');
+            boton.disabled = true;
+            estado.textContent = 'Consultando requisitos…';
+            try {
+                const respuesta = await fetch(form.action, {method: 'POST', body: datos, redirect: 'error'});
+                if (!respuesta.ok && respuesta.status < 500 && respuesta.headers.get('content-type')?.startsWith('text/plain')) {
+                    estado.textContent = (await respuesta.text()).trim() || 'No se pudieron consultar los adjuntos.';
+                    return;
+                }
+                if (!respuesta.ok) throw Error();
+                const fragmento = document.createElement('template');
+                fragmento.innerHTML = (await respuesta.text()).trim();
+                const elementos = fragmento.content.children;
+                if (elementos.length > 1 || (elementos.length === 1 && !elementos[0].matches('[data-ev-submit-files]'))) throw Error();
+                if (firma() !== firmaActual) {
+                    confirmarPartidas();
+                    return;
+                }
+                let pierdeArchivos = false;
+                if (fragmento.innerHTML !== contenidoConsultado) {
+                    pierdeArchivos = Array.from(zona.querySelectorAll('input[type=file]')).some(campo => campo.files.length > 0);
+                    zona.replaceChildren(fragmento.content);
+                    contenidoConsultado = zona.innerHTML.trim();
+                }
+                firmaConsultada = firmaActual;
+                confirmarPartidas();
+                if (zona.querySelector('[data-ev-submit-files]')) {
+                    form.enctype = 'multipart/form-data';
+                    estado.textContent = pierdeArchivos ? 'Los requisitos cambiaron. Vuelve a seleccionar tus archivos.' : 'Requisitos actualizados.';
+                } else {
+                    estado.textContent = 'La configuración no pide adjuntos al enviar este ajuste.';
+                }
+            } catch {
+                estado.textContent = 'No se pudieron consultar los adjuntos. Revisa las partidas e inténtalo de nuevo.';
+            } finally {
+                boton.disabled = false;
+            }
+        });
+    });
+
     panel.querySelectorAll('[data-fcr-submit]').forEach(form => {
         form.addEventListener('submit', event => {
+            if (form.dataset.fcrPreviewPending === '1' && hayAjustes(form)) {
+                event.preventDefault();
+                form.querySelector('[data-fcr-preview-status]').textContent = 'Consulta los requisitos de adjuntos antes de enviar el ajuste.';
+                form.querySelector('[data-fcr-preview-files]').focus();
+                return;
+            }
             const input = form.querySelector('textarea[name="motivo"]');
             if (input) { input.setCustomValidity(input.value.trim().length < 20 ? 'Explica el motivo con al menos 20 caracteres.' : ''); }
             if (!form.checkValidity()) { event.preventDefault(); form.reportValidity(); return; }

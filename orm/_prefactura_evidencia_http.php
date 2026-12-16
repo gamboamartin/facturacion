@@ -56,6 +56,61 @@ final class _prefactura_evidencia_http
         return $out;
     }
 
+    /** Archivos del envío comercial, agrupados por etapa y tipo de documento. */
+    public static function archivos_envio(array $files, ?int $esperados = null): array
+    {
+        $file = $files['evidencias'] ?? null;
+        $out = [];
+        if ($file !== null) {
+            self::exigir_envio(is_array($file) && array_diff(array_keys($file),
+                ['name','type','tmp_name','error','size','full_path']) === []);
+            unset($file['full_path']);
+            self::exigir_envio(count($file) === 5);
+            $columnas = $file;
+            self::validar_grupos($columnas);
+            foreach ($columnas['name'] as $etapa => $tipos) {
+                self::exigir_envio(preg_match('/^[A-Z0-9][A-Z0-9_-]{0,31}$/D', (string)$etapa) === 1);
+                $datosEtapa = array_map(static fn(array $columna) => $columna[$etapa], $columnas);
+                self::validar_grupos($datosEtapa);
+                foreach ($tipos as $codigo => $nombres) {
+                    self::exigir_envio($codigo === '_general' || preg_match('/^[A-Z0-9][A-Z0-9_-]{0,31}$/D', (string)$codigo) === 1);
+                    $datosTipo = array_map(static fn(array $columna) => $columna[$codigo], $datosEtapa);
+                    self::validar_grupos($datosTipo);
+                    self::exigir_envio(array_is_list($nombres));
+                    $indices = array_keys(array_filter($datosTipo['error'], static fn($error) => $error !== UPLOAD_ERR_NO_FILE));
+                    if ($indices === []) {
+                        continue;
+                    }
+                    $lote = array_map(static fn(array $columna): array =>
+                        array_values(array_intersect_key($columna, array_flip($indices))), $datosTipo);
+                    foreach (self::archivos(['evidencias'=>$lote]) as $archivo) {
+                        $out[] = ['etapa'=>(string)$etapa, 'documento_codigo'=>$codigo === '_general' ? null : (string)$codigo, 'archivo'=>$archivo];
+                    }
+                }
+            }
+        }
+        if (count($out) > _prefactura_evidencia_archivo::MAX_ARCHIVOS) {
+            throw new InvalidArgumentException('Puedes enviar hasta veinte archivos a la vez.', 422);
+        }
+        self::exigir_envio($esperados === null || $esperados === count($out));
+        return $out;
+    }
+
+    private static function validar_grupos(array $columnas): void
+    {
+        $nombres = $columnas['name'];
+        foreach ($columnas as $columna) {
+            self::exigir_envio(is_array($nombres) && is_array($columna) && array_keys($columna) === array_keys($nombres));
+        }
+    }
+
+    private static function exigir_envio(bool $completo): void
+    {
+        if (!$completo) {
+            throw new InvalidArgumentException('La carga no llegó completa. Selecciona los archivos de nuevo.', 422);
+        }
+    }
+
     public static function directorio(string $pathBase,mixed $configurado=null):string
     {
         $base=realpath($pathBase);
