@@ -80,6 +80,13 @@
   },
   "repositories": [
     {
+      "name": "modelo-satis-pruebas",
+      "type": "composer",
+      "url": "file://localhost/srv/ivitec-satis-pruebas/modelo-v2.2.0",
+      "canonical": true,
+      "only": ["gamboa.martin/modelo"]
+    },
+    {
       "type": "composer",
       "url": "https://paquetes.ivitec.mx",
       "canonical": true,

@@ -4,7 +4,7 @@
         "Read more about it at https://getcomposer.org/doc/01-basic-usage.md#installing-dependencies",
         "This file is @generated automatically"
     ],
-    "content-hash": "80170f65e00612d02c9383c985f4c795",
+    "content-hash": "f55fdd3918b57aaaeda5be5a2fcc4cc6",
     "packages": [
         {
             "name": "bacon/bacon-qr-code",
@@ -1535,16 +1535,11 @@
         {
             "name": "gamboa.martin/modelo",
             "version": "v2.2.0",
-            "source": {
-                "type": "git",
-                "url": "https://github.com/gamboamartin/modelo.git",
-                "reference": "25f45d66f3bfd0e986772d4d22b95954a53d39ef"
-            },
             "dist": {
                 "type": "zip",
-                "url": "https://api.github.com/repos/gamboamartin/modelo/zipball/25f45d66f3bfd0e986772d4d22b95954a53d39ef",
+                "url": "file://localhost/srv/ivitec-satis-pruebas/modelo-v2.2.0/dist/gamboa-martin/modelo/gamboa-martin-modelo-25f45d66f3bfd0e986772d4d22b95954a53d39ef-zip-5aee36.zip",
                 "reference": "25f45d66f3bfd0e986772d4d22b95954a53d39ef",
-                "shasum": ""
+                "shasum": "d5ff978e8a13da411e468e8d9de0d8767eb98a94"
             },
             "require": {
                 "ext-mysqli": "*",
@@ -1568,7 +1563,6 @@
                     "gamboamartin\\modelo\\": "src"
                 }
             },
-            "notification-url": "https://packagist.org/downloads/",
             "license": [
                 "GPL-3.0-or-later"
             ],
@@ -1579,12 +1573,7 @@
                 }
             ],
             "description": "Modelado de datos",
-            "support": {
-                "issues": "https://github.com/gamboamartin/modelo/issues",
-                "source": "https://github.com/gamboamartin/modelo/tree/v2.2.0"
-            },
-            "time": "2025-09-01T17:05:06+00:00",
-            "published-time": "2025-09-01T17:05:36+00:00"
+            "time": "2025-09-01T17:05:06+00:00"
         },
         {
             "name": "gamboa.martin/notificaciones",
