@@ -14,6 +14,13 @@ class _cancelacion extends modelo {
     protected _transacciones_fc $modelo_entidad;
     protected _sellado $modelo_sello;
 
+    /** Persiste la confirmación de Facturas sin reenviar la solicitud al PAC. */
+    final protected function alta_confirmada_api(array $registro): array|stdClass
+    {
+        $this->registro = $registro;
+        return parent::alta_bd();
+    }
+
     public function alta_bd(): array|stdClass
     {
         $cat_sat_motivo_cancelacion = (new cat_sat_motivo_cancelacion(link: $this->link))->registro(
