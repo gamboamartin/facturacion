@@ -4,10 +4,14 @@ declare(strict_types=1);
 namespace gamboamartin\facturacion\controllers;
 
 use config\database;
+use DomainException;
 use config\generales;
 use gamboamartin\administrador\models\adm_session;
 use gamboamartin\errores\errores;
 use gamboamartin\facturacion\models\_consulta_factura_api;
+use gamboamartin\facturacion\models\_cancelacion_factura_api;
+use gamboamartin\facturacion\models\_pac_cancelacion_factura_api;
+use gamboamartin\facturacion\models\_permiso_accion_api;
 use gamboamartin\facturacion\models\_motivos_cancelacion_api;
 use PDO;
 use RuntimeException;
@@ -34,6 +38,13 @@ final class _sesion_http
             self::consulta_get($ruta);
         }
 
+        if (preg_match('#\A/api/v1/facturas/([1-9][0-9]*)/cancelaciones\z#', $ruta, $partes) === 1) {
+            self::cancelaciones('POST', $partes[1]);
+        }
+        if (preg_match('#\A/api/v1/cancelaciones/(CAN-[0-9a-f]{32})\z#', $ruta, $partes) === 1) {
+            self::cancelaciones('GET', $partes[1]);
+        }
+
         // La sesión de integración solo se recibe en cabecera para evitar que viaje en URLs.
         $session_id = $_GET['session_id'] ?? '';
         if (is_string($session_id) && str_starts_with(strtolower(ltrim($session_id)), 'api-')) {
@@ -50,7 +61,7 @@ final class _sesion_http
         }
 
         try {
-            if (self::grupo_bearer(self::conexion(), $partes[1]) === null) {
+            if (self::sesion_bearer(self::conexion(), $partes[1]) === null) {
                 self::responde(401, self::SESION_INVALIDA);
             }
         } catch (Throwable) {
@@ -58,6 +69,11 @@ final class _sesion_http
         }
 
         ini_set('display_errors', '0');
+        if (is_string($_GET['seccion'] ?? null) && is_string($_GET['accion'] ?? null)
+            && strtolower(trim($_GET['seccion'])) === 'fc_factura'
+            && strtolower(trim($_GET['accion'])) === 'cancela_bd') {
+            self::responde(403, 'La cancelación con Bearer se integra desde el servicio v1');
+        }
         ini_set('session.use_cookies', '0');
         ini_set('session.use_trans_sid', '0');
         header('Cache-Control: no-store');
@@ -86,11 +102,17 @@ final class _sesion_http
         ini_set('display_errors', '0');
         try {
             $link = self::conexion();
-            $grupo_id = self::grupo_bearer($link, $partes[1]);
-            if ($grupo_id === null) {
+            $sesion = self::sesion_bearer($link, $partes[1]);
+            if ($sesion === null) {
                 self::envia_json(401, $error + ['mensaje' => self::SESION_INVALIDA]);
             }
+            $grupo_id = (int)$sesion['adm_grupo_id'];
             if ($es_catalogo) {
+                $permiso = new _permiso_accion_api($link);
+                if (!$permiso->permite($grupo_id, 'cat_sat_motivo_cancelacion', 'lista')
+                    && !$permiso->permite($grupo_id, 'fc_factura', 'cancela_bd')) {
+                    self::envia_json(403, $error + ['mensaje' => 'Sin permiso para consultar motivos de cancelación']);
+                }
                 $registros = (new _motivos_cancelacion_api($link))->registros();
                 self::envia_json(200, ['exito' => true, 'registros' => $registros]);
             }
@@ -104,9 +126,80 @@ final class _sesion_http
         self::envia_json($estado, $respuesta);
     }
 
-    private static function grupo_bearer(PDO $link, string $token): ?int
+    private static function cancelaciones(string $metodo, string $referencia): never
     {
-        $consulta = $link->prepare("SELECT u.adm_grupo_id
+        $error = ['exito' => false];
+        if (!self::es_https()) {
+            self::envia_json(403, $error + ['mensaje' => 'Se requiere HTTPS']);
+        }
+        if (($_SERVER['REQUEST_METHOD'] ?? '') !== $metodo) {
+            header('Allow: ' . $metodo);
+            self::envia_json(405, $error + ['mensaje' => 'Método no permitido']);
+        }
+        if (array_key_exists('session_id', $_GET) || !preg_match('/\A(?i:Bearer) (' . self::TOKEN . ')\z/',
+            $_SERVER['HTTP_AUTHORIZATION'] ?? '', $partes)) {
+            self::envia_json(401, $error + ['mensaje' => self::SESION_INVALIDA]);
+        }
+
+        ini_set('display_errors', '0');
+        $sesion_previa = $_SESSION ?? [];
+        ob_start();
+        try {
+            $link = self::conexion();
+            $sesion = self::sesion_bearer($link, $partes[1]);
+            if ($sesion === null) {
+                self::envia_json(401, $error + ['mensaje' => self::SESION_INVALIDA]);
+            }
+            $usuario_id = (int)$sesion['adm_usuario_id'];
+            $grupo_id = (int)$sesion['adm_grupo_id'];
+            $_SESSION = ['usuario_id' => $usuario_id, 'grupo_id' => $grupo_id];
+            $servicio = new _cancelacion_factura_api($link, new _pac_cancelacion_factura_api($link));
+            if ($metodo === 'POST') {
+                $id = filter_var($referencia, FILTER_VALIDATE_INT, ['options' => ['min_range' => 1]]);
+                if ($id === false) {
+                    throw new DomainException('Identificador de factura inválido', 400);
+                }
+                [$estado, $respuesta] = $servicio->solicita($id, self::datos_cancelacion(), $usuario_id, $grupo_id);
+            } else {
+                [$estado, $respuesta] = $servicio->consulta($referencia, $grupo_id);
+            }
+        } catch (DomainException $rechazo) {
+            $estado = $rechazo->getCode();
+            $respuesta = $error + ['mensaje' => $rechazo->getMessage()];
+        } catch (Throwable) {
+            error_log('Facturación: error interno en la API de cancelaciones');
+            $estado = 503;
+            $respuesta = $error + ['mensaje' => 'Servicio de cancelaciones no disponible'];
+        } finally {
+            ob_end_clean();
+            $_SESSION = $sesion_previa;
+        }
+        if ($estado === 202) {
+            header('Location: /api/v1/cancelaciones/' . $respuesta['operacion_id']);
+        }
+        self::envia_json($estado, $respuesta);
+    }
+
+    private static function datos_cancelacion(): array
+    {
+        $tipo = strtolower(trim(explode(';', $_SERVER['CONTENT_TYPE'] ?? '', 2)[0]));
+        if ($tipo !== 'application/json') {
+            throw new DomainException('El contenido debe ser application/json', 415);
+        }
+        $cuerpo = file_get_contents('php://input', false, null, 0, self::MAX_BYTES + 1);
+        if ($cuerpo === false || strlen($cuerpo) > self::MAX_BYTES) {
+            throw new DomainException('Solicitud demasiado grande', 413);
+        }
+        $datos = json_decode($cuerpo, true, 8);
+        if (!is_array($datos) || array_is_list($datos)) {
+            throw new DomainException('Indique los datos de la cancelación en JSON', 400);
+        }
+        return $datos;
+    }
+
+    private static function sesion_bearer(PDO $link, string $token): ?array
+    {
+        $consulta = $link->prepare("SELECT u.id AS adm_usuario_id, u.adm_grupo_id
             FROM adm_session s
             JOIN adm_usuario u ON u.id = s.adm_usuario_id AND u.status = 'activo'
             JOIN adm_grupo g ON g.id = u.adm_grupo_id AND g.status = 'activo'
@@ -114,8 +207,8 @@ final class _sesion_http
               AND s.fecha_alta >= CURRENT_TIMESTAMP - INTERVAL 8 HOUR
             LIMIT 1");
         $consulta->execute(['session_id' => $token]);
-        $grupo_id = $consulta->fetchColumn();
-        return $grupo_id === false ? null : (int)$grupo_id;
+        $sesion = $consulta->fetch(PDO::FETCH_ASSOC);
+        return $sesion === false ? null : $sesion;
     }
 
     private static function loguea(): never

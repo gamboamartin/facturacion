@@ -301,6 +301,11 @@ class _transacciones_fc extends modelo
                 mensaje: 'El documento ya tiene una cancelación registrada. No se enviará otra solicitud al PAC.',
                 data: ['registro_id' => $registro_id]);
         }
+        if ($this->tabla === 'fc_factura' && _cancelacion_factura_api::existe_envio_api($this->link, $registro_id)) {
+            return $this->error->error(
+                mensaje: 'La factura ya tiene una operación de cancelación. Consulta su estado antes de volver a solicitarla.',
+                data: ['registro_id' => $registro_id]);
+        }
         $q = $this->link->prepare('SELECT id FROM `'.$modelo_cancelacion->tabla.'` WHERE `'.
             $this->key_id.'`=? LIMIT 1 FOR UPDATE');
         if (!$q || !$q->execute([$registro_id])) {
