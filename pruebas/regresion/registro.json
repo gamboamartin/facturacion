@@ -4,6 +4,26 @@
   "regla": "Toda prueba registrada debe ejecutarse antes de commit. Fallo, omisión o imposibilidad bloquea commit; discutir expectativas con Martín.",
   "suites": [
     {
+      "id": "cancelacion_factura_api",
+      "ejecutor": "ejecutar_phpunit.py",
+      "comprobaciones_esperadas": 4,
+      "fuentes": {
+        "controllers/_sesion_http.php": "57f146c5b0c58bb6062454886d56ed9a21810fbea219e52b09394b5470d1edd8",
+        "orm/_cancelacion_factura_api.php": "fefdad34817bddb52d5996de52e1d902c56f6bd759be429528ed76d8c51e9941",
+        "orm/_pac_cancelacion_factura_api.php": "3382cd4464151727bf30c6cf9d2679c43b54764145487a67d1b82f17b2b95a99",
+        "orm/_permiso_accion_api.php": "a10aa96cc23fe157ad0931ea5a703157c5594330988739887192f83131be21df",
+        "tools/migrations/sql/fc_cancelacion_api.sql": "66ecefdfb90aab7d4506fe52fff80ef7dba916b98f452bbf95863d3b14ebc2df"
+      },
+      "limites": "UUID sintéticos y contrato de estados. SQL, ACL y concurrencia se verifican con un PAC simulado en laboratorio.",
+      "clase_phpunit": "cancelacion_factura_api/CancelacionFacturaApiTest.php",
+      "casos": [
+        "testAdmiteClavesSatConVersionYUuidNormalizado",
+        "testRechazaVersionesYMotivosFueraDelContrato",
+        "testLaSustitucionSoloAplicaA01YElUuidDebeSerDistinto",
+        "testEntregaUnIdentificadorEstableSinPresentarUnEnvioInciertoComoAceptado"
+      ]
+    },
+    {
       "id": "motivos_cancelacion_api",
       "ejecutor": "ejecutar_phpunit.py",
       "comprobaciones_esperadas": 2,

@@ -14,7 +14,7 @@ final class _consulta_factura_api
     /** Consulta de solo lectura con el permiso de lista de Facturas de la instalación. */
     public function consulta(int $grupo_id, array $parametros): array
     {
-        if (!$this->puede_consultar($grupo_id)) {
+        if (!(new _permiso_accion_api($this->link))->permite($grupo_id, 'fc_factura', 'lista')) {
             return [403, ['error' => true, 'mensaje' => 'Sin permiso para consultar facturas']];
         }
 
@@ -30,18 +30,6 @@ final class _consulta_factura_api
             1 => [200, ['error' => false, 'factura' => self::datos($registros[0])]],
             default => [409, ['error' => true, 'mensaje' => 'El folio corresponde a varias facturas. Consulte por id']],
         };
-    }
-
-    private function puede_consultar(int $grupo_id): bool
-    {
-        $consulta = $this->link->prepare("SELECT 1 FROM adm_accion_grupo ag
-            JOIN adm_accion a ON a.id = ag.adm_accion_id AND a.status = 'activo'
-            JOIN adm_seccion s ON s.id = a.adm_seccion_id AND s.status = 'activo'
-            WHERE ag.adm_grupo_id = :grupo AND ag.status = 'activo'
-              AND s.descripcion = 'fc_factura' AND a.descripcion = 'lista'
-            LIMIT 1");
-        $consulta->execute(['grupo' => $grupo_id]);
-        return $consulta->fetchColumn() !== false;
     }
 
     private static function criterio(array $parametros): ?array
