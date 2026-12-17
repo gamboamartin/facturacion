@@ -27,17 +27,6 @@ class fc_cancelacion extends _cancelacion {
         $this->etiqueta = 'Cancelaciones';
     }
 
-    public function registra_confirmada_api(int $factura_id, int $motivo_id, string $operacion_id): array|stdClass
-    {
-        return $this->alta_confirmada_api([
-            'fc_factura_id' => $factura_id,
-            'cat_sat_motivo_cancelacion_id' => $motivo_id,
-            'codigo' => $operacion_id,
-            'codigo_bis' => $operacion_id,
-            'descripcion' => 'Cancelación confirmada ' . $operacion_id,
-        ]);
-    }
-
     public function alta_bd(): array|stdClass
     {
         $this->modelo_entidad = new fc_factura(link: $this->link);

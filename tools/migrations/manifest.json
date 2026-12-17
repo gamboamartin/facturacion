@@ -2,6 +2,16 @@
   "format_version": 1,
   "migrations": [
     {
+      "id": "fc_timbrado_documento_api",
+      "path": "sql/fc_timbrado_documento_api.sql",
+      "sha256": "86f8f54a6cea688da795a46c2aff12c812521ed47d0b5f9943691c1d9bec859e"
+    },
+    {
+      "id": "fc_cancelacion_documento_api",
+      "path": "sql/fc_cancelacion_documento_api.sql",
+      "sha256": "da8b8087ad79a4ecf765d832e9f44428d357d01d0cbdebddedf313bdbcc005c5"
+    },
+    {
       "id": "fc_cancelacion_api",
       "path": "sql/fc_cancelacion_api.sql",
       "sha256": "66ecefdfb90aab7d4506fe52fff80ef7dba916b98f452bbf95863d3b14ebc2df"

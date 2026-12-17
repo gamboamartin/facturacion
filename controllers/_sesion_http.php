@@ -12,6 +12,9 @@ use gamboamartin\facturacion\models\_consulta_factura_api;
 use gamboamartin\facturacion\models\_cancelacion_factura_api;
 use gamboamartin\facturacion\models\_pac_cancelacion_factura_api;
 use gamboamartin\facturacion\models\_permiso_accion_api;
+use gamboamartin\facturacion\models\_tipo_cfdi_api;
+use gamboamartin\facturacion\models\_catalogo_facturacion_api;
+use gamboamartin\facturacion\models\_cfdi_operaciones_api;
 use gamboamartin\facturacion\models\_motivos_cancelacion_api;
 use PDO;
 use RuntimeException;
@@ -38,11 +41,22 @@ final class _sesion_http
             self::consulta_get($ruta);
         }
 
-        if (preg_match('#\A/api/v1/facturas/([1-9][0-9]*)/cancelaciones\z#', $ruta, $partes) === 1) {
-            self::cancelaciones('POST', $partes[1]);
+        if (preg_match('#\A/api/v1/(facturas|notas-credito|complementos-pago)/([1-9][0-9]*)/cancelaciones\z#',
+            $ruta, $partes) === 1) {
+            self::cancelaciones('POST', $partes[2], _tipo_cfdi_api::de_recurso($partes[1]));
         }
-        if (preg_match('#\A/api/v1/cancelaciones/(CAN-[0-9a-f]{32})\z#', $ruta, $partes) === 1) {
-            self::cancelaciones('GET', $partes[1]);
+        if (preg_match('#\A/api/v1/cancelaciones/((?:CAN|CNC|CCP)-[0-9a-f]{32})\z#', $ruta, $partes) === 1) {
+            self::cancelaciones('GET', $partes[1], _tipo_cfdi_api::de_operacion($partes[1]));
+        }
+
+        if (preg_match('#\A/api/v1/(facturas|notas-credito|complementos-pago|clientes|productos)'
+            . '(?:/([1-9][0-9]*)(?:/(partidas|relaciones|pagos|timbrados|xml|pdf|correos)(?:/([1-9][0-9]*))?)?)?\z#',
+            $ruta, $partes) === 1) {
+            self::recursos_v1($partes);
+        }
+
+        if (str_starts_with($ruta, '/api/v1/')) {
+            self::envia_json(404, ['exito'=>false,'mensaje'=>'Recurso de API no encontrado']);
         }
 
         // La sesión de integración solo se recibe en cabecera para evitar que viaje en URLs.
@@ -70,7 +84,7 @@ final class _sesion_http
 
         ini_set('display_errors', '0');
         if (is_string($_GET['seccion'] ?? null) && is_string($_GET['accion'] ?? null)
-            && strtolower(trim($_GET['seccion'])) === 'fc_factura'
+            && _tipo_cfdi_api::tryFrom(strtolower(trim($_GET['seccion']))) !== null
             && strtolower(trim($_GET['accion'])) === 'cancela_bd') {
             self::responde(403, 'La cancelación con Bearer se integra desde el servicio v1');
         }
@@ -126,7 +140,105 @@ final class _sesion_http
         self::envia_json($estado, $respuesta);
     }
 
-    private static function cancelaciones(string $metodo, string $referencia): never
+    private static function recursos_v1(array $ruta): never
+    {
+        $error = ['exito' => false];
+        if (!self::es_https()) {
+            self::envia_json(403, $error + ['mensaje' => 'Se requiere HTTPS']);
+        }
+        if (array_key_exists('session_id', $_GET) || !preg_match('/\A(?i:Bearer) (' . self::TOKEN . ')\z/',
+            $_SERVER['HTTP_AUTHORIZATION'] ?? '', $token)) {
+            self::envia_json(401, $error + ['mensaje' => self::SESION_INVALIDA]);
+        }
+
+        ini_set('display_errors', '0');
+        $anterior = $_SESSION ?? [];
+        ob_start();
+        try {
+            $link = self::conexion();
+            $sesion = self::sesion_bearer($link, $token[1]);
+            if ($sesion === null) {
+                self::envia_json(401, $error + ['mensaje' => self::SESION_INVALIDA]);
+            }
+            $grupo = (int)$sesion['adm_grupo_id'];
+            $usuario = (int)$sesion['adm_usuario_id'];
+            $_SESSION = ['usuario_id' => $usuario, 'grupo_id' => $grupo];
+            $tipo = _tipo_cfdi_api::de_recurso($ruta[1]);
+            $id = self::id_en_ruta($ruta[2] ?? '');
+            $subrecurso = $ruta[3] ?? '';
+            $sub_id = self::id_en_ruta($ruta[4] ?? '');
+            if (($tipo === null && $subrecurso !== '')
+                || ($sub_id !== null && !in_array($subrecurso, ['partidas','relaciones','pagos'], true))
+                || ($subrecurso === 'pagos' && $tipo !== _tipo_cfdi_api::Complemento)) {
+                throw new DomainException('Recurso no encontrado', 404);
+            }
+            $permitidos = self::metodos_recurso($subrecurso, $id, $sub_id);
+            $metodo = $_SERVER['REQUEST_METHOD'] ?? '';
+            if (!in_array($metodo, $permitidos, true)) {
+                header('Allow: ' . implode(', ', $permitidos));
+                throw new DomainException('Método no permitido', 405);
+            }
+            $datos = in_array($metodo, ['POST','PATCH','PUT'], true)
+                && !in_array($subrecurso, ['timbrados','correos'], true) ? self::datos_json() : $_GET;
+            if ($tipo === null) {
+                [$estado,$respuesta] = (new _catalogo_facturacion_api($link,$grupo))->opera($ruta[1],$metodo,$id,$datos);
+            } else {
+                $servicio = new _cfdi_operaciones_api($link,$grupo,$usuario,$tipo);
+                [$estado,$respuesta] = match ($subrecurso) {
+                    'partidas' => $servicio->partidas($id,$metodo,$sub_id,$datos),
+                    'relaciones' => $servicio->relaciones($id,$metodo,$sub_id,$datos),
+                    'pagos' => $servicio->pagos($id,$metodo,$sub_id,$datos),
+                    'timbrados' => $metodo === 'GET' ? $servicio->consulta_timbre($id) : $servicio->timbra($id),
+                    'correos' => $servicio->envio_correo($id),
+                    'xml', 'pdf' => $servicio->descarga($id,$subrecurso),
+                    default => $servicio->documento($metodo,$id,$datos),
+                };
+            }
+        } catch (DomainException $e) {
+            $estado = $e->getCode();
+            $respuesta = $error + ['mensaje' => $e->getMessage()];
+        } catch (Throwable) {
+            error_log('Facturación: error interno en API de recursos');
+            $estado = 503;
+            $respuesta = $error + ['mensaje' => 'Servicio no disponible'];
+        } finally {
+            ob_end_clean();
+            $_SESSION = $anterior;
+        }
+        if ($estado === 200 && isset($respuesta['archivo'])) {
+            $formato = $respuesta['formato'];
+            http_response_code(200);
+            header('Content-Type: ' . ($formato === 'pdf' ? 'application/pdf' : 'application/xml'));
+            header('Content-Disposition: attachment; filename="' . $respuesta['nombre'] . '"');
+            header('Cache-Control: no-store');
+            header('X-Content-Type-Options: nosniff');
+            echo $respuesta['archivo'];
+            exit;
+        }
+        self::envia_json($estado,$respuesta);
+    }
+
+    private static function id_en_ruta(string $valor): ?int
+    {
+        if ($valor === '') return null;
+        $id = filter_var($valor,FILTER_VALIDATE_INT,['options'=>['min_range'=>1]]);
+        if ($id === false) throw new DomainException('Identificador inválido',400);
+        return $id;
+    }
+
+    private static function metodos_recurso(string $subrecurso, ?int $id, ?int $sub_id): array
+    {
+        return match ($subrecurso) {
+            'timbrados' => ['GET','POST'],
+            'correos' => ['POST'],
+            'xml', 'pdf' => ['GET'],
+            'relaciones' => $sub_id === null ? ['GET','POST'] : ['DELETE'],
+            'partidas', 'pagos' => $sub_id === null ? ['GET','POST'] : ['GET','PATCH','PUT','DELETE'],
+            default => $id === null ? ['GET','POST'] : ['GET','PATCH','PUT','DELETE'],
+        };
+    }
+
+    private static function cancelaciones(string $metodo, string $referencia, _tipo_cfdi_api $tipo): never
     {
         $error = ['exito' => false];
         if (!self::es_https()) {
@@ -153,13 +265,13 @@ final class _sesion_http
             $usuario_id = (int)$sesion['adm_usuario_id'];
             $grupo_id = (int)$sesion['adm_grupo_id'];
             $_SESSION = ['usuario_id' => $usuario_id, 'grupo_id' => $grupo_id];
-            $servicio = new _cancelacion_factura_api($link, new _pac_cancelacion_factura_api($link));
+            $servicio = new _cancelacion_factura_api($link, new _pac_cancelacion_factura_api($link, $tipo), $tipo);
             if ($metodo === 'POST') {
                 $id = filter_var($referencia, FILTER_VALIDATE_INT, ['options' => ['min_range' => 1]]);
                 if ($id === false) {
                     throw new DomainException('Identificador de factura inválido', 400);
                 }
-                [$estado, $respuesta] = $servicio->solicita($id, self::datos_cancelacion(), $usuario_id, $grupo_id);
+                [$estado, $respuesta] = $servicio->solicita($id, self::datos_json(), $usuario_id, $grupo_id);
             } else {
                 [$estado, $respuesta] = $servicio->consulta($referencia, $grupo_id);
             }
@@ -180,7 +292,7 @@ final class _sesion_http
         self::envia_json($estado, $respuesta);
     }
 
-    private static function datos_cancelacion(): array
+    private static function datos_json(): array
     {
         $tipo = strtolower(trim(explode(';', $_SERVER['CONTENT_TYPE'] ?? '', 2)[0]));
         if ($tipo !== 'application/json') {
@@ -192,7 +304,7 @@ final class _sesion_http
         }
         $datos = json_decode($cuerpo, true, 8);
         if (!is_array($datos) || array_is_list($datos)) {
-            throw new DomainException('Indique los datos de la cancelación en JSON', 400);
+            throw new DomainException('Indique los datos en un objeto JSON', 400);
         }
         return $datos;
     }
