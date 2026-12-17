@@ -10,7 +10,7 @@
       "fuentes": {
         "controllers/_sesion_http.php": "8929268600f25fd26149b7c96ab03c2289c969ba2d693c466e3de486f2b366ea",
         "orm/_cfdi_operaciones_api.php": "00dc93147ed822f475bd078f6e39b6ce73736b36840052022efe07e4f5c7e41f",
-        "orm/_catalogo_facturacion_api.php": "9a5954f499933baab2acb31cc98cc39f1550280adb76cf953a3bcd1a1246c12e",
+        "orm/_catalogo_facturacion_api.php": "77499e8981b0663b47a8bd63b66c91d7e25326017936ac777451ad3ce3101bad",
         "orm/_tipo_cfdi_api.php": "34645efe2f2cc507e1fd224ac029ef9351de414f4f7a8c1fc6d8a49b046913ce",
         "orm/_cancelacion_factura_api.php": "fbaf861179a03a921055e0677d34b7ca68accbabd368e07096d5e20522403117",
         "orm/_guardia_timbrado_documento.php": "03cd60ad3da786f6735ce3b1b8df7db4ae9fa96d5712efda642677b1e8451da4"
