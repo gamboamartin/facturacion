@@ -91,7 +91,16 @@
         "gamboa.martin/errores",
         "gamboa.martin/test",
         "gamboa.martin/sql",
-        "gamboa.martin/validaciones"
+        "gamboa.martin/validaciones",
+        "gamboa.martin/modelo",
+        "gamboa.martin/base_modelos",
+        "gamboa.martin/calculo",
+        "gamboa.martin/compresor",
+        "gamboa.martin/encripta",
+        "gamboa.martin/js_base",
+        "gamboa.martin/validacion",
+        "gamboa.martin/where",
+        "gamboa.martin/xml_cfdi_4"
       ]
     }
   ]
