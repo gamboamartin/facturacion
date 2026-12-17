@@ -1,0 +1,209 @@
+<?php
+declare(strict_types=1);
+
+namespace gamboamartin\facturacion\controllers;
+
+use config\database;
+use config\generales;
+use gamboamartin\administrador\models\adm_session;
+use gamboamartin\errores\errores;
+use PDO;
+use RuntimeException;
+use Throwable;
+
+/** Entrada JSON y adaptación de credenciales Bearer a la sesión del administrador. */
+final class _sesion_http
+{
+    private const RUTA = '/api/sesion';
+    private const MAX_BYTES = 8192;
+    private const TOKEN = 'api-[a-f0-9]{64}';
+    private const SESION_INVALIDA = 'Sesión inválida o vencida';
+
+    public static function procesa_peticion(): void
+    {
+        $ruta = explode('?', $_SERVER['REQUEST_URI'] ?? '', 2)[0];
+        if ($ruta === self::RUTA) {
+            unset($_GET['session_id']);
+            self::loguea();
+        }
+
+        // La sesión de integración solo se recibe en cabecera para evitar que viaje en URLs.
+        $session_id = $_GET['session_id'] ?? '';
+        if (is_string($session_id) && str_starts_with(strtolower(ltrim($session_id)), 'api-')) {
+            self::responde(401, self::SESION_INVALIDA);
+        }
+
+        $autorizacion = $_SERVER['HTTP_AUTHORIZATION'] ?? '';
+        if (!preg_match('/\ABearer\s+api-/i', $autorizacion)) {
+            return;
+        }
+        if (!self::es_https() || ($_GET['ws'] ?? null) !== '1' || $session_id !== '' ||
+            !preg_match('/\A(?i:Bearer) (' . self::TOKEN . ')\z/', $autorizacion, $partes)) {
+            self::responde(401, self::SESION_INVALIDA);
+        }
+
+        try {
+            $config = new generales();
+            if (!$config->aplica_seguridad) {
+                self::falla_servicio();
+            }
+            $consulta = self::conexion()->prepare("SELECT 1
+                FROM adm_session s
+                JOIN adm_usuario u ON u.id = s.adm_usuario_id AND u.status = 'activo'
+                JOIN adm_grupo g ON g.id = u.adm_grupo_id AND g.status = 'activo'
+                WHERE s.name = :session_id AND s.status = 'activo'
+                  AND s.fecha_alta >= CURRENT_TIMESTAMP - INTERVAL 8 HOUR
+                LIMIT 1");
+            $consulta->execute(['session_id' => $partes[1]]);
+            if ($consulta->fetchColumn() === false) {
+                self::responde(401, self::SESION_INVALIDA);
+            }
+        } catch (Throwable) {
+            self::falla_servicio();
+        }
+
+        ini_set('display_errors', '0');
+        ini_set('session.use_cookies', '0');
+        ini_set('session.use_trans_sid', '0');
+        header('Cache-Control: no-store');
+        $_GET['session_id'] = $partes[1];
+    }
+
+    private static function loguea(): never
+    {
+        if (!self::es_https()) {
+            self::responde(403, 'La autenticación requiere HTTPS');
+        }
+        if (($_SERVER['REQUEST_METHOD'] ?? '') !== 'POST') {
+            header('Allow: POST');
+            self::responde(405, 'Método no permitido');
+        }
+        $tipo = strtolower(trim(explode(';', $_SERVER['CONTENT_TYPE'] ?? '', 2)[0]));
+        if ($tipo !== 'application/json') {
+            self::responde(415, 'El contenido debe ser application/json');
+        }
+
+        $cuerpo = file_get_contents('php://input', false, null, 0, self::MAX_BYTES + 1);
+        if ($cuerpo === false || strlen($cuerpo) > self::MAX_BYTES) {
+            self::responde(413, 'Solicitud demasiado grande');
+        }
+        $datos = json_decode($cuerpo, true, 8);
+        $usuario = $datos['user'] ?? null;
+        $password = $datos['password'] ?? null;
+        if (!is_string($usuario) || trim($usuario) === '' || strlen($usuario) > 255 ||
+            !is_string($password) || $password === '' || strlen($password) > 1024) {
+            self::responde(400, 'Se requieren user y password en JSON');
+        }
+
+        ini_set('display_errors', '0');
+        ob_start();
+        try {
+            $config = new generales();
+            if (!$config->aplica_seguridad) {
+                throw new RuntimeException('La integración requiere permisos del administrador');
+            }
+            $link = self::conexion();
+            $consulta = $link->prepare("SELECT u.id, u.password
+                FROM adm_usuario u
+                JOIN adm_grupo g ON g.id = u.adm_grupo_id AND g.status = 'activo'
+                WHERE u.user = :usuario AND u.status = 'activo'
+                LIMIT 2");
+            $consulta->execute(['usuario' => $usuario]);
+            $usuarios = $consulta->fetchAll(PDO::FETCH_ASSOC);
+            if (count($usuarios) !== 1 || !self::password_valido(
+                $password, (string)$usuarios[0]['password'], $config->encripta_md5
+            )) {
+                $session_id = null;
+            } else {
+                $session_id = self::crea_sesion($link, (int)$usuarios[0]['id']);
+            }
+        } catch (Throwable) {
+            ob_end_clean();
+            self::falla_servicio();
+        }
+        ob_end_clean();
+
+        if ($session_id === null) {
+            self::responde(401, 'Credenciales incorrectas');
+        }
+        self::responde(200, session_id: $session_id);
+    }
+
+    private static function password_valido(string $password, string $registrado, bool $solo_md5): bool
+    {
+        if ($registrado === '') {
+            return false;
+        }
+        if (password_get_info($registrado)['algo'] !== null) {
+            return password_verify($password, $registrado);
+        }
+
+        // Reconoce credenciales MD5 previas a la migración sin cambiarlas por esta vía.
+        if (preg_match('/\A[a-f0-9]{32}\z/i', $registrado) === 1) {
+            return hash_equals(strtolower($registrado), md5($password));
+        }
+
+        return !$solo_md5 && !str_starts_with($registrado, '$') && hash_equals($registrado, $password);
+    }
+
+    private static function crea_sesion(PDO $link, int $usuario_id): string
+    {
+        $session_id = 'api-' . bin2hex(random_bytes(32));
+        $anterior = $_SESSION ?? [];
+        $_SESSION['usuario_id'] = $usuario_id;
+        try {
+            $sesion = new adm_session($link);
+            $sesion->registro = [
+                'name' => $session_id,
+                'adm_usuario_id' => $usuario_id,
+                'numero_empresa' => 1,
+                'fecha' => date('Y-m-d'),
+                'fecha_ultima_ejecucion' => time(),
+                'ip_publica' => filter_var($_SERVER['REMOTE_ADDR'] ?? '', FILTER_VALIDATE_IP) ?: '',
+                'status' => 'activo',
+            ];
+            $sesion->alta_bd();
+            if (errores::$error) {
+                throw new RuntimeException('No se pudo registrar la sesión');
+            }
+            return $session_id;
+        } finally {
+            $_SESSION = $anterior;
+        }
+    }
+
+    private static function conexion(): PDO
+    {
+        $config = new database();
+        return new PDO(
+            "mysql:host={$config->db_host};dbname={$config->db_name};charset=utf8mb4",
+            $config->db_user,
+            $config->db_password,
+            [PDO::ATTR_ERRMODE => PDO::ERRMODE_EXCEPTION, PDO::ATTR_EMULATE_PREPARES => false]
+        );
+    }
+
+    private static function es_https(): bool
+    {
+        return in_array($_SERVER['HTTPS'] ?? '', ['on', '1'], true);
+    }
+
+    private static function falla_servicio(): never
+    {
+        error_log('Facturación: error interno del servicio de sesión HTTP');
+        self::responde(503, 'Servicio de autenticación no disponible');
+    }
+
+    private static function responde(int $estado, string $mensaje = '', string $session_id = ''): never
+    {
+        http_response_code($estado);
+        header('Content-Type: application/json; charset=utf-8');
+        header('Cache-Control: no-store');
+        if ($estado === 401) {
+            header('WWW-Authenticate: Bearer');
+        }
+        echo json_encode($estado === 200 ? ['error' => false, 'session_id' => $session_id]
+            : ['error' => true, 'mensaje' => $mensaje], JSON_UNESCAPED_UNICODE | JSON_THROW_ON_ERROR);
+        exit;
+    }
+}
