@@ -53,6 +53,18 @@ final class _catalogo_facturacion_api
                     throw new DomainException('Registro no encontrado', 404);
                 }
             }
+            $clave_sat = null;
+            if (!$cliente && isset($registro['cat_sat_cve_prod_id'])) {
+                $q = $this->link->prepare("SELECT codigo FROM cat_sat_cve_prod WHERE id=? AND status='activo'");
+                $q->execute([$registro['cat_sat_cve_prod_id']]);
+                $clave_sat = $q->fetchColumn();
+                if (!is_string($clave_sat) || $clave_sat === '') {
+                    throw new DomainException('La clave SAT del producto no está activa',422);
+                }
+                if ($metodo === 'POST') {
+                    $registro['codigo_sat'] = $clave_sat;
+                }
+            }
             $resultado = match ($metodo) {
                 'POST' => $modelo->alta_registro($registro),
                 'PATCH', 'PUT' => $modelo->modifica_bd($registro, $id),
@@ -61,6 +73,11 @@ final class _catalogo_facturacion_api
             if (errores::$error || ($metodo === 'POST' && (int)($resultado->registro_id ?? 0) <= 0)) {
                 throw new DomainException('El sistema rechazó la operación. Revise los datos o las relaciones del registro',
                     $metodo === 'DELETE' ? 409 : 422);
+            }
+            if ($id !== null && $clave_sat !== null) {
+                // La modificación heredada interpreta codigo_sat como ID. Conservamos el código textual derivado.
+                $q = $this->link->prepare('UPDATE com_producto SET codigo_sat=? WHERE id=?');
+                $q->execute([$clave_sat,$id]);
             }
             $this->link->commit();
             return [$metodo === 'POST' ? 201 : 200, ['exito' => true, 'id' => $id ?? (int)$resultado->registro_id]];
@@ -92,7 +109,7 @@ final class _catalogo_facturacion_api
         $salida = [];
         foreach (array_slice($filas, 0, $limite) as $fila) {
             $r = ['id' => (int)$fila[$seccion . '_id']];
-            foreach (array_merge(['status'], $campos) as $campo) {
+            foreach (array_merge($cliente ? ['status'] : ['status','codigo_sat'], $campos) as $campo) {
                 if (array_key_exists($seccion . '_' . $campo, $fila)) {
                     $r[$campo] = $fila[$seccion . '_' . $campo];
                 }
