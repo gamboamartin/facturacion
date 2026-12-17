@@ -13,7 +13,7 @@ use stdClass;
 
 class _pac_cancelacion_factura_api
 {
-    public function __construct(private readonly PDO $link)
+    public function __construct(private readonly PDO $link, private readonly _tipo_cfdi_api $tipo = _tipo_cfdi_api::Factura)
     {
     }
 
@@ -69,24 +69,27 @@ class _pac_cancelacion_factura_api
         if ($factura['etapa'] === 'CANCELADO') {
             return;
         }
-        if ((new generales())->aplica_relacion_layout_factura ?? false) {
+        if ($this->tipo === _tipo_cfdi_api::Factura && ((new generales())->aplica_relacion_layout_factura ?? false)) {
             (new fc_layout_factura($this->link))->elimina_con_factura_id($id);
             if (errores::$error) {
                 throw new RuntimeException('No se pudo liberar el vínculo de layout');
             }
         }
 
-        (new fc_cancelacion($this->link))->registra_confirmada_api(
+        $clase = __NAMESPACE__ . '\\' . $this->tipo->cancelacion();
+        (new $clase($this->link))->registra_confirmada_api(
             $id, (int)$operacion['motivo_id'], $operacion['id']
         );
         if (errores::$error) {
             throw new RuntimeException('No se pudo registrar la cancelación confirmada');
         }
 
-        $etapa = new fc_factura_etapa($this->link);
+        $documento = __NAMESPACE__ . '\\' . $this->tipo->value;
+        $clase_etapa = $documento . '_etapa';
+        $etapa = new $clase_etapa($this->link);
         $etapa->verifica_permite_transaccion = false;
         (new pr_proceso($this->link))->inserta_etapa(
-            $this->accion_confirmada(), '', new fc_factura($this->link), $etapa, $id, 'CANCELADO'
+            $this->accion_confirmada(), '', new $documento($this->link), $etapa, $id, 'CANCELADO'
         );
         if (errores::$error) {
             throw new RuntimeException('No se pudo actualizar la etapa de la factura');
@@ -99,10 +102,12 @@ class _pac_cancelacion_factura_api
             JOIN pr_etapa t ON t.id = p.pr_etapa_id
             JOIN adm_accion a ON a.id = p.adm_accion_id
             JOIN adm_seccion s ON s.id = a.adm_seccion_id
-            WHERE s.descripcion = 'fc_factura' AND t.descripcion = 'CANCELADO'
+            WHERE s.descripcion = :seccion AND t.descripcion = 'CANCELADO'
               AND a.descripcion IN ('cancelado_sat', 'cancela_bd')
             ORDER BY a.descripcion = 'cancelado_sat' DESC LIMIT 1";
-        $accion = $this->link->query($sql)->fetchColumn();
+        $q = $this->link->prepare($sql);
+        $q->execute(['seccion' => $this->tipo->value]);
+        $accion = $q->fetchColumn();
         if (!is_string($accion)) {
             throw new RuntimeException('Falta la transición configurada a CANCELADO');
         }
