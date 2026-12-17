@@ -14,10 +14,22 @@ class _cancelacion extends modelo {
     protected _transacciones_fc $modelo_entidad;
     protected _sellado $modelo_sello;
 
-    /** Persiste la confirmación de Facturas sin reenviar la solicitud al PAC. */
-    final protected function alta_confirmada_api(array $registro): array|stdClass
+    /** Persiste la confirmación sin reenviar la solicitud al PAC. */
+    final public function registra_confirmada_api(int $documento_id, int $motivo_id, string $operacion_id): array|stdClass
     {
-        $this->registro = $registro;
+        $llave = match ($this->tabla) {
+            'fc_cancelacion' => 'fc_factura_id',
+            'fc_cancelacion_nc' => 'fc_nota_credito_id',
+            'fc_cancelacion_cp' => 'fc_complemento_pago_id',
+            default => throw new \LogicException('Tipo de cancelación no disponible en la API'),
+        };
+        $this->registro = [
+            $llave => $documento_id,
+            'cat_sat_motivo_cancelacion_id' => $motivo_id,
+            'codigo' => $operacion_id,
+            'codigo_bis' => $operacion_id,
+            'descripcion' => 'Cancelación confirmada ' . $operacion_id,
+        ];
         return parent::alta_bd();
     }
 
