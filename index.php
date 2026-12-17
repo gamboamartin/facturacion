@@ -4,7 +4,11 @@ require 'vendor/autoload.php';
 
 use base\controller\init;
 use config\generales;
+use gamboamartin\facturacion\controllers\_sesion_http;
 use gamboamartin\errores\errores;
+
+_sesion_http::procesa_peticion();
+
 $inicio = microtime(true); // inicia la medicion del tiempo de carga
 
 $data_session_get = (new init())->asigna_session_get();
