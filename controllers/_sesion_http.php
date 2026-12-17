@@ -8,6 +8,7 @@ use config\generales;
 use gamboamartin\administrador\models\adm_session;
 use gamboamartin\errores\errores;
 use gamboamartin\facturacion\models\_consulta_factura_api;
+use gamboamartin\facturacion\models\_motivos_cancelacion_api;
 use PDO;
 use RuntimeException;
 use Throwable;
@@ -17,6 +18,7 @@ final class _sesion_http
 {
     private const RUTA = '/api/sesion';
     private const RUTA_FACTURAS = '/api/facturas';
+    private const RUTA_MOTIVOS = '/api/v1/motivos-cancelacion';
     private const MAX_BYTES = 8192;
     private const TOKEN = 'api-[a-f0-9]{64}';
     private const SESION_INVALIDA = 'Sesión inválida o vencida';
@@ -28,8 +30,8 @@ final class _sesion_http
             unset($_GET['session_id']);
             self::loguea();
         }
-        if ($ruta === self::RUTA_FACTURAS) {
-            self::consulta_factura();
+        if ($ruta === self::RUTA_FACTURAS || $ruta === self::RUTA_MOTIVOS) {
+            self::consulta_get($ruta);
         }
 
         // La sesión de integración solo se recibe en cabecera para evitar que viaje en URLs.
@@ -62,20 +64,23 @@ final class _sesion_http
         $_GET['session_id'] = $partes[1];
     }
 
-    private static function consulta_factura(): never
+    private static function consulta_get(string $ruta): never
     {
+        $es_catalogo = $ruta === self::RUTA_MOTIVOS;
+        $error = $es_catalogo ? ['exito' => false] : ['error' => true];
+
         if (!self::es_https()) {
-            self::responde(403, 'La consulta requiere HTTPS');
+            self::envia_json(403, $error + ['mensaje' => 'La consulta requiere HTTPS']);
         }
         if (($_SERVER['REQUEST_METHOD'] ?? '') !== 'GET') {
             header('Allow: GET');
-            self::responde(405, 'Método no permitido');
+            self::envia_json(405, $error + ['mensaje' => 'Método no permitido']);
         }
 
         $autorizacion = $_SERVER['HTTP_AUTHORIZATION'] ?? '';
         if (array_key_exists('session_id', $_GET) ||
             !preg_match('/\A(?i:Bearer) (' . self::TOKEN . ')\z/', $autorizacion, $partes)) {
-            self::responde(401, self::SESION_INVALIDA);
+            self::envia_json(401, $error + ['mensaje' => self::SESION_INVALIDA]);
         }
 
         ini_set('display_errors', '0');
@@ -83,12 +88,18 @@ final class _sesion_http
             $link = self::conexion();
             $grupo_id = self::grupo_bearer($link, $partes[1]);
             if ($grupo_id === null) {
-                self::responde(401, self::SESION_INVALIDA);
+                self::envia_json(401, $error + ['mensaje' => self::SESION_INVALIDA]);
+            }
+            if ($es_catalogo) {
+                $registros = (new _motivos_cancelacion_api($link))->registros();
+                self::envia_json(200, ['exito' => true, 'registros' => $registros]);
             }
             [$estado, $respuesta] = (new _consulta_factura_api($link))->consulta($grupo_id, $_GET);
         } catch (Throwable) {
-            error_log('Facturación: error interno del servicio de consulta de facturas');
-            self::responde(503, 'Servicio de consulta de facturas no disponible');
+            error_log('Facturación: error interno en ' . $ruta);
+            $mensaje = $es_catalogo ? 'Catálogo de motivos de cancelación no disponible'
+                : 'Servicio de consulta de facturas no disponible';
+            self::envia_json(503, $error + ['mensaje' => $mensaje]);
         }
         self::envia_json($estado, $respuesta);
     }
