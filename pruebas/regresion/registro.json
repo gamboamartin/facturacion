@@ -4,6 +4,21 @@
   "regla": "Toda prueba registrada debe ejecutarse antes de commit. Fallo, omisión o imposibilidad bloquea commit; discutir expectativas con Martín.",
   "suites": [
     {
+      "id": "motivos_cancelacion_api",
+      "ejecutor": "ejecutar_phpunit.py",
+      "comprobaciones_esperadas": 2,
+      "fuentes": {
+        "controllers/_sesion_http.php": "43019a6764488e5657b0ca3272365d1feeda48d9ac680f1ce22f7172482ad055",
+        "orm/_motivos_cancelacion_api.php": "7416c257a3fab371ffc25a124b5f0e695d31b2c10960eb9584732a5fad0c5bbe"
+      },
+      "limites": "Contrato del catálogo con datos ficticios. Autenticación, HTTP y filtro SQL se prueban en laboratorio.",
+      "clase_phpunit": "motivos_cancelacion_api/MotivosCancelacionApiTest.php",
+      "casos": [
+        "testConservaCodigoYMarcaSoloElMotivo01",
+        "testCatalogoVacioDevuelveUnaListaVacia"
+      ]
+    },
+    {
       "id": "consulta_factura_api",
       "ejecutor": "ejecutar_phpunit.py",
       "comprobaciones_esperadas": 4,
