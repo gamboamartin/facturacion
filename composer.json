@@ -79,5 +79,31 @@
       "phpdocumentor/shim": false
     },
     "process-timeout": 1200
-  }
+  },
+  "repositories": [
+    {
+      "type": "composer",
+      "url": "https://paquetes.ivitec.mx",
+      "canonical": true,
+      "only": [
+        "gamboa.martin/plugins",
+        "gamboa.martin/administrador",
+        "gamboa.martin/modelo",
+        "gamboa.martin/base_modelos",
+        "gamboa.martin/calculo",
+        "gamboa.martin/compresor",
+        "gamboa.martin/configuraciones",
+        "gamboa.martin/documento",
+        "gamboa.martin/encripta",
+        "gamboa.martin/errores",
+        "gamboa.martin/js_base",
+        "gamboa.martin/sql",
+        "gamboa.martin/test",
+        "gamboa.martin/validacion",
+        "gamboa.martin/validaciones",
+        "gamboa.martin/where",
+        "gamboa.martin/xml_cfdi_4"
+      ]
+    }
+  ]
 }
