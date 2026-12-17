@@ -4,6 +4,23 @@
   "regla": "Toda prueba registrada debe ejecutarse antes de commit. Fallo, omisión o imposibilidad bloquea commit; discutir expectativas con Martín.",
   "suites": [
     {
+      "id": "consulta_factura_api",
+      "ejecutor": "ejecutar_phpunit.py",
+      "comprobaciones_esperadas": 4,
+      "fuentes": {
+        "controllers/_sesion_http.php": "ee905b1a2d66f33a28d7ad70df65b41816f7772cc4137d7025e0a69d16efed30",
+        "orm/_consulta_factura_api.php": "468925c88476bf72fa94e07070bba3f502881abfb382566579e3be5d4c8f55a2"
+      },
+      "limites": "Contrato de búsqueda y respuesta con datos ficticios. HTTP, Bearer, ACL y SELECT se ejercitan en laboratorio aislado.",
+      "clase_phpunit": "consulta_factura_api/ConsultaFacturaApiTest.php",
+      "casos": [
+        "testAceptaIdPositivoYFolioConCeros",
+        "testRequiereExactamenteUnCriterioValido",
+        "testConservaImportesYEtapaDeLaFactura",
+        "testFacturaSinTimbrarDevuelveUuidNulo"
+      ]
+    },
+    {
       "id": "fc_factura",
       "ejecutor": "ejecutar_phpunit.py",
       "comprobaciones_esperadas": 18,
