@@ -1,0 +1,9 @@
+{
+  "ejecutor": "pruebas/pdf_fuentes_aguaban/ejecutar.py",
+  "casos": [
+    "metricas_regular_equivalentes",
+    "metricas_negrita_equivalentes",
+    "pdf_json_embebido_con_acentos"
+  ],
+  "limites": "Carga real de fuentes JSON con el FPDI de las dependencias explícitas; equivalencia exacta con métricas PHP heredadas. No valida facturas completas, BD ni PAC."
+}

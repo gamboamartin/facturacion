@@ -22,13 +22,11 @@ use Throwable;
 class sincronizacion
 {
     private const LARGO_MAX_IP = 45;
-    private const METODO_CAPTURA_DEFAULT = 'movil';
 
     private PDO $link;
     private errores $errores;
     private app_sesion $sesion;
     private ?bool $administrador_sincronizacion = null;
-    private ?array $columnas_toma_cache = null;
 
     public function __construct(PDO $link, ?errores $errores = null, ?app_sesion $sesion = null)
     {
@@ -81,7 +79,6 @@ class sincronizacion
             }
 
             $this->administrador_sincronizacion = null;
-            $this->columnas_toma_cache = null;
             $modelo_lectura = new aguaban_lectura(link: $this->link);
             if (errores::$error) {
                 return $this->rollback_error(500, 'Error al inicializar aguaban_lectura');
@@ -143,6 +140,7 @@ class sincronizacion
         );
     }
 
+   
     private function procesa_lectura(
         array $item,
         int $usuario_id,
@@ -151,64 +149,128 @@ class sincronizacion
         aguaban_lectura $modelo_lectura,
         aguaban_lectura_evidencia $modelo_evidencia
     ): array {
-        $resolucion = $this->resuelve_toma_item($item, $usuario_id);
+        $resolucion = $this->resuelve_punto_medicion_item(
+            $item,
+            $usuario_id
+        );
+
         if (isset($resolucion['error'])) {
             return $resolucion;
         }
+
         $item = $resolucion['item'];
 
         $validacion = $this->valida_lectura($item);
+
         if (isset($validacion['error'])) {
             return $validacion;
         }
 
-        $administrador = $this->autoriza_toma($usuario_id, $validacion['aguaban_toma_id']);
+        $punto_id = $validacion['aguaban_punto_medicion_id'];
+        $medidor_id = $validacion['aguaban_medidor_id'];
+
+        $administrador = $this->autoriza_punto_medicion(
+            $usuario_id,
+            $punto_id
+        );
+
+        if (
+            $medidor_id !== null
+            && !$this->valida_medidor_del_punto(
+                $punto_id,
+                $medidor_id
+            )
+        ) {
+            return $this->error_http(
+                409,
+                'El medidor no pertenece al punto de medición o está inactivo.'
+            );
+        }
+
         $uuid = $validacion['uuid'];
-        $existente = $this->busca_lectura_por_uuid($modelo_lectura, $uuid);
+
+        $existente = $this->busca_lectura_por_uuid(
+            $modelo_lectura,
+            $uuid
+        );
+
         if (isset($existente['error'])) {
             return $existente;
         }
 
-        $lectura_id = $existente['id'];
+        $lectura_id = (int)$existente['id'];
         $duplicada = $lectura_id > 0;
-        if ($duplicada && ((int)$existente['aguaban_toma_id'] !== $validacion['aguaban_toma_id']
-            || (!$administrador && (int)$existente['adm_usuario_id'] !== $usuario_id))) {
-            return $this->error_http(409, 'El UUID de lectura ya pertenece a otro registro.');
+
+        if ($duplicada) {
+            $medidor_existente =
+                $existente['aguaban_medidor_id'] !== null
+                    ? (int)$existente['aguaban_medidor_id']
+                    : null;
+
+            if (
+                (int)$existente['aguaban_punto_medicion_id'] !== $punto_id
+                || $medidor_existente !== $medidor_id
+                || $existente['fecha_programada'] !== $validacion['fecha_programada']
+                || $existente['turno'] !== $validacion['turno']
+                || (
+                    !$administrador
+                    && (int)$existente['adm_usuario_id'] !== $usuario_id
+                )
+            ) {
+                return $this->error_http(
+                    409,
+                    'El UUID de lectura ya pertenece a otro registro.'
+                );
+            }
         }
 
+        // Registrar la lectura únicamente cuando no existe.
         if (!$duplicada) {
-            $modelo_lectura->registro = $this->construye_registro_lectura(
-                item: $item,
-                validado: $validacion,
-                usuario_id: $usuario_id,
-                fecha_sincronizacion: $fecha_sincronizacion,
-                ip_sincronizacion: $ip_sincronizacion,
-                campos_tabla: $modelo_lectura->campos_tabla
-            );
+            $modelo_lectura->registro =
+                $this->construye_registro_lectura(
+                    item: $item,
+                    validado: $validacion,
+                    usuario_id: $usuario_id,
+                    fecha_sincronizacion: $fecha_sincronizacion,
+                    ip_sincronizacion: $ip_sincronizacion,
+                    campos_tabla: $modelo_lectura->campos_tabla
+                );
 
             $r_alta = $modelo_lectura->alta_bd();
+
             if (errores::$error || !is_object($r_alta)) {
-                $detalle = $this->extrae_detalle_error_modelo($r_alta);
-                error_log('base_movil aguaban_lectura alta_bd: ' . $detalle);
+                $detalle = $this->extrae_detalle_error_modelo(
+                    $r_alta
+                );
+
+                error_log(
+                    'base_movil aguaban_lectura alta_bd: ' . $detalle
+                );
+
                 return $this->error_http(
                     500,
-                    'Error al registrar lectura en base de datos: ' . $detalle,
-                    array('detalle' => $detalle)
+                    'Error al registrar lectura en base de datos.'
                 );
             }
 
             $lectura_id = (int)($r_alta->registro_id ?? 0);
+
             if ($lectura_id <= 0) {
-                return $this->error_http(500, 'Error al obtener el identificador de la lectura registrada');
+                return $this->error_http(
+                    500,
+                    'Error al obtener el identificador de la lectura registrada.'
+                );
             }
         }
 
+        // Procesar evidencias de una lectura existente o recién creada.
         $evidencias_procesadas = $this->procesa_evidencias_lectura(
             item: $item,
             lectura_id: $lectura_id,
             lectura_uuid: $uuid,
             modelo_evidencia: $modelo_evidencia
         );
+
         if (isset($evidencias_procesadas['error'])) {
             return $evidencias_procesadas;
         }
@@ -221,63 +283,213 @@ class sincronizacion
         );
     }
 
+    
     private function valida_lectura(array $item): array
     {
-        $uuid = trim((string)($item['uuid'] ?? ''));
-        if ($uuid === '' || !is_string($item['uuid'] ?? null)) {
-            return $this->error_http(400, 'Error cada lectura debe tener un "uuid" valido');
+        $uuid = $item['uuid'] ?? null;
+
+        if (!is_string($uuid) || !preg_match(
+            '/^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i',
+            $uuid
+        )) {
+            return $this->error_http(
+                400,
+                'La lectura debe tener un UUID v4 válido.'
+            );
         }
 
-        $aguaban_toma_id = filter_var($item['aguaban_toma_id'] ?? null, FILTER_VALIDATE_INT);
-        if ($aguaban_toma_id === false || $aguaban_toma_id <= 0) {
-            return $this->error_http(400, 'Error cada lectura debe tener un "aguaban_toma_id" entero positivo');
+        $punto_id = $this->id_positivo($item['aguaban_punto_medicion_id'] ?? null);
+
+        if ($punto_id === false) {
+            return $this->error_http(
+                400,
+                'El identificador del punto de medición no es válido.'
+            );
         }
 
-        if (!isset($item['lectura_actual']) || is_bool($item['lectura_actual']) || !is_numeric($item['lectura_actual'])) {
-            return $this->error_http(400, 'Error cada lectura debe tener "lectura_actual" numerico');
-        }
-        $lectura_actual = (float)$item['lectura_actual'];
-        if ($lectura_actual < 0) {
-            return $this->error_http(400, 'Error "lectura_actual" no puede ser negativo');
+        $medidor_id = null;
+
+        if (isset($item['aguaban_medidor_id'])) {
+            $medidor_id = $this->id_positivo($item['aguaban_medidor_id']);
+
+            if ($medidor_id === false) {
+                return $this->error_http(
+                    400,
+                    'El identificador del medidor no es válido.'
+                );
+            }
         }
 
-        $fecha_lectura_campo = trim((string)($item['fecha_lectura_campo'] ?? ''));
-        if ($fecha_lectura_campo === '' || !is_string($item['fecha_lectura_campo'] ?? null)) {
-            return $this->error_http(400, 'Error cada lectura debe tener "fecha_lectura_campo"');
+        $anomalia_id = null;
+
+        if (isset($item['aguaban_cat_anomalia_id'])) {
+            $anomalia_id = $this->id_positivo($item['aguaban_cat_anomalia_id']);
+
+            if ($anomalia_id === false) {
+                return $this->error_http(
+                    400,
+                    'El identificador de la anomalía no es válido.'
+                );
+            }
         }
 
-        $timestamp = strtotime($fecha_lectura_campo);
-        if ($timestamp === false) {
-            return $this->error_http(400, 'Error "fecha_lectura_campo" no tiene un formato de fecha valido');
+        $lectura_actual = null;
+
+        if (isset($item['lectura_actual'])) {
+            if (
+                is_bool($item['lectura_actual'])
+                || !is_numeric($item['lectura_actual'])
+            ) {
+                return $this->error_http(
+                    400,
+                    'La lectura actual debe ser numérica.'
+                );
+            }
+
+            $lectura_actual = (float)$item['lectura_actual'];
+
+            if (
+                !is_finite($lectura_actual)
+                || $lectura_actual < 0
+                || $lectura_actual > 999999999.999
+            ) {
+                return $this->error_http(
+                    400,
+                    'La lectura actual está fuera del rango permitido.'
+                );
+            }
         }
 
-        $fecha_normalizada = date('Y-m-d H:i:s', $timestamp);
+        if ($lectura_actual === null && $anomalia_id === null) {
+            return $this->error_http(
+                400,
+                'Debe registrar una anomalía cuando no exista lectura.'
+            );
+        }
+
+        $fecha_programada = $item['fecha_programada'] ?? null;
+
+        if (
+            !is_string($fecha_programada)
+            || !preg_match('/^\d{4}-\d{2}-\d{2}$/', $fecha_programada)
+            || !checkdate(
+                (int)substr($fecha_programada, 5, 2),
+                (int)substr($fecha_programada, 8, 2),
+                (int)substr($fecha_programada, 0, 4)
+            )
+        ) {
+            return $this->error_http(
+                400,
+                'La fecha programada debe tener formato YYYY-MM-DD válido.'
+            );
+        }
+
+        $fecha_lectura_campo = null;
+
+        if (isset($item['fecha_lectura_campo'])) {
+            if (!is_string($item['fecha_lectura_campo'])) {
+                return $this->error_http(
+                    400,
+                    'La fecha de captura no es válida.'
+                );
+            }
+
+            $timestamp = strtotime($item['fecha_lectura_campo']);
+
+            if ($timestamp === false) {
+                return $this->error_http(
+                    400,
+                    'La fecha de captura no es válida.'
+                );
+            }
+
+            $fecha_lectura_campo = date('Y-m-d H:i:s', $timestamp);
+        }
+
+        if ($lectura_actual !== null && $fecha_lectura_campo === null) {
+            return $this->error_http(
+                400,
+                'Una lectura realizada debe tener fecha de captura.'
+            );
+        }
+
+        $turno = $item['turno'] ?? 'manana';
+
+        if (!in_array($turno, array('manana', 'tarde'), true)) {
+            return $this->error_http(400, 'El turno no es válido.');
+        }
+
+        $metodo_captura = $item['metodo_captura'] ?? 'manual';
+
+        if (!in_array(
+            $metodo_captura,
+            array('manual', 'ocr', 'qr'),
+            true
+        )) {
+            return $this->error_http(
+                400,
+                'El método de captura no es válido.'
+            );
+        }
 
         return array(
-            'uuid' => $uuid,
-            'aguaban_toma_id' => (int)$aguaban_toma_id,
+            'uuid' => strtolower($uuid),
+            'aguaban_punto_medicion_id' => $punto_id,
+            'aguaban_medidor_id' => $medidor_id,
+            'aguaban_cat_anomalia_id' => $anomalia_id,
             'lectura_actual' => $lectura_actual,
-            'fecha_lectura_campo' => $fecha_normalizada,
-            'timestamp' => $timestamp,
+            'fecha_programada' => $fecha_programada,
+            'fecha_lectura_campo' => $fecha_lectura_campo,
+            'turno' => $turno,
+            'metodo_captura' => $metodo_captura,
+            'periodo_anio' => (int)substr($fecha_programada, 0, 4),
+            'periodo_mes' => (int)substr($fecha_programada, 5, 2)
         );
     }
 
-    /** Los bloqueos se conservan hasta confirmar o revertir el lote. */
-    private function autoriza_toma(int $usuario_id, int $toma_id): bool
-    {
-        $es_administrador = $this->verifica_actor_y_administrador($usuario_id);
 
-        // Cualquier operador activo puede capturar en una toma de cualquier ruta activa.
-        $filas = $this->consulta_actual("SELECT t.id FROM aguaban_toma t
-            INNER JOIN aguaban_ruta r ON r.id=t.aguaban_ruta_id
-            WHERE t.id=? AND t.status='activo' AND r.status='activo' LOCK IN SHARE MODE", [$toma_id]);
+    private function id_positivo(mixed $valor): int|false
+    {
+        if (!is_int($valor) && !is_string($valor)) {
+            return false;
+        }
+
+        return filter_var($valor, FILTER_VALIDATE_INT, ['options' => ['min_range' => 1]]);
+    }
+
+    /** Los bloqueos se conservan hasta confirmar o revertir el lote. */
+    
+    private function autoriza_punto_medicion(
+        int $usuario_id,
+        int $punto_id
+    ): bool {
+        $es_administrador =
+            $this->verifica_actor_y_administrador($usuario_id);
+
+        $filas = $this->consulta_actual(
+            "SELECT p.id
+            FROM aguaban_punto_medicion p
+            INNER JOIN aguaban_ruta r
+                ON r.id = p.aguaban_ruta_id
+            WHERE p.id = ?
+            AND p.status = 'activo'
+            AND r.status = 'activo'
+            AND p.tipo_punto IN ('toma', 'cisterna', 'pozo')
+            AND p.codigo NOT IN ('SIN_PUNTO', 'POR_DEFINIR')
+            LOCK IN SHARE MODE",
+            array($punto_id)
+        );
 
         if (count($filas) !== 1) {
-            throw new RuntimeException('La toma no existe o no pertenece a una ruta activa.', 404);
+            throw new RuntimeException(
+                'El punto de medición no pertenece a una ruta activa.',
+                404
+            );
         }
 
         return $es_administrador;
     }
+
 
     /**
      * Valida que el actor tenga cuenta y grupo activos dentro de una transacción
@@ -318,413 +530,67 @@ class sincronizacion
     }
 
     /**
-     * Resuelve aguaban_toma_id a partir de codigo_toma y/o numero_serie_medidor.
-     * Si no existe una toma activa en MySQL, registra una toma de contingencia.
+     * Resuelve un punto de medición existente y activo.
+     * No permite crear puntos automáticamente ni utilizar
+     * puntos especiales de clasificación administrativa.
      */
-    private function resuelve_toma_item(array $item, int $usuario_id): array
-    {
-        $codigo_toma = $this->extrae_texto_no_vacio($item, 'codigo_toma');
-        $numero_serie_medidor = $this->extrae_texto_no_vacio($item, 'numero_serie_medidor');
-
-        if ($codigo_toma === '' && $numero_serie_medidor === '') {
-            return array('item' => $item);
-        }
-
+   
+    private function resuelve_punto_medicion_item(
+        array $item,
+        int $usuario_id
+    ): array {
         $this->verifica_actor_y_administrador($usuario_id);
-        $toma_id = $this->busca_toma_activa_por_codigo_o_serie($codigo_toma, $numero_serie_medidor);
-        if ($toma_id > 0) {
-            $item['aguaban_toma_id'] = $toma_id;
-            return array('item' => $item);
+
+        $punto_id = $this->id_positivo($item['aguaban_punto_medicion_id'] ?? null);
+
+        if ($punto_id === false) {
+            return $this->error_http(
+                400,
+                'El identificador del punto de medición es obligatorio.'
+            );
         }
 
-        $toma_contingencia = $this->inserta_toma_contingencia(
-            item: $item,
-            usuario_id: $usuario_id,
-            codigo_toma: $codigo_toma,
-            numero_serie_medidor: $numero_serie_medidor
+        $filas = $this->consulta_actual(
+            "SELECT p.id, p.codigo, p.tipo_punto
+            FROM aguaban_punto_medicion p
+            WHERE p.id = ?
+            AND p.status = 'activo'
+            AND p.tipo_punto IN ('toma', 'cisterna', 'pozo')
+            AND p.codigo NOT IN ('SIN_PUNTO', 'POR_DEFINIR')
+            LOCK IN SHARE MODE",
+            array($punto_id)
         );
-        if (isset($toma_contingencia['error'])) {
-            return $toma_contingencia;
+
+        if (count($filas) !== 1) {
+            return $this->error_http(
+                404,
+                'El punto de medición no existe o no está disponible.'
+            );
         }
 
-        $item['aguaban_toma_id'] = (int)$toma_contingencia['id'];
+        $item['aguaban_punto_medicion_id'] = (int)$filas[0]['id'];
+
         return array('item' => $item);
     }
 
-    private function extrae_texto_no_vacio(array $item, string $clave): string
-    {
-        if (!isset($item[$clave]) || is_bool($item[$clave]) || !is_scalar($item[$clave])) {
-            return '';
-        }
 
-        return trim((string)$item[$clave]);
-    }
-
-    /**
-     * Obtiene metadatos de columnas de aguaban_toma para compatibilidad de esquema.
-     *
-     * @return array<string, array{null: string, default: mixed, extra: string}>
-     */
-    private function columnas_tabla_toma(): array
-    {
-        if ($this->columnas_toma_cache !== null) {
-            return $this->columnas_toma_cache;
-        }
-
-        $columnas = array();
-        try {
-            $stmt = $this->link->query('SHOW COLUMNS FROM aguaban_toma');
-            if ($stmt !== false) {
-                foreach ($stmt->fetchAll(PDO::FETCH_ASSOC) as $col) {
-                    $nombre = (string)($col['Field'] ?? '');
-                    if ($nombre !== '') {
-                        $columnas[$nombre] = array(
-                            'type' => strtolower((string)($col['Type'] ?? '')),
-                            'null' => strtoupper((string)($col['Null'] ?? 'YES')),
-                            'default' => $col['Default'] ?? null,
-                            'extra' => strtolower((string)($col['Extra'] ?? '')),
-                        );
-                    }
-                }
-            }
-        } catch (Throwable) {
-            $columnas = array();
-        }
-
-        $this->columnas_toma_cache = $columnas;
-        return $this->columnas_toma_cache;
-    }
-
-    private function busca_toma_activa_por_codigo_o_serie(string $codigo_toma, string $numero_serie_medidor): int
-    {
-        $columnas = $this->columnas_tabla_toma();
-        $tiene_col_serie = $columnas === array() || isset($columnas['numero_serie_medidor']);
-        $tiene_col_medidor_id = isset($columnas['aguaban_medidor_id']);
-
-        $terminos = array();
-        if ($codigo_toma !== '') {
-            $terminos[] = $codigo_toma;
-        }
-        if ($numero_serie_medidor !== '' && $numero_serie_medidor !== $codigo_toma) {
-            $terminos[] = $numero_serie_medidor;
-        }
-
-        if ($terminos === array()) {
-            return 0;
-        }
-
-        $join = '';
-        if ($tiene_col_medidor_id) {
-            $join = " LEFT JOIN aguaban_medidor m ON m.id=t.aguaban_medidor_id AND m.status='activo'";
-        }
-
-        $condiciones = array();
-        $valores = array();
-        foreach ($terminos as $termino) {
-            $sub = array('t.codigo_toma=?');
-            $valores[] = $termino;
-            if ($tiene_col_serie) {
-                $sub[] = 't.numero_serie_medidor=?';
-                $valores[] = $termino;
-            }
-            if ($tiene_col_medidor_id) {
-                $sub[] = 'm.numero_serie=?';
-                $valores[] = $termino;
-            }
-            $condiciones[] = '(' . implode(' OR ', $sub) . ')';
-        }
-
-        $orden = array();
-        if ($codigo_toma !== '') {
-            $orden[] = '(t.codigo_toma=?) DESC';
-            $valores[] = $codigo_toma;
-        }
-        if ($numero_serie_medidor !== '' && $tiene_col_serie) {
-            $orden[] = '(t.numero_serie_medidor=?) DESC';
-            $valores[] = $numero_serie_medidor;
-        }
-        if ($numero_serie_medidor !== '' && $tiene_col_medidor_id) {
-            $orden[] = '(m.numero_serie=?) DESC';
-            $valores[] = $numero_serie_medidor;
-        }
-        $orden[] = 't.id ASC';
-
-        $sql = "SELECT t.id FROM aguaban_toma t{$join} WHERE t.status='activo' AND ("
-            . implode(' OR ', $condiciones)
-            . ') ORDER BY ' . implode(', ', $orden) . ' LIMIT 1 LOCK IN SHARE MODE';
-
-        $filas = $this->consulta_actual($sql, $valores);
-        if (count($filas) === 0) {
-            return 0;
-        }
-
-        return (int)($filas[0]['id'] ?? 0);
-    }
-
-    /** La captura entre rutas está permitida; la asociación de una toma nueva debe ser inequívoca. */
-    private function resuelve_ruta_contingencia(int $usuario_id, array $item): array
-    {
-        if (array_key_exists('aguaban_ruta_id', $item)) {
-            $ruta_id = $item['aguaban_ruta_id'];
-            if ((!is_int($ruta_id) && !is_string($ruta_id))
-                || !preg_match('/^[1-9][0-9]*$/D', (string)$ruta_id)
-                || filter_var($ruta_id, FILTER_VALIDATE_INT) === false) {
-                return $this->error_http(400, 'La ruta de la toma de contingencia debe ser un identificador entero positivo');
-            }
-
-            $rutas = $this->consulta_actual(
-                "SELECT r.id FROM aguaban_ruta r WHERE r.id=? AND r.status='activo' LOCK IN SHARE MODE",
-                [(int)$ruta_id]
-            );
-            if (count($rutas) !== 1) {
-                return $this->error_http(404, 'La ruta seleccionada no existe o está inactiva');
-            }
-
-            return array('id' => (int)$rutas[0]['id']);
-        }
-
-        $asignadas = $this->consulta_actual(
-            "SELECT r.id FROM aguaban_ruta r WHERE r.adm_usuario_id=? AND r.status='activo' ORDER BY r.id ASC LIMIT 2 LOCK IN SHARE MODE",
-            [$usuario_id]
-        );
-        if (count($asignadas) === 1 && (int)($asignadas[0]['id'] ?? 0) > 0) {
-            return array('id' => (int)$asignadas[0]['id']);
-        }
-
-        return $this->error_http(400, 'Selecciona una ruta activa para registrar la toma de contingencia');
-    }
-
-    private function resuelve_cliente_contingencia(): array
-    {
-        $clientes = $this->consulta_actual(
-            "SELECT c.id FROM com_cliente c WHERE c.status='activo' ORDER BY c.id ASC LIMIT 1 LOCK IN SHARE MODE",
-            []
-        );
-        if (count($clientes) > 0 && (int)($clientes[0]['id'] ?? 0) > 0) {
-            return array('id' => (int)$clientes[0]['id']);
-        }
-
-        return $this->error_http(500, 'No existe un cliente activo por defecto para registrar la toma');
-    }
-
-    private function inserta_toma_contingencia(
-        array $item,
-        int $usuario_id,
-        string $codigo_toma,
-        string $numero_serie_medidor
-    ): array {
-        $ruta = $this->resuelve_ruta_contingencia($usuario_id, $item);
-        if (isset($ruta['error'])) {
-            return $ruta;
-        }
-
-        $cliente = $this->resuelve_cliente_contingencia();
-        if (isset($cliente['error'])) {
-            return $cliente;
-        }
-
-        $codigo_final = $codigo_toma !== '' ? $codigo_toma : $numero_serie_medidor;
-
-        $previas = $this->consulta_actual(
-            'SELECT id, status FROM aguaban_toma WHERE codigo_toma=? LIMIT 1 LOCK IN SHARE MODE',
-            [$codigo_final]
-        );
-        if (count($previas) > 0) {
-            return $this->error_http(409, 'La toma existe con estado no activo y no puede sincronizarse');
-        }
-
-        $direccion = $this->extrae_texto_no_vacio($item, 'direccion_servicio');
-        if ($direccion === '') {
-            $direccion = $this->extrae_texto_no_vacio($item, 'direccion');
-        }
-        if ($direccion === '') {
-            $direccion = 'PENDIENTE DE CAPTURA (CONTINGENCIA MOVIL)';
-        }
-
-        $datos = $this->construye_datos_toma_contingencia(
-            codigo_final: $codigo_final,
-            numero_serie_medidor: $numero_serie_medidor,
-            cliente_id: (int)$cliente['id'],
-            ruta_id: (int)$ruta['id'],
-            direccion: $direccion,
-            usuario_id: $usuario_id,
-            item: $item
+    private function valida_medidor_del_punto(
+        int $punto_id,
+        int $medidor_id
+    ): bool {
+        $filas = $this->consulta_actual(
+            "SELECT m.id
+            FROM aguaban_medidor m
+            WHERE m.id = ?
+            AND m.aguaban_punto_medicion_id = ?
+            AND m.status = 'activo'
+            LOCK IN SHARE MODE",
+            array($medidor_id, $punto_id)
         );
 
-        $columnas_sql = implode(', ', array_keys($datos));
-        $marcadores = implode(', ', array_fill(0, count($datos), '?'));
-        $sql = "INSERT INTO aguaban_toma ({$columnas_sql}) VALUES ({$marcadores})";
-
-        try {
-            $stmt = $this->link->prepare($sql);
-            $ejecutado = $stmt && $stmt->execute(array_values($datos));
-            if (!$ejecutado) {
-                $info = $stmt ? $stmt->errorInfo() : $this->link->errorInfo();
-                $detalle = trim((string)($info[2] ?? 'No se pudo ejecutar INSERT en aguaban_toma'));
-                error_log('base_movil inserta_toma_contingencia: ' . $detalle);
-                return $this->error_http(
-                    500,
-                    'Error al registrar toma de contingencia en base de datos: ' . $detalle,
-                    array('detalle' => $detalle)
-                );
-            }
-        } catch (Throwable $e) {
-            $detalle = $e->getMessage();
-            error_log('base_movil inserta_toma_contingencia: ' . $detalle);
-            return $this->error_http(
-                500,
-                'Error al registrar toma de contingencia en base de datos: ' . $detalle,
-                array('detalle' => $detalle)
-            );
-        }
-
-        $toma_id = (int)$this->link->lastInsertId();
-        if ($toma_id <= 0) {
-            return $this->error_http(500, 'Error al obtener el identificador de la toma registrada');
-        }
-
-        return array('id' => $toma_id);
+        return count($filas) === 1;
     }
 
-    private function construye_datos_toma_contingencia(
-        string $codigo_final,
-        string $numero_serie_medidor,
-        int $cliente_id,
-        int $ruta_id,
-        string $direccion,
-        int $usuario_id,
-        array $item
-    ): array {
-        $columnas = $this->columnas_tabla_toma();
-
-        $candidatos = array(
-            'codigo_toma' => $codigo_final,
-            'numero_serie_medidor' => $numero_serie_medidor,
-            'com_cliente_id' => $cliente_id,
-            'aguaban_ruta_id' => $ruta_id,
-            'direccion_servicio' => $direccion,
-            'status' => 'activo',
-            'usuario_alta_id' => $usuario_id,
-            'usuario_update_id' => $usuario_id,
-        );
-
-        if ($columnas === array()) {
-            return $candidatos;
-        }
-
-        if (isset($columnas['numero_serie_medidor'])
-            && $numero_serie_medidor === ''
-            && $columnas['numero_serie_medidor']['null'] === 'YES') {
-            $candidatos['numero_serie_medidor'] = null;
-        }
-
-        $tipo_punto = $this->extrae_texto_no_vacio($item, 'tipo_punto');
-        if ($tipo_punto === '') {
-            $tipo_punto = $this->valor_enum_o_default($columnas['tipo_punto']['type'] ?? '', 'toma');
-        }
-
-        $cliente_nombre = $this->extrae_texto_no_vacio($item, 'cliente_nombre');
-        if ($cliente_nombre === '') {
-            $cliente_nombre = 'CONTINGENCIA MOVIL';
-        }
-
-        $secuencia_ruta = filter_var($item['secuencia_ruta'] ?? null, FILTER_VALIDATE_INT);
-        if ($secuencia_ruta === false || $secuencia_ruta <= 0) {
-            $secuencia_ruta = 1;
-        }
-
-        $extras = array(
-            'codigo' => $codigo_final,
-            'descripcion' => 'Toma contingencia ' . $codigo_final,
-            'codigo_bis' => $codigo_final,
-            'descripcion_select' => 'Toma contingencia ' . $codigo_final,
-            'alias' => $codigo_final,
-            'tipo_punto' => $tipo_punto,
-            'cliente_nombre' => $cliente_nombre,
-            'secuencia_ruta' => (int)$secuencia_ruta,
-            'status_servicio' => $this->valor_enum_o_default($columnas['status_servicio']['type'] ?? '', 'activo'),
-            'status_lectura' => $this->valor_enum_o_default($columnas['status_lectura']['type'] ?? '', 'pendiente'),
-        );
-
-        $medidor_id = filter_var($item['aguaban_medidor_id'] ?? $item['medidor_id'] ?? null, FILTER_VALIDATE_INT);
-        if ($medidor_id !== false && $medidor_id > 0) {
-            $extras['aguaban_medidor_id'] = (int)$medidor_id;
-        }
-
-        $todos = array_merge($candidatos, $extras);
-        $datos = array();
-        foreach ($todos as $columna => $valor) {
-            if (isset($columnas[$columna])) {
-                $datos[$columna] = $valor;
-            }
-        }
-
-        foreach ($columnas as $columna => $meta) {
-            if (isset($datos[$columna])) {
-                continue;
-            }
-            if ($meta['null'] !== 'NO' || $meta['default'] !== null || str_contains($meta['extra'], 'auto_increment')) {
-                continue;
-            }
-            $datos[$columna] = $this->valor_default_columna_obligatoria($columna, $meta['type'] ?? '');
-        }
-
-        return $datos;
-    }
-
-    private function valor_enum_o_default(string $type, string $preferido): string
-    {
-        if (!str_starts_with($type, 'enum(')) {
-            return $preferido;
-        }
-
-        if (preg_match_all("/'((?:[^'\\\\]|\\\\.)*)'/", $type, $matches) < 1 || !isset($matches[1][0])) {
-            return $preferido;
-        }
-
-        $opciones = array_map(
-            static fn(string $op): string => stripcslashes($op),
-            $matches[1]
-        );
-        if (in_array($preferido, $opciones, true)) {
-            return $preferido;
-        }
-
-        return $opciones[0];
-    }
-
-    private function valor_default_columna_obligatoria(string $columna, string $type): mixed
-    {
-        if (str_starts_with($type, 'enum(')) {
-            return $this->valor_enum_o_default($type, '');
-        }
-        if (str_contains($type, 'int')) {
-            if (str_contains($columna, 'secuencia') || str_contains($columna, 'orden')) {
-                return 1;
-            }
-            return 0;
-        }
-        if (str_contains($type, 'decimal') || str_contains($type, 'float') || str_contains($type, 'double')) {
-            return 0;
-        }
-        if ($type === 'date') {
-            return date('Y-m-d');
-        }
-        if (str_starts_with($type, 'datetime') || str_starts_with($type, 'timestamp')) {
-            return date('Y-m-d H:i:s');
-        }
-        if ($type === 'time') {
-            return date('H:i:s');
-        }
-        if (str_contains($type, 'json')) {
-            return '{}';
-        }
-        if ($columna === 'status' || str_starts_with($columna, 'status_')) {
-            return 'activo';
-        }
-
-        return '';
-    }
 
     private function consulta_actual(string $sql, array $valores): array
     {
@@ -733,14 +599,41 @@ class sincronizacion
         return $q->fetchAll(PDO::FETCH_ASSOC);
     }
 
-    private function busca_lectura_por_uuid(aguaban_lectura $modelo_lectura, string $uuid): array
-    {
-        $filas = $this->consulta_actual('SELECT id,aguaban_toma_id,adm_usuario_id FROM aguaban_lectura WHERE uuid=? LOCK IN SHARE MODE', [$uuid]);
-        if (!$filas) return ['id'=>0];
-        if (count($filas) !== 1 || (int)$filas[0]['id'] <= 0) return $this->error_http(500, 'Error al consultar lectura en base de datos');
+    
+    private function busca_lectura_por_uuid(
+        aguaban_lectura $modelo_lectura,
+        string $uuid
+    ): array {
+        $filas = $this->consulta_actual(
+            "SELECT
+                id,
+                aguaban_punto_medicion_id,
+                aguaban_medidor_id,
+                adm_usuario_id,
+                fecha_programada,
+                turno
+            FROM aguaban_lectura
+            WHERE uuid = ?
+            LOCK IN SHARE MODE",
+            array($uuid)
+        );
+
+        if ($filas === array()) {
+            return array('id' => 0);
+        }
+
+        if (count($filas) !== 1 || (int)$filas[0]['id'] <= 0) {
+            return $this->error_http(
+                500,
+                'Error al consultar la lectura en base de datos.'
+            );
+        }
+
         return $filas[0];
     }
 
+
+    
     private function construye_registro_lectura(
         array $item,
         array $validado,
@@ -749,67 +642,82 @@ class sincronizacion
         string $ip_sincronizacion,
         array $campos_tabla
     ): array {
-        $timestamp = (int)$validado['timestamp'];
-
-        $periodo_anio = filter_var($item['periodo_anio'] ?? null, FILTER_VALIDATE_INT);
-        if ($periodo_anio === false || $periodo_anio <= 0) {
-            $periodo_anio = (int)date('Y', $timestamp);
-        }
-
-        $periodo_mes = filter_var($item['periodo_mes'] ?? null, FILTER_VALIDATE_INT);
-        if ($periodo_mes === false || $periodo_mes < 1 || $periodo_mes > 12) {
-            $periodo_mes = (int)date('m', $timestamp);
-        }
-
-        $lectura_anterior = 0;
-        if (isset($item['lectura_anterior']) && !is_bool($item['lectura_anterior']) && is_numeric($item['lectura_anterior'])) {
-            $lectura_anterior = (float)$item['lectura_anterior'];
-        }
-
-        $metodo_captura = trim((string)($item['metodo_captura'] ?? ''));
-        if ($metodo_captura === '') {
-            $metodo_captura = self::METODO_CAPTURA_DEFAULT;
-        }
-
-        $turno = 'manana';
-        if (isset($item['turno']) && strtolower(trim((string)$item['turno'])) === 'tarde') {
-            $turno = 'tarde';
-        }
-
         $registro = array(
             'uuid' => $validado['uuid'],
-            'aguaban_toma_id' => $validado['aguaban_toma_id'],
+            'aguaban_punto_medicion_id' =>
+                $validado['aguaban_punto_medicion_id'],
+            'aguaban_medidor_id' =>
+                $validado['aguaban_medidor_id'],
             'adm_usuario_id' => $usuario_id,
-            'periodo_anio' => (int)$periodo_anio,
-            'periodo_mes' => (int)$periodo_mes,
-            'turno' => $turno,
-            'lectura_anterior' => $lectura_anterior,
+            'aguaban_cat_anomalia_id' =>
+                $validado['aguaban_cat_anomalia_id'],
+
+            'periodo_anio' => $validado['periodo_anio'],
+            'periodo_mes' => $validado['periodo_mes'],
+            'turno' => $validado['turno'],
+
+            'lectura_anterior' => null,
             'lectura_actual' => $validado['lectura_actual'],
-            'metodo_captura' => $metodo_captura,
-            'fecha_lectura_campo' => $validado['fecha_lectura_campo'],
+            'consumo_calculado_m3' => null,
+
+            'metodo_captura' => $validado['metodo_captura'],
+            'confianza_ocr' => null,
+
+            'latitud_captura' => null,
+            'longitud_captura' => null,
+            'precision_gps_metros' => null,
+            'distancia_calculada_metros' => null,
+
+            'fecha_programada' => $validado['fecha_programada'],
+            'fecha_lectura_campo' =>
+                $validado['fecha_lectura_campo'],
             'fecha_sincronizacion' => $fecha_sincronizacion,
             'ip_sincronizacion' => $ip_sincronizacion,
+
+            'observaciones' => null,
+            'status_sync' => 'sincronizado',
+            'reintentos_sync' => 0,
+            'sync_error_mensaje' => null,
+            'status_proceso' => 'observada',
+            'status' => 'activo'
         );
 
-        if (in_array('codigo', $campos_tabla, true)) {
-            $registro['codigo'] = $validado['uuid'];
-        }
-        if (in_array('descripcion', $campos_tabla, true)) {
-            $registro['descripcion'] = 'Lectura ' . $validado['uuid'];
+        $campos_numericos = array(
+            'lectura_anterior',
+            'confianza_ocr',
+            'latitud_captura',
+            'longitud_captura',
+            'precision_gps_metros',
+            'distancia_calculada_metros'
+        );
+
+        foreach ($campos_numericos as $campo) {
+            if (!isset($item[$campo])) {
+                continue;
+            }
+
+            if (
+                !is_bool($item[$campo])
+                && is_numeric($item[$campo])
+                && is_finite((float)$item[$campo])
+            ) {
+                $registro[$campo] = (float)$item[$campo];
+            }
         }
 
-        $this->asigna_entero_positivo($registro, $campos_tabla, $item, array('aguaban_medidor_id', 'medidor_id'), array('aguaban_medidor_id'));
-        $this->asigna_entero_positivo($registro, $campos_tabla, $item, array('aguaban_cat_anomalia_id', 'anomalia_id', 'cat_anomalia_id'), array('aguaban_cat_anomalia_id'));
-        $this->asigna_flotante($registro, $campos_tabla, $item, array('consumo_m3', 'consumo_calculado', 'consumo', 'consumo_agua'), array('consumo_m3', 'consumo_calculado', 'consumo'));
-        $this->asigna_flotante($registro, $campos_tabla, $item, array('consumo_facturado'), array('consumo_facturado'));
-        $this->asigna_flotante($registro, $campos_tabla, $item, array('latitud', 'lat'), array('latitud'));
-        $this->asigna_flotante($registro, $campos_tabla, $item, array('longitud', 'lng', 'lon'), array('longitud'));
-        $this->asigna_flotante($registro, $campos_tabla, $item, array('precision_gps', 'exactitud_gps', 'gps_precision'), array('precision_gps', 'exactitud_gps'));
-        $this->asigna_texto($registro, $campos_tabla, $item, array('observaciones', 'observacion', 'comentarios'), array('observaciones', 'comentarios'));
-        $this->asigna_lectura_cliente($registro, $campos_tabla, $item);
+        if (
+            isset($item['observaciones'])
+            && is_string($item['observaciones'])
+        ) {
+            $observaciones = trim($item['observaciones']);
+
+            $registro['observaciones'] =
+                $observaciones !== '' ? $observaciones : null;
+        }
 
         return $registro;
     }
+
 
     private function procesa_evidencias_lectura(
         array $item,
@@ -1055,51 +963,6 @@ class sincronizacion
         return $filas[0];
     }
 
-    private function asigna_entero_positivo(
-        array &$registro,
-        array $campos_tabla,
-        array $item,
-        array $claves_origen,
-        array $columnas_destino
-    ): void {
-        $valor = $this->obten_valor_origen($item, $claves_origen);
-        if ($valor === null) {
-            return;
-        }
-
-        $entero = filter_var($valor, FILTER_VALIDATE_INT);
-        if ($entero === false || $entero <= 0) {
-            return;
-        }
-
-        $destino = $this->resuelve_columna_destino($campos_tabla, $columnas_destino);
-        if ($destino === null) {
-            return;
-        }
-
-        $registro[$destino] = (int)$entero;
-    }
-
-    private function asigna_flotante(
-        array &$registro,
-        array $campos_tabla,
-        array $item,
-        array $claves_origen,
-        array $columnas_destino
-    ): void {
-        $valor = $this->obten_valor_origen($item, $claves_origen);
-        if ($valor === null || is_bool($valor) || !is_numeric($valor)) {
-            return;
-        }
-
-        $destino = $this->resuelve_columna_destino($campos_tabla, $columnas_destino);
-        if ($destino === null) {
-            return;
-        }
-
-        $registro[$destino] = (float)$valor;
-    }
-
     private function asigna_texto(
         array &$registro,
         array $campos_tabla,
@@ -1123,33 +986,6 @@ class sincronizacion
         }
 
         $registro[$destino] = $limpio;
-    }
-
-    private function asigna_lectura_cliente(array &$registro, array $campos_tabla, array $item): void
-    {
-        $valor = $this->obten_valor_origen($item, array('lectura_cliente'));
-        if ($valor === null || is_bool($valor) || !is_numeric($valor)) {
-            return;
-        }
-
-        if (in_array('lectura_cliente', $campos_tabla, true)) {
-            $registro['lectura_cliente'] = (float)$valor;
-            return;
-        }
-
-        $destino_obs = $this->resuelve_columna_destino($campos_tabla, array('observaciones', 'comentarios'));
-        if ($destino_obs === null) {
-            return;
-        }
-
-        $etiqueta = 'Lectura cliente: ' . (float)$valor;
-        $actual = trim((string)($registro[$destino_obs] ?? ''));
-        if ($actual === '') {
-            $registro[$destino_obs] = $etiqueta;
-            return;
-        }
-
-        $registro[$destino_obs] = $actual . ' | ' . $etiqueta;
     }
 
     private function asigna_json_opcional(

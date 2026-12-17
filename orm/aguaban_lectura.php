@@ -11,20 +11,20 @@ class aguaban_lectura extends modelo
         $tabla = 'aguaban_lectura';
         $columnas = array(
             $tabla => false,
-            'aguaban_toma' => $tabla,
+            'aguaban_punto_medicion' => $tabla,
+            'aguaban_medidor' => $tabla,
             'adm_usuario' => $tabla,
             'aguaban_cat_anomalia' => $tabla
         );
         $campos_obligatorios = array(
             'uuid',
-            'aguaban_toma_id',
+            'aguaban_punto_medicion_id',
             'adm_usuario_id',
             'periodo_anio',
             'periodo_mes',
             'turno',
-            'lectura_anterior',
             'metodo_captura',
-            'fecha_lectura_campo'
+            'fecha_programada'
         );
         $no_duplicados = array('uuid');
 
@@ -37,6 +37,6 @@ class aguaban_lectura extends modelo
         );
 
         $this->NAMESPACE = __NAMESPACE__;
-        $this->etiqueta = 'Lectura de Toma';
+        $this->etiqueta = 'Lectura de Medición';
     }
 }

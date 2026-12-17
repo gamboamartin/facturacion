@@ -1,0 +1,392 @@
+<?php
+namespace gamboamartin\facturacion\controllers;
+
+use gamboamartin\errores\errores;
+use gamboamartin\facturacion\models\aguaban_medidor;
+use gamboamartin\facturacion\models\aguaban_punto_medicion;
+use gamboamartin\system\html_controler;
+use gamboamartin\system\html_controler\validacion_html;
+use gamboamartin\system\links_menu;
+use gamboamartin\system\system;
+use gamboamartin\template_1\html;
+use PDO;
+use stdClass;
+
+class controlador_aguaban_medidor extends system
+{
+    public string $url_submit = '#';
+
+    public function __construct(
+        PDO $link,
+        html $html = new html(),
+        stdClass $paths_conf = new stdClass()
+    ) {
+        $html = new html_controler(html: $html);
+
+        $modelo = new aguaban_medidor(link: $link);
+
+        $obj_link = new links_menu(
+            link: $link,
+            registro_id: $this->registro_id
+        );
+
+        $datatables = $this->init_datatable();
+
+        parent::__construct(
+            html: $html,
+            link: $link,
+            modelo: $modelo,
+            obj_link: $obj_link,
+            datatables: $datatables
+        );
+    }
+
+    public function init_datatable(): stdClass
+    {
+        $datatables = new stdClass();
+
+        $datatables->columns = array();
+
+        $datatables->columns['aguaban_medidor_id']['titulo'] = 'Id';
+        $datatables->columns['aguaban_medidor_numero_serie']['titulo'] = 'Número de serie';
+        $datatables->columns['aguaban_medidor_propietario']['titulo'] = 'Propietario';
+        $datatables->columns['aguaban_medidor_marca']['titulo'] = 'Marca';
+        $datatables->columns['aguaban_medidor_modelo']['titulo'] = 'Modelo';
+        $datatables->columns['aguaban_medidor_diametro_pulgadas']['titulo'] = 'Diámetro';
+
+        $datatables->filtro = array(
+            'aguaban_medidor.id',
+            'aguaban_medidor.numero_serie',
+            'aguaban_medidor.propietario',
+            'aguaban_medidor.marca',
+            'aguaban_medidor.modelo',
+            'aguaban_medidor.diametro_pulgadas'
+        );
+
+        return $datatables;
+    }
+
+    private function url_formulario(string $accion): string
+    {
+        $params = array(
+            'seccion' => 'aguaban_medidor',
+            'accion' => $accion,
+            'registro_id' => $this->registro_id
+        );
+
+        foreach (array('session_id', 'adm_menu_id') as $key) {
+            if (isset($_GET[$key]) && is_scalar($_GET[$key])) {
+                $params[$key] = (string) $_GET[$key];
+            }
+        }
+
+        return 'index.php?' . http_build_query($params);
+    }
+
+    public function alta(
+        bool $header,
+        bool $ws = false
+    ): array|string {
+        $this->url_submit = $this->url_formulario('alta_bd');
+
+        $resultado = parent::alta(
+            header: $header,
+            ws: $ws
+        );
+
+        if (errores::$error) {
+            return $resultado;
+        }
+
+        $row_upd = new stdClass();
+
+        $row_upd->numero_serie = '';
+        $row_upd->propietario = null;
+        $row_upd->codigo_qr = '';
+        $row_upd->marca = '';
+        $row_upd->modelo = '';
+        $row_upd->diametro_pulgadas = '';
+        $row_upd->digitos = '';
+        $row_upd->decimales = '';
+        $row_upd->lectura_acumulada_actual = '';
+        $row_upd->aguaban_punto_medicion_id = null;
+
+        $this->init_inputs_medidor(row_upd: $row_upd);
+
+        if (errores::$error) {
+            return $this->retorno_error(
+                mensaje: 'Error al generar los campos del medidor',
+                data: $this->inputs,
+                header: $header,
+                ws: $ws
+            );
+        }
+
+        return $resultado;
+    }
+
+    public function modifica(
+        bool $header,
+        bool $ws = false
+    ): array|stdClass {
+        $this->modelo->registro_id = $this->registro_id;
+
+        $this->url_submit = $this->url_formulario('modifica_bd');
+
+        $resultado = parent::modifica(
+            header: $header,
+            ws: $ws
+        );
+
+        if (errores::$error) {
+            return $resultado;
+        }
+
+        if (
+            !isset($this->row_upd) ||
+            !($this->row_upd instanceof stdClass) ||
+            !isset(
+                $this->row_upd->numero_serie,
+                $this->row_upd->propietario,
+                $this->row_upd->marca
+            )
+        ) {
+            return $this->retorno_error(
+                mensaje: 'Error al recuperar el medidor',
+                data: $this->registro_id,
+                header: $header,
+                ws: $ws
+            );
+        }
+
+        $this->init_inputs_medidor(
+            row_upd: $this->row_upd
+        );
+
+        if (errores::$error) {
+            return $this->retorno_error(
+                mensaje: 'Error al generar los campos del medidor',
+                data: $this->inputs,
+                header: $header,
+                ws: $ws
+            );
+        }
+
+        return $resultado;
+    }
+
+    /**
+     * Genera un input con etiqueta y placeholder independientes,
+     * conservando los contenedores nativos del framework.
+     */
+    private function input_con_placeholder(
+        string $name,
+        string $label,
+        string $placeholder,
+        stdClass $row_upd,
+        bool $required = true,
+        string $regex = ''
+    ): array|string {
+        $directivas = $this->html->directivas;
+
+        // Generar el input sin etiqueta automática
+        $input = $directivas->input_text_base(
+            disabled: false,
+            name: $name,
+            place_holder: $placeholder,
+            row_upd: $row_upd,
+            value_vacio: false,
+            class_css: array('form-control', $name),
+            con_label: false,
+            regex: $regex,
+            required: $required,
+            title: $label
+        );
+
+        if (errores::$error) {
+            return $input;
+        }
+
+        // Generar la etiqueta independiente del placeholder
+        $label_html = sprintf(
+            '<label class="control-label" for="%s">%s</label>',
+            htmlspecialchars(
+                $name,
+                ENT_QUOTES | ENT_SUBSTITUTE,
+                'UTF-8'
+            ),
+            htmlspecialchars(
+                $label,
+                ENT_QUOTES | ENT_SUBSTITUTE,
+                'UTF-8'
+            )
+        );
+
+        // Integrar la etiqueta y el input
+        $html = $directivas->html->div_label(
+            html: $input,
+            label: $label_html
+        );
+
+        if (errores::$error) {
+            return $html;
+        }
+
+        // Mantener el contenedor nativo del framework
+        return $directivas->html->div_group(
+            cols: 12,
+            html: $html
+        );
+    }
+
+    private function init_inputs_medidor(
+        stdClass $row_upd
+    ): void {
+        // Campos de texto
+        $campos = array(
+            'numero_serie' => array(
+                'label' => 'Número de serie',
+                'required' => true
+            ),
+            'codigo_qr' => array(
+                'label' => 'Código QR Opcional',
+                'required' => false
+            ),
+            'marca' => array(
+                'label' => 'Marca',
+                'required' => true
+            ),
+            'modelo' => array(
+                'label' => 'Modelo',
+                'required' => false
+            ),
+            'diametro_pulgadas' => array(
+                'label' => 'Diámetro en pulgadas',
+                'placeholder' => 'Ej. 1/2',
+                'required' => true
+            ),
+            'lectura_acumulada_actual' => array(
+                'label' => 'Lectura acumulada actual',
+                'placeholder' => 'Ej. 125.350',
+                'required' => true
+            )
+        );
+
+        foreach ($campos as $name => $config) {
+            $row_upd->{$name} = $row_upd->{$name} ?? '';
+
+            if (isset($config['placeholder'])) {
+                // Campos con etiqueta y ejemplo independientes
+                $this->inputs->{$name} = $this->input_con_placeholder(
+                    name: $name,
+                    label: $config['label'],
+                    placeholder: $config['placeholder'],
+                    row_upd: $row_upd,
+                    required: $config['required']
+                );
+            } else {
+                // Mantener el helper original para los demás campos
+                $this->inputs->{$name} = $this->html->input_text(
+                    cols: 12,
+                    disabled: false,
+                    name: $name,
+                    place_holder: $config['label'],
+                    row_upd: $row_upd,
+                    value_vacio: false,
+                    required: $config['required'],
+                    title: $config['label']
+                );
+            }
+
+            if (errores::$error) {
+                return;
+            }
+        }
+
+        // Campos numéricos enteros
+        $campos_enteros = array(
+            'digitos' => array(
+                'label' => 'Dígitos',
+                'placeholder' => 'Ej. 5'
+            ),
+            'decimales' => array(
+                'label' => 'Decimales',
+                'placeholder' => 'Ej. 2'
+            )
+        );
+
+        // Reutilizar la validación original del framework
+        $validacion = new validacion_html();
+
+        foreach ($campos_enteros as $name => $config) {
+            $this->inputs->{$name} = $this->input_con_placeholder(
+                name: $name,
+                label: $config['label'],
+                placeholder: $config['placeholder'],
+                row_upd: $row_upd,
+                required: true,
+                regex: $validacion->patterns['entero_positivo_html']
+            );
+
+            if (errores::$error) {
+                return;
+            }
+        }
+
+        // Propietario del medidor
+        $propietarios = array(
+            array(
+                'codigo' => 'aguaban',
+                'descripcion' => 'Aguaban'
+            ),
+            array(
+                'codigo' => 'cliente',
+                'descripcion' => 'Cliente'
+            )
+        );
+
+        $this->inputs->propietario = $this->html_base->select(
+            cols: 12,
+            id_selected: $row_upd->propietario ?? null,
+            label: 'Propietario',
+            name: 'propietario',
+            values: $propietarios,
+            columns_ds: ['descripcion'],
+            key_value_custom: 'codigo',
+            required: true
+        );
+
+        if (errores::$error) {
+            return;
+        }
+
+        // Selector dinámico de puntos de medición
+        $modelo_punto = new aguaban_punto_medicion(
+            link: $this->link
+        );
+
+        $puntos = $modelo_punto->puntos_disponibles();
+
+        foreach ($puntos as &$punto) {
+            $punto['descripcion'] = htmlspecialchars(
+                $punto['codigo'] . ' - ' . $punto['descripcion'],
+                ENT_QUOTES | ENT_SUBSTITUTE,
+                'UTF-8'
+            );
+        }
+
+        unset($punto);
+
+        $this->inputs->aguaban_punto_medicion_id =
+            $this->html_base->select(
+                cols: 12,
+                id_selected: $row_upd->aguaban_punto_medicion_id ?? -1,
+                label: 'Punto de medición',
+                name: 'aguaban_punto_medicion_id',
+                values: $puntos,
+                columns_ds: ['descripcion'],
+                key_value_custom: 'id',
+                required: false
+            );
+    }
+}

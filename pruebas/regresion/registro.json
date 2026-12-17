@@ -975,24 +975,24 @@
     {
       "id": "aguaban_sync_autorizacion",
       "ejecutor": "ejecutar_phpunit.py",
-      "comprobaciones_esperadas": 25,
+      "comprobaciones_esperadas": 28,
       "fuentes": {
-        "api/base_movil/proyectos/aguaban/sincronizacion.php": "729c8c7e49ab1bcf29a442eb9831b7f64551e1d7de05b616552f339b9ca690a7",
+        "api/base_movil/proyectos/aguaban/sincronizacion.php": "d655bf12cfbb93251bcc959b3f261e6b84a062e4ff71f3f1c8d1019ae862b524",
         "orm/_aguaban_ruta_acceso.php": "56002353f4de160721984b5f9050aad8765c84d6bef111b38f4be124f7411338"
       },
-      "limites": "Autorización con PDO y modelos simulados; no API, SQL real ni operaciones fiscales. Bloqueos verificados en sentencias, no en una carrera real de motor.",
+      "limites": "Lecturas por punto y medidor con PDO y modelos simulados. Comprueba acceso, autor, referencias, transacciones, idempotencia y conflictos. Sin SQL real ni operaciones fiscales.",
       "clase_phpunit": "aguaban_sync/AutorizacionSyncTest.php",
       "casos": [
-        "testAsignadoActivoPuedeCapturarConLecturasBloqueadas",
+        "testOperadorActivoPuedeCapturarConLecturasBloqueadas",
         "testOtraRutaActivaPermiteCapturar",
         "testActorOGrupoInactivoDenegado",
-        "testTomaORutaInactivaDenegada",
+        "testPuntoDeRutaInactivaDenegadoAntesDeConsultarUuid",
         "testRutaActivaSinAsignacionPermiteCapturar",
         "testAdminConPermisoActualPuedeOtraRuta",
         "testSnapshotPermisoViejoNoAutorizaRevocado",
         "testGuardCompartidoSigueSiendoObligatorio",
         "testDuplicadoPropioRetornaIdSinInsertar",
-        "testUuidOtraTomaRetornaConflictoSinIdNiInsertar",
+        "testUuidOtroPuntoRetornaConflictoSinIdNiInsertar",
         "testUuidOtroActorRetornaConflicto",
         "testAdminSupervisaDuplicadoSinCambiarAutor",
         "testEvidenciaAjenaNoDevuelveIdNiInserta",
@@ -1002,12 +1002,35 @@
         "testLoteEnOtraRutaConfirmaConAutorAutenticado",
         "testAuditDeSesionPreviaSeReemplazaPorJwt",
         "testAuxiliaresNoSonAccionesPublicasDescubribles",
-        "testContingenciaRutaExplicitaActivaDeOtroOperador",
-        "testContingenciaRutaExplicitaInvalidaNoConsultaNiEligeAlternativa",
-        "testContingenciaRutaExplicitaInactivaNoUsaAsignada",
-        "testContingenciaSinRutaUsaAsignadaUnica",
-        "testContingenciaSinAsignadaExigeSeleccionSinElegirPrimeraRuta",
-        "testContingenciaVariasAsignadasExigeSeleccion"
+        "testPuntoObligatorioNoCreaContingenciaNiResuelveUnaTomaAnterior",
+        "testPuntoInvalidoNoConsultaReferenciasNiDaAltas",
+        "testPuntoInexistenteInactivoOAdministrativoNoCreaRegistro",
+        "testMedidorExplicitoDelPuntoSeConservaYElOmitidoNoSeInfiere",
+        "testMedidorDeOtroPuntoOInactivoGeneraConflictoAntesDeConsultarUuid",
+        "testUuidOtroMedidorFechaOTurnoGeneraConflictoInclusoParaAdmin",
+        "testJwtInvalidoNoIniciaLoteNiUsaSesionPhpAnterior",
+        "testLoteConConflictoRevierteLaTransaccionSinConfirmarla",
+        "testReferenciasYDatosInvalidosSeRechazanAntesDeConsultarDuplicados"
+      ]
+    },
+    {
+      "id": "sesion_http",
+      "ejecutor": "ejecutar_phpunit.py",
+      "comprobaciones_esperadas": 7,
+      "fuentes": {
+        "controllers/_sesion_http.php": "54b55be08d301506d1ad672f32318b0241ec65fda59a6b09709ce969f035d1ca",
+        "index.php": "5fd4a1faadb5b460ac2860e5a5b3dbac5d1c53a5fe4e88835ff94fa59ddfe0a0"
+      },
+      "limites": "Contraseñas sintéticas y separación de sesiones web y JWT. HTTP, MariaDB y permisos tras autenticar se comprueban en laboratorio independiente.",
+      "clase_phpunit": "sesion_http/SesionHttpTest.php",
+      "casos": [
+        "testAceptaHashModernoConLaConfiguracionHistorica",
+        "testReconoceMd5RegistradoEnAmbasConfiguraciones",
+        "testElMd5RegistradoNoFuncionaComoPassword",
+        "testTextoHistoricoRespetaLaConfiguracion",
+        "testNoAceptaRegistrosVaciosNiHashesDesconocidosComoTexto",
+        "testLaNavegacionWebConservaLaSesionActiva",
+        "testNoInterpretaUnJwtMovilComoSesionDelAdministrador"
       ]
     },
     {
@@ -1949,6 +1972,22 @@
         "testAgentesRespetaLaPresentacionSeleccionada",
         "testSeguridadRequiereSuMarcaBooleanaExplicita"
       ]
+    },
+    {
+      "id": "pdf_fuentes_aguaban",
+      "ejecutor": "ejecutar_phpunit.py",
+      "comprobaciones_esperadas": 4,
+      "fuentes": {
+        "orm/_PDF/aguaban/_factura_and_nota_credito.php": "ecd9741b768324ef3c363267ed6e21f302b6223c98d81f28c5f988dfa4494fc9"
+      },
+      "limites": "Selección de formato con dobles sin SQL, red ni PDF; la carga de métricas y el PDF real se verifican por separado.",
+      "clase_phpunit": "pdf_fuentes_aguaban/FuentesAguabanTest.php",
+      "casos": [
+        "testSinConfiguracionConservaLasFuentesPhp",
+        "testFormatoPhpExplicitoConservaCompatibilidad",
+        "testFormatoJsonCargaLasDosVariantesDeLaMismaFamilia",
+        "testConfiguracionInvalidaSeRechazaSinCargarFuentes"
+      ]
     }
   ],
   "suites_complementarias": [
@@ -2306,6 +2345,15 @@
       "ejecutor": "pruebas/prefactura_integracion/pruebarevision_factura.py",
       "obligatoria_antes_commit": true,
       "casos": 21
+    },
+    {
+      "id": "pdf_fuentes_aguaban",
+      "ejecutor": "pruebas/pdf_fuentes_aguaban/ejecutar.py",
+      "registro": "pruebas/pdf_fuentes_aguaban/registro.json",
+      "tipo": "pdf",
+      "obligatoria": true,
+      "casos": 3,
+      "limites": "PDF real sintético y equivalencia exacta de métricas; no BD/PAC."
     }
   ]
 }
