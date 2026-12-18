@@ -2,6 +2,7 @@
 namespace gamboamartin\facturacion\models;
 use base\orm\modelo;
 use config\generales;
+use DomainException;
 use gamboamartin\errores\errores;
 use gamboamartin\notificaciones\models\not_adjunto;
 use gamboamartin\notificaciones\models\not_emisor;
@@ -65,10 +66,11 @@ class _email{
 
     /** Reutiliza una única preparación pendiente; el reenvío terminado es intencional. */
     final public function crear_notificaciones(_doc $modelo_doc, _data_mail $modelo_email,
-        _transacciones_fc $modelo_entidad, _notificacion $modelo_notificacion, PDO $link, int $registro_entidad_id){
+        _transacciones_fc $modelo_entidad, _notificacion $modelo_notificacion, PDO $link, int $registro_entidad_id,
+        array $archivos_fiscales = []){
         try {
             return (new _correo_guardia($link))->preparar($modelo_entidad->tabla,$registro_entidad_id,
-                function() use($modelo_doc,$modelo_email,$modelo_entidad,$modelo_notificacion,$link,$registro_entidad_id){
+                function() use($modelo_doc,$modelo_email,$modelo_entidad,$modelo_notificacion,$link,$registro_entidad_id,$archivos_fiscales){
                     $pendiente=$this->pendiente($link,$modelo_notificacion,$modelo_entidad->tabla,$registro_entidad_id);
                     if($pendiente!==null){
                         $actuales=$this->fc_emails($modelo_email,$modelo_entidad->tabla,$registro_entidad_id);
@@ -79,16 +81,19 @@ class _email{
                         sort($esperados);sort($guardados);
                         if(count(array_unique($esperados))!==count($esperados)||$esperados!==$guardados)
                             throw new _correo_fallo('Los destinatarios cambiaron. Revise la preparación pendiente antes de enviar.');
+                        if ($archivos_fiscales) {
+                            $this->valida_adjuntos_pendientes($link, (int)$pendiente['not_mensaje_id'], $archivos_fiscales);
+                        }
                         return (object)['not_mensaje_id'=>(int)$pendiente['not_mensaje_id'],'reutilizada'=>true];
                     }
-                    return $this->crear_notificaciones_nueva($modelo_doc,$modelo_email,$modelo_entidad,$modelo_notificacion,$link,$registro_entidad_id);
+                    return $this->crear_notificaciones_nueva($modelo_doc,$modelo_email,$modelo_entidad,$modelo_notificacion,$link,$registro_entidad_id,$archivos_fiscales);
                 });
         }catch(Throwable $e){return $this->fallo_correo($e);}
     }
 
     private function crear_notificaciones_nueva(_doc $modelo_doc, _data_mail $modelo_email,
                                                _transacciones_fc $modelo_entidad, _notificacion $modelo_notificacion,
-                                               PDO $link, int $registro_entidad_id){
+                                               PDO $link, int $registro_entidad_id, array $archivos_fiscales = []){
 
         $row_entidad = $modelo_entidad->registro(registro_id: $registro_entidad_id, retorno_obj: true);
         if (errores::$error) {
@@ -113,7 +118,8 @@ class _email{
 
 
         $r_not_adjunto = $this->inserta_adjuntos(modelo_doc: $modelo_doc,modelo_entidad:  $modelo_entidad,
-            registro_id:  $registro_entidad_id,row_entidad:  $row_entidad,not_mensaje_id:  $not_mensaje_id);
+            registro_id:  $registro_entidad_id,row_entidad:  $row_entidad,not_mensaje_id:  $not_mensaje_id,
+            archivos_fiscales: $archivos_fiscales);
         if (errores::$error) {
             return $this->error->error(mensaje: 'Error al insertar adjunto', data: $r_not_adjunto);
         }
@@ -207,8 +213,36 @@ class _email{
         return $fc_email;
     }
 
+    /**
+     * Consulta los correos de la selección nativa del comprobante sin preparar un envío.
+     *
+     * @return list<string>
+     */
+    final public function destinatarios_activos(_data_mail $modelo_email, string $name_entidad_modelo,
+                                                int $registro_entidad_id): array
+    {
+        $filas = $this->fc_emails($modelo_email, $name_entidad_modelo, $registro_entidad_id, true);
+        if (errores::$error) {
+            throw new RuntimeException('No se pudieron consultar los destinatarios del comprobante');
+        }
+
+        $correos = [];
+        foreach ($filas as $fila) {
+            $cliente = (int)($fila['com_cliente_id'] ?? 0);
+            $correo = trim((string)($fila['com_email_cte_descripcion'] ?? ''));
+            $normalizado = strtolower($correo);
+            if ($cliente < 1 || $cliente !== (int)($fila['com_email_cte_com_cliente_id'] ?? 0)
+                || !filter_var($correo, FILTER_VALIDATE_EMAIL) || isset($correos[$normalizado])) {
+                throw new DomainException('Los destinatarios del comprobante requieren revisión', 409);
+            }
+            $correos[$normalizado] = $correo;
+        }
+
+        return array_values($correos);
+    }
+
     private function fc_emails(_data_mail $modelo_email, string $name_entidad_modelo,
-                               int $registro_entidad_id){
+                               int $registro_entidad_id, bool $permite_vacio = false){
         $filtro[$name_entidad_modelo.'.id'] = $registro_entidad_id;
         $filtro[$modelo_email->tabla.'.status'] = 'activo';
         $filtro['com_email_cte.status'] = 'activo';
@@ -217,7 +251,7 @@ class _email{
             return $this->error->error(mensaje: 'Error al obtener receptores de correo', data: $r_fc_email);
         }
 
-        if($r_fc_email->n_registros === 0){
+        if (!$permite_vacio && $r_fc_email->n_registros === 0) {
             return $this->error->error(mensaje: 'Error  no hay receptores de correo', data: $r_fc_email);
         }
         return $r_fc_email->registros;
@@ -316,14 +350,21 @@ class _email{
         return $r_not_adjunto;
     }
 
-    private function inserta_adjuntos(_doc $modelo_doc, _transacciones_fc $modelo_entidad, int $registro_id,stdClass $row_entidad,  int $not_mensaje_id){
+    private function inserta_adjuntos(_doc $modelo_doc, _transacciones_fc $modelo_entidad, int $registro_id,
+        stdClass $row_entidad, int $not_mensaje_id, array $archivos_fiscales){
         $adjuntos = array();
         $docs = $this->genera_documentos(modelo_doc: $modelo_doc,modelo_entidad:  $modelo_entidad,registro_id:  $registro_id);
         if (errores::$error) {
             return $this->error->error(mensaje: 'Error al obtener documentos', data: $docs);
         }
 
+        $adjuntados = [];
         foreach ($docs as $doc){
+            $tipo = $doc['doc_tipo_documento_descripcion'];
+            if (isset($archivos_fiscales[$tipo])) {
+                if (isset($adjuntados[$tipo]) || $archivos_fiscales[$tipo] !== $doc['doc_documento_ruta_absoluta']) continue;
+                $adjuntados[$tipo] = true;
+            }
             $key_folio = $modelo_entidad->tabla.'_folio';
 
             $r_not_adjunto = $this->inserta_adjunto(doc: $doc, key_folio: $key_folio,
@@ -333,7 +374,24 @@ class _email{
             }
             $adjuntos[] = $r_not_adjunto;
         }
+        if (array_diff_key($archivos_fiscales, $adjuntados)) {
+            throw new _correo_fallo('Faltan archivos fiscales para preparar el correo.');
+        }
         return $adjuntos;
+    }
+
+    private function valida_adjuntos_pendientes(PDO $link, int $mensaje, array $archivos_fiscales): void
+    {
+        $q = $link->prepare("SELECT t.descripcion AS tipo, d.ruta_absoluta AS ruta
+            FROM not_adjunto a JOIN doc_documento d ON d.id=a.doc_documento_id
+            JOIN doc_tipo_documento t ON t.id=d.doc_tipo_documento_id
+            WHERE a.not_mensaje_id=? AND t.descripcion IN ('xml_sin_timbrar', 'CFDI PDF')");
+        $q->execute([$mensaje]);
+        $adjuntos = $q->fetchAll(PDO::FETCH_ASSOC);
+        if (count($adjuntos) !== count($archivos_fiscales) || array_diff_assoc(
+            $archivos_fiscales, array_column($adjuntos, 'ruta', 'tipo'))) {
+            throw new _correo_fallo('Los archivos cambiaron. Revise la preparación pendiente antes de enviar.');
+        }
     }
 
     private function inserta_fc_email(array $com_email_cte, string $key_fc_id,modelo $modelo_email, stdClass $registro_fc){

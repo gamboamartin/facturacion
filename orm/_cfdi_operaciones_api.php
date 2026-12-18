@@ -388,31 +388,134 @@ final class _cfdi_operaciones_api
         return [200,['exito'=>true,'id'=>$id,'uuid'=>$uuid,'reutilizado'=>false]];
     }
 
+    public function destinatarios_correo(int $id): array
+    {
+        $this->exige('fc_factura', 'envia_cfdi');
+        $entidad = $this->modelo('fc_factura');
+        $factura = $this->factura_visible_correo($id, $entidad);
+        $correos = $this->correos_factura($id);
+        $puede_enviar = self::tiene_uuid($factura['folio_fiscal']) && $correos !== []
+            && !$this->correo_factura_en_etapa($id, 'ENVIADO');
+        if ($puede_enviar) {
+            try {
+                (new _correo_guardia($this->link))->sin_revision('fc_factura', $id);
+                $motor = $this->documentos_factura($entidad, $this->modelo('fc_factura_documento'));
+                $puede_enviar = isset($motor->resolver($id, 'xml')['archivos']['xml']);
+            } catch (_correo_fallo) {
+                $puede_enviar = false;
+            }
+        }
+        return [200, ['exito'=>true, 'factura_id'=>$id,
+            'destinatarios'=>array_map(static fn(string $correo): array => ['correo'=>$correo], $correos),
+            'puede_enviar'=>$puede_enviar]];
+    }
+
+    private function factura_visible_correo(int $id, fc_factura $modelo, ?array $factura = null): array
+    {
+        $factura ??= $this->visible($id);
+        $visible = $modelo->filtro_and(columnas: ['fc_factura_id'], con_sq: false,
+            filtro: ['fc_factura.id'=>$id], limit: 1);
+        if (errores::$error) throw new RuntimeException('No se pudo verificar la visibilidad de la factura');
+        if (empty($visible->registros)) throw new DomainException('Documento no encontrado', 404);
+        return $factura;
+    }
+
+    private function correos_factura(int $id): array
+    {
+        return (new _email())->destinatarios_activos($this->modelo('fc_email'), 'fc_factura', $id);
+    }
+
+    private function correo_factura_en_etapa(int $id, string $etapa): bool
+    {
+        return (bool) $this->sql("SELECT 1
+            FROM fc_notificacion n
+            JOIN not_mensaje_etapa h ON h.id=(SELECT MAX(ultima.id) FROM not_mensaje_etapa ultima
+                WHERE ultima.not_mensaje_id=n.not_mensaje_id)
+            JOIN pr_etapa_proceso p ON p.id=h.pr_etapa_proceso_id
+            JOIN pr_etapa e ON e.id=p.pr_etapa_id
+            WHERE n.fc_factura_id=? AND n.status='activo' AND e.descripcion=? LIMIT 1", [$id, $etapa])->fetchColumn();
+    }
+
+    private function documentos_factura(fc_factura $entidad, _doc $documento): _descarga_documentos
+    {
+        return new _descarga_documentos($entidad, $documento, static fn() => null, $this->raiz_archivos(), []);
+    }
+
     public function envio_correo(int $id): array
     {
         $s = $this->tipo->value;
         $this->exige($s, 'envia_cfdi');
-        if (!self::tiene_uuid($this->visible($id)['folio_fiscal'])) {
+        $es_factura = $this->tipo === _tipo_cfdi_api::Factura;
+        $registro = $this->visible($id);
+        $entidad = $this->modelo($s);
+        if ($es_factura) $registro = $this->factura_visible_correo($id, $entidad, $registro);
+        if (!self::tiene_uuid($registro['folio_fiscal'])) {
             throw new DomainException('El documento debe estar timbrado para enviarlo',409);
         }
-        $entidad = $this->modelo($s);
         $documento = $this->modelo($s.'_documento');
         $notificacion = $this->modelo('fc_notificacion'.$this->tipo->sufijo());
-        (new _correo_guardia($this->link))->ejecutar($s,$id,function () use ($s,$id,$entidad,$documento,$notificacion): void {
-            $m = $this->modelos_xml();
-            $m['modelo_sellado'] = $m['modelo_sello'];
-            unset($m['modelo_sello'],$m['modelo_etapa']);
-            (new _doctos())->renderizador_pdf($s)->pdf(...(array_replace($m, [
-                'descarga'=>false,'guarda'=>true,'link'=>$this->link,'modelo_documento'=>$documento,
-                'modelo_entidad'=>$entidad,'registro_id'=>$id,
-            ])));
-            $this->verifica_modelo(409);
-            $entidad->inserta_notificacion($documento,$this->modelo('fc_email'.$this->tipo->sufijo()),$notificacion,$id);
-            $this->verifica_modelo(409);
-            $entidad->envia_factura($notificacion,$id);
-            $this->verifica_modelo(409);
-        });
+        $operacion = function () use ($s,$id,$entidad,$documento,$notificacion,$es_factura): void {
+            if ($es_factura) {
+                // Bajo la exclusión nativa del comprobante, un POST repetido reutiliza el envío confirmado.
+                if ($this->correo_factura_en_etapa($id, 'ENVIADO')) return;
+                if (!$this->correos_factura($id)) {
+                    throw new DomainException('La factura no tiene destinatarios activos', 409);
+                }
+                $motor = $this->documentos_factura($entidad, $documento);
+                $xml = $motor->resolver($id, 'xml')['archivos']['xml'] ?? null;
+                if ($xml === null) {
+                    throw new DomainException('El XML timbrado no está disponible para enviar', 409);
+                }
+                if (!$this->correo_factura_en_etapa($id, 'ALTA')) {
+                    $modelos = $this->modelos_xml();
+                    unset($modelos['modelo_etapa']);
+                    (new _doctos())->pdf(...array_replace($modelos, [
+                        'descarga'=>false, 'guarda'=>true, 'modelo_documento'=>$documento,
+                        'modelo_entidad'=>$entidad, 'row_entidad_id'=>$id,
+                    ]));
+                    $this->verifica_modelo(409);
+                }
+                $pdf = $motor->pdf_registrado($id);
+                if ($pdf === null) throw new DomainException('El PDF no está disponible para enviar', 409);
+                (new _email())->crear_notificaciones($documento, $this->modelo('fc_email'), $entidad,
+                    $notificacion, $this->link, $id, archivos_fiscales: ['xml_sin_timbrar'=>$xml, 'CFDI PDF'=>$pdf]);
+                $this->verifica_modelo(409);
+                $entidad->envia_factura($notificacion, $id);
+                $this->verifica_modelo(409);
+                return;
+            }
+            $this->enviar_documento($id, $entidad, $documento, $notificacion);
+        };
+        try {
+            (new _correo_guardia($this->link))->ejecutar($s, $id, $operacion);
+        } catch (_correo_fallo $error) {
+            if (!$es_factura) throw $error;
+            throw new DomainException('El envío no está disponible. Consulte su estado antes de repetirlo', 409);
+        }
         return [200,['exito'=>true,'id'=>$id]];
+    }
+
+    private function enviar_documento(int $id, _transacciones_fc $entidad, _doc $documento, _notificacion $notificacion): void
+    {
+        $modelos = $this->modelos_xml();
+        $modelos['modelo_sellado'] = $modelos['modelo_sello'];
+        unset($modelos['modelo_sello'], $modelos['modelo_etapa']);
+        (new _doctos())->renderizador_pdf($this->tipo->value)->pdf(...array_replace($modelos, [
+            'descarga'=>false, 'guarda'=>true, 'link'=>$this->link, 'modelo_documento'=>$documento,
+            'modelo_entidad'=>$entidad, 'registro_id'=>$id,
+        ]));
+        $this->verifica_modelo(409);
+        $entidad->inserta_notificacion($documento, $this->modelo('fc_email'.$this->tipo->sufijo()), $notificacion, $id);
+        $this->verifica_modelo(409);
+        $entidad->envia_factura($notificacion, $id);
+        $this->verifica_modelo(409);
+    }
+
+    private function raiz_archivos(): string
+    {
+        $base = realpath((new generales())->path_base);
+        if ($base === false) throw new RuntimeException('No se encontró la ruta de documentos');
+        return $base . '/archivos';
     }
 
     public function descarga(int $id, string $formato): array
@@ -420,19 +523,25 @@ final class _cfdi_operaciones_api
         $s = $this->tipo->value;
         $this->exige($s, 'lista');
         $this->exige($s, $formato === 'xml' ? 'descarga_xml' : 'genera_pdf');
-        $this->visible($id);
-        $base = realpath((new generales())->path_base);
-        if ($base === false) {
-            throw new RuntimeException('No se encontró la ruta de documentos');
-        }
-        $temporal = sys_get_temp_dir() . '/fc-api-doc-' . bin2hex(random_bytes(16));
-        if (!mkdir($temporal,0700)) {
-            throw new RuntimeException('No se pudo preparar la descarga');
+        $registro = $this->visible($id);
+        $temporal = $pdf = null;
+        if ($formato === 'pdf') {
+            $temporal = sys_get_temp_dir() . '/fc-api-doc-' . bin2hex(random_bytes(16));
+            if (!mkdir($temporal, 0700)) throw new RuntimeException('No se pudo preparar la descarga');
         }
         try {
+            $render = function (int $rid) use ($temporal, &$pdf): mixed {
+                return $this->pdf_temporal($rid, static function (string $bytes) use ($temporal, &$pdf): string {
+                    return $pdf = _descarga_documentos::guardar_pdf_temporal($temporal, $bytes);
+                });
+            };
             $motor = new _descarga_documentos($this->modelo($s),$this->modelo($s.'_documento'),
-                fn(int $rid) => $this->pdf_temporal($rid,$temporal),$base.'/archivos',[]);
+                $render, $this->raiz_archivos(), []);
             $encontrado = $motor->resolver($id,$formato,$temporal);
+            if ($this->tipo === _tipo_cfdi_api::Factura && $formato === 'xml'
+                && isset($encontrado['situacion_fiscal']) && !self::tiene_uuid($registro['folio_fiscal'])) {
+                throw new DomainException('La factura debe estar timbrada para descargar su XML', 409);
+            }
             $ruta = $encontrado['archivos'][$formato] ?? null;
             if ($ruta === null) throw new DomainException('Archivo no disponible',404);
             $contenido = file_get_contents($ruta, false, null, 0, 20971521);
@@ -441,9 +550,8 @@ final class _cfdi_operaciones_api
             }
             return [200,['archivo'=>$contenido,'formato'=>$formato,'nombre'=>"$s-$id.$formato"]];
         } finally {
-            $pdf = $temporal.'/documento.pdf';
-            if (is_file($pdf)) unlink($pdf);
-            rmdir($temporal);
+            if ($pdf !== null && is_file($pdf)) unlink($pdf);
+            if ($temporal !== null) rmdir($temporal);
         }
     }
 
@@ -556,14 +664,9 @@ final class _cfdi_operaciones_api
         return array_map(fn(string $n)=>$this->modelo($n),$nombres);
     }
 
-    private function pdf_temporal(int $id,string $temporal): mixed
+    private function pdf_temporal(int $id, callable $receptor): mixed
     {
-        $render = (new _doctos())->renderizador_pdf($this->tipo->value)->con_salida_temporal(
-            static function(string $bytes) use ($temporal): string {
-                $ruta = $temporal.'/documento.pdf';
-                if (file_put_contents($ruta,$bytes,LOCK_EX) !== strlen($bytes)) throw new RuntimeException('PDF incompleto');
-                return $ruta;
-            });
+        $render = (new _doctos())->renderizador_pdf($this->tipo->value)->con_salida_temporal($receptor);
         $m = $this->modelos_xml();
         $m['modelo_sellado'] = $m['modelo_sello'];
         unset($m['modelo_sello'],$m['modelo_etapa']);
