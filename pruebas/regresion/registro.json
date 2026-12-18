@@ -4,6 +4,42 @@
   "regla": "Toda prueba registrada debe ejecutarse antes de commit. Fallo, omisión o imposibilidad bloquea commit; discutir expectativas con Martín.",
   "suites": [
     {
+      "id": "fc3_correo_interfaz",
+      "ejecutor": "ejecutar_phpunit.py",
+      "comprobaciones_esperadas": 3,
+      "fuentes": {
+        "docs/operacion/facturacion3-correo-api.patch": "6e169e8084d785150771f2fb7d18214a5adfc41dc86b78a8f1ffd4cce855aa63",
+        "pruebas/regresion/fc3_correo/controlador-historico.php": "0d7772baac8592dd856440f3b84483503c6aab7d374d237c6661045b9256c5d1",
+        "controllers/controlador_fc_factura.php": "eb7701d47dcc282b345598e01af414583660744b17f84c9c4b3a0543777807fd"
+      },
+      "limites": "Aplica el parche de proyección con GNU patch y ejecuta el controlador con guardia, persistencia y transporte de prueba. No conecta a MySQL ni SMTP.",
+      "clase_phpunit": "fc3_correo/CorreoInterfazFacturacion3Test.php",
+      "casos": [
+        "testEnvioDesdeInterfazInicializaEntidadDentroDeLaGuardia",
+        "testEnvioInciertoNoPreparaNiInvocaElTransporte",
+        "testReenvioNativoNoAbreTransaccionExterna"
+      ]
+    },
+    {
+      "id": "fc3_cierre_timbrado",
+      "ejecutor": "ejecutar_phpunit.py",
+      "comprobaciones_esperadas": 6,
+      "fuentes": {
+        "orm/_transacciones_fc.php": "1234310049a5dafe3221ea8646626825f50e21d0be6c609733fa086c410e7b95",
+        "orm/_tipo_cfdi_api.php": "34645efe2f2cc507e1fd224ac029ef9351de414f4f7a8c1fc6d8a49b046913ce"
+      },
+      "limites": "Ejecuta el cierre real con documentos, almacenamiento, etapas y guardias de prueba. No usa base de datos ni PAC externo.",
+      "clase_phpunit": "fc3_timbre/CierreTimbradoFc3Test.php",
+      "casos": [
+        "testFacturaRegistraEtapaConAccionPublicaSinDuplicar",
+        "testNotaCreditoRegistraEtapaConAccionPublicaSinDuplicar",
+        "testComplementoPagoRegistraEtapaConAccionPublicaSinDuplicar",
+        "testRechazoPacNoRegistraSelloNiEtapa",
+        "testTimeoutPacNoRegistraSelloNiEtapa",
+        "testFalloAlGuardarSelloNoRegistraEtapa"
+      ]
+    },
+    {
       "id": "busqueda_facturas_api",
       "ejecutor": "ejecutar_phpunit.py",
       "comprobaciones_esperadas": 5,
@@ -2062,6 +2098,13 @@
     }
   ],
   "suites_complementarias": [
+    {
+      "id": "documentos_factura_api",
+      "tipo": "integracion_http_mysql_efimero_envio_simulado",
+      "registro": "pruebas/documentos_factura_api/registro.json",
+      "ejecutor": "pruebas/documentos_factura_api/ejecutar.py",
+      "obligatoria_antes_commit": true
+    },
     {
       "id": "csd_archivos",
       "registro": "pruebas/csd_archivos/registro.json",

@@ -150,6 +150,9 @@ def prueba_http(origen, carpeta, consulta_sql):
         assert pide('/36/correos', metodo='POST') == {'exito': True, 'id': 36}
         assert (carpeta / 'entregas').read_text() == entregas + f'36\n{xml_pendiente}\n{pdf_pendiente}\n'
         assert consulta_sql('SELECT estado FROM fc_correo_intento WHERE receptor_id=36') == 'completo'
+    esperadas = json.loads((BASE / 'registro.json').read_text())['peticiones_esperadas']
+    if peticiones != esperadas:
+        raise RuntimeError(f'Se ejecutaron {peticiones} peticiones de las {esperadas} registradas')
     print(f'PASS API de documentos y correo, {peticiones} peticiones y dos entregas distintas simuladas')
 
 
@@ -186,6 +189,8 @@ def prepara_reintento(archivos, id_factura, pdf, consulta_sql):
 
 
 def main():
+    if not __debug__:
+        raise RuntimeError('Ejecuta la prueba HTTP con las aserciones de Python habilitadas')
     with tempfile.TemporaryDirectory(prefix='factura-documentos-api-') as temporal:
         carpeta = Path(temporal)
         (carpeta / 'qa-documentos-api').touch()

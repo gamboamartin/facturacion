@@ -15,7 +15,7 @@ Trabaja desde la raíz del checkout correcto. Comprueba `git status --short --br
 
 ## Roles y delegación
 
-El agente principal es el **coordinador**. El equipo dispone de seis perfiles especialistas; activa hasta tres simultáneamente junto al coordinador y alterna los restantes según la tarea; los cambios pequeños pueden resolverse con un solo agente. Los perfiles reutilizables están en `.codex/agents/` y conservan el modelo y permisos de la sesión si no existe una selección explícita.
+El agente principal es el **coordinador**. El equipo dispone de siete perfiles especialistas. Activa hasta tres simultáneamente junto al coordinador y alterna los restantes según la tarea. Los cambios pequeños pueden resolverse con un solo agente. Los perfiles reutilizables están en `.codex/agents/` y conservan el modelo y permisos de la sesión si no existe una selección explícita.
 
 | Rol | Responsabilidad | Archivos candidatos, sujetos a asignación |
 | --- | --- | --- |
@@ -26,6 +26,7 @@ El agente principal es el **coordinador**. El equipo dispone de seis perfiles es
 | `ui` | Diseño de interfaz de alto nivel: jerarquía visual, componentes, estados y adaptación a móvil | Lectura de vistas y recursos visuales; especificaciones y cambios visuales solo en archivos asignados |
 | `revisor` | Detecta defectos/regresiones y ejecuta validaciones pertinentes; informa evidencias | Lectura general; escritura de pruebas/documentación solo con asignación explícita |
 | `calidad` | Evalúa claridad, mantenibilidad, SOLID, KISS y DRY con propuestas justificadas | Lectura transversal; refactorizaciones únicamente en archivos asignados y sin solapamientos |
+| `despliegue` | Comprueba la revisión y las pruebas, prepara la reversión y ejecuta el despliegue autorizado | Ambiente y revisión asignados, Composer y bitácora |
 
 Los directorios orientan el reparto, pero no conceden propiedad automática de todos sus archivos. `templates/directivas/` contiene clases PHP con acceso a modelos/PDO; no debe asignarse simultáneamente a frontend y backend. El coordinador designa un único responsable para cambios transversales, `plantillas/`, migraciones o configuración.
 
@@ -53,6 +54,10 @@ UX define el recorrido y los criterios de uso; UI concreta su presentación y es
 - Conserva los lockfiles. Instala las herramientas de pruebas desde su lock; no actualices dependencias de aplicación para preparar agentes.
 
 ## Validación
+
+Toda corrección de código por incidente requiere una prueba automatizada de regresión registrada o la ampliación de un caso existente. Antes de desplegar, comprueba la revisión y el artefacto exactos con la puerta unitaria y las integraciones pertinentes. Clasifica la causa como regla de negocio, configuración o código y registra en Drive la evidencia y lo que falte conforme a `docs/regresion/PROTOCOLO.md`.
+
+El coordinador asigna al perfil `despliegue` el ambiente, la revisión objetivo y el alcance de Composer. Consulta la [guía de continuidad de Facturación](https://docs.google.com/document/d/1yMbuFH57KN7W_dqrO8wGUdkn89hLkDc3rKB9wk302Kg/edit) para localizar la bitácora.
 
 Ejecuta desde la raíz de una copia local aislada del repositorio, como establece el protocolo. Requisitos: PHP 8.3 compatible, Python 3, Composer y extensiones necesarias.
 
