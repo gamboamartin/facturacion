@@ -15,6 +15,7 @@ use gamboamartin\facturacion\models\_permiso_accion_api;
 use gamboamartin\facturacion\models\_tipo_cfdi_api;
 use gamboamartin\facturacion\models\_catalogo_facturacion_api;
 use gamboamartin\facturacion\models\_cfdi_operaciones_api;
+use gamboamartin\facturacion\models\_filtros_factura_api;
 use gamboamartin\facturacion\models\_motivos_cancelacion_api;
 use PDO;
 use RuntimeException;
@@ -53,6 +54,11 @@ final class _sesion_http
             . '(?:/([1-9][0-9]*)(?:/(partidas|relaciones|pagos|timbrados|xml|pdf|correos)(?:/([1-9][0-9]*))?)?)?\z#',
             $ruta, $partes) === 1) {
             self::recursos_v1($partes);
+        }
+
+        if (($_SERVER['REQUEST_METHOD'] ?? '') === 'GET'
+            && preg_match('#\A/api/v1/facturas/([^/]+)\z#', $ruta, $referencia) === 1) {
+            self::recursos_v1([$ruta, 'facturas', $referencia[1]]);
         }
 
         if (str_starts_with($ruta, '/api/v1/')) {
@@ -152,6 +158,8 @@ final class _sesion_http
         }
 
         ini_set('display_errors', '0');
+        $consulta_facturas = $ruta[1] === 'facturas' && ($ruta[3] ?? '') === ''
+            && ($_SERVER['REQUEST_METHOD'] ?? '') === 'GET';
         $anterior = $_SESSION ?? [];
         ob_start();
         try {
@@ -180,6 +188,9 @@ final class _sesion_http
             }
             $datos = in_array($metodo, ['POST','PATCH','PUT'], true)
                 && !in_array($subrecurso, ['timbrados','correos'], true) ? self::datos_json() : $_GET;
+            if ($consulta_facturas && isset($_SERVER['QUERY_STRING'])) {
+                $datos = _filtros_factura_api::entrada_http($_SERVER['QUERY_STRING']);
+            }
             if ($tipo === null) {
                 [$estado,$respuesta] = (new _catalogo_facturacion_api($link,$grupo))->opera($ruta[1],$metodo,$id,$datos);
             } else {
@@ -199,7 +210,7 @@ final class _sesion_http
             $respuesta = $error + ['mensaje' => $e->getMessage()];
         } catch (Throwable) {
             error_log('Facturación: error interno en API de recursos');
-            $estado = 503;
+            $estado = $consulta_facturas ? 500 : 503;
             $respuesta = $error + ['mensaje' => 'Servicio no disponible'];
         } finally {
             ob_end_clean();
@@ -221,6 +232,9 @@ final class _sesion_http
     private static function id_en_ruta(string $valor): ?int
     {
         if ($valor === '') return null;
+        if (!preg_match('/\A[1-9][0-9]*\z/', $valor)) {
+            throw new DomainException('Identificador inválido',400);
+        }
         $id = filter_var($valor,FILTER_VALIDATE_INT,['options'=>['min_range'=>1]]);
         if ($id === false) throw new DomainException('Identificador inválido',400);
         return $id;

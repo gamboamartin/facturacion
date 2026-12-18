@@ -4,6 +4,25 @@
   "regla": "Toda prueba registrada debe ejecutarse antes de commit. Fallo, omisión o imposibilidad bloquea commit; discutir expectativas con Martín.",
   "suites": [
     {
+      "id": "busqueda_facturas_api",
+      "ejecutor": "ejecutar_phpunit.py",
+      "comprobaciones_esperadas": 5,
+      "fuentes": {
+        "controllers/_sesion_http.php": "5cc35269401d6575ccc4e51bfa5029b0eadc0adc0b25a50e9dc7ff97ec6b09fd",
+        "orm/_cfdi_operaciones_api.php": "7e3be36bcea8e74033772ae887e43e60c923be40d9b2912ed9c3be62ccbc832d",
+        "orm/_filtros_factura_api.php": "0af8f21465c95d91043b108f31367902b0d02d39039850b0aee474a051667dab"
+      },
+      "limites": "Validación y SQL parametrizado. Contrato HTTP, ACL y EXPLAIN se ejercitan en MySQL aislado.",
+      "clase_phpunit": "busqueda_facturas_api/BusquedaFacturasApiTest.php",
+      "casos": [
+        "testCombinaPredicadosYOrdenEstable",
+        "testEscapaLosComodinesYElCaracterDeEscape",
+        "testValidaDecimalesSinConvertirlosAPuntoFlotante",
+        "testRechazaFiltrosInvalidosYDesconocidos",
+        "testConservaNombresOriginalesYDetectaDuplicados"
+      ]
+    },
+    {
       "id": "recursos_facturacion_api",
       "ejecutor": "ejecutar_phpunit.py",
       "comprobaciones_esperadas": 6,
