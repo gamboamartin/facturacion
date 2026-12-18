@@ -450,22 +450,32 @@ final class _cfdi_operaciones_api
     private function consulta(?int $id, array $datos): array
     {
         $s = $this->tipo->value;
-        [$limite,$desde] = _catalogo_facturacion_api::pagina($datos);
         $filtros = ["COALESCE(f.es_plantilla,'inactivo')<>'activo'"];
         $params = [];
+        $orden = 'f.id ASC';
+        if ($this->tipo === _tipo_cfdi_api::Factura) {
+            $busqueda = _filtros_factura_api::prepara($datos);
+            [$limite,$desde] = _catalogo_facturacion_api::pagina($datos);
+            $this->valida_etapa_factura($busqueda['etapa']);
+            $filtros = [...$filtros, ...$busqueda['condiciones']];
+            $params = $busqueda['valores'];
+            $orden = $busqueda['orden'];
+        } else {
+            [$limite,$desde] = _catalogo_facturacion_api::pagina($datos);
+            foreach (['folio'=>'f.folio','uuid'=>'f.folio_fiscal'] as $campo=>$col) {
+                if (array_key_exists($campo,$datos)) {
+                    if (!is_string($datos[$campo]) || trim($datos[$campo])==='' || mb_strlen($datos[$campo])>255) {
+                        throw new DomainException('Filtro de comprobantes inválido',400);
+                    }
+                    $filtros[] = "$col=?";
+                    $params[] = trim($datos[$campo]);
+                }
+            }
+        }
         if ($id !== null) {
             $filtros[] = 'f.id=?';
             $params[] = $id;
             $desde = 0;
-        }
-        foreach (['folio'=>'f.folio','uuid'=>'f.folio_fiscal'] as $campo=>$col) {
-            if (array_key_exists($campo,$datos)) {
-                if (!is_string($datos[$campo]) || trim($datos[$campo])==='' || mb_strlen($datos[$campo])>255) {
-                    throw new DomainException('Filtro de comprobantes inválido',400);
-                }
-                $filtros[] = "$col=?";
-                $params[] = trim($datos[$campo]);
-            }
         }
         $where = implode(' AND ',$filtros);
         $filas = $this->sql("SELECT f.id,f.serie,f.folio,f.folio_fiscal AS uuid,f.fecha AS fecha_emision,
@@ -476,7 +486,7 @@ final class _cfdi_operaciones_api
             FROM $s f JOIN fc_csd sd ON sd.id=f.fc_csd_id JOIN org_sucursal os ON os.id=sd.org_sucursal_id
             JOIN org_empresa e ON e.id=os.org_empresa_id JOIN com_sucursal cs ON cs.id=f.com_sucursal_id
             JOIN com_cliente c ON c.id=cs.com_cliente_id JOIN cat_sat_moneda m ON m.id=f.cat_sat_moneda_id
-            WHERE $where ORDER BY f.id LIMIT " . ($id === null ? $limite+1 : 1) . " OFFSET $desde",
+            WHERE $where ORDER BY $orden LIMIT " . ($id === null ? $limite+1 : 1) . " OFFSET $desde",
             $params)->fetchAll(PDO::FETCH_ASSOC);
         foreach ($filas as &$fila) {
             $fila['id'] = (int)$fila['id'];
@@ -494,7 +504,26 @@ final class _cfdi_operaciones_api
             }
         }
         unset($fila);
-        return $this->lectura($filas,$id,$limite,$desde);
+        $respuesta = $this->lectura($filas,$id,$limite,$desde);
+        if ($this->tipo === _tipo_cfdi_api::Factura && ($respuesta['siguiente'] ?? 0) > 100000) {
+            $respuesta['siguiente'] = null;
+        }
+        return $respuesta;
+    }
+
+    private function valida_etapa_factura(?string $etapa): void
+    {
+        if ($etapa === null) {
+            return;
+        }
+        $existe = $this->sql("SELECT 1 FROM pr_etapa t
+            JOIN pr_etapa_proceso ep ON ep.pr_etapa_id=t.id AND ep.status='activo'
+            JOIN adm_accion a ON a.id=ep.adm_accion_id AND a.status='activo'
+            JOIN adm_seccion s ON s.id=a.adm_seccion_id AND s.status='activo'
+            WHERE s.descripcion='fc_factura' AND t.status='activo' AND t.descripcion=? LIMIT 1", [$etapa]);
+        if (!$existe->fetchColumn()) {
+            throw new DomainException('Etapa de factura inválida.', 400);
+        }
     }
 
     private function alta_complemento(array $datos): array
