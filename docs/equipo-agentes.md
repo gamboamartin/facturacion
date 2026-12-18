@@ -2,7 +2,7 @@
 
 ## Cómo utilizar el equipo
 
-El chat principal coordina seis especialistas: `backend`, `frontend`, `ux`, `ui`, `revisor` y `calidad`. Se activan hasta tres especialistas simultáneamente junto al coordinador; las revisiones restantes se realizan por turnos. Sus perfiles están en `.codex/agents/`; las reglas comunes y los comandos están en `AGENTS.md`. Los perfiles conservan el modelo y esfuerzo de la sesión salvo selección explícita. Los agentes heredan sus permisos: estas instrucciones no amplían acceso al sistema.
+El chat principal coordina siete especialistas, `backend`, `frontend`, `ux`, `ui`, `revisor`, `calidad` y `despliegue`. Se activan hasta tres especialistas simultáneamente junto al coordinador. Sus perfiles están en `.codex/agents/` y las reglas comunes y los comandos están en `AGENTS.md`. Los perfiles conservan el modelo y esfuerzo de la sesión salvo selección explícita y heredan sus permisos.
 
 Pide un resultado concreto en un chat cuyo proyecto principal sea este repositorio. Por ejemplo:
 
@@ -43,6 +43,10 @@ Ejemplo de uso:
 > Revisa [módulo] con el agente calidad. Evalúa SOLID, KISS, DRY y claridad con evidencia. Propón mejoras pequeñas que conserven el comportamiento; coordina cualquier implementación con backend o frontend y su validación con revisor.
 
 Las métricas proceden de las herramientas y del registro de pruebas existentes. No se inventan límites de líneas, puntuaciones de calidad ni porcentajes de cobertura.
+
+## Despliegues
+
+`despliegue` prepara y verifica el candidato de la revisión asignada. Ejecuta las pruebas pertinentes, comprueba que el respaldo sea recuperable, activa la revisión en el ambiente autorizado y registra la evidencia en Drive. Aplica el [protocolo de regresión](regresion/PROTOCOLO.md) y conserva la rama y el procedimiento de cada sitio.
 
 ## Flujo de la aplicación
 

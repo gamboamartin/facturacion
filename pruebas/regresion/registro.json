@@ -2086,6 +2086,13 @@
   ],
   "suites_complementarias": [
     {
+      "id": "documentos_factura_api",
+      "tipo": "integracion_http_mysql_efimero_envio_simulado",
+      "registro": "pruebas/documentos_factura_api/registro.json",
+      "ejecutor": "pruebas/documentos_factura_api/ejecutar.py",
+      "obligatoria_antes_commit": true
+    },
+    {
       "id": "csd_archivos",
       "registro": "pruebas/csd_archivos/registro.json",
       "ejecutor": "pruebas/csd_archivos/ejecutar.py",
