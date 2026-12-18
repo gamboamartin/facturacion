@@ -184,7 +184,7 @@ final class _sesion_http
                 || ($subrecurso === 'pagos' && $tipo !== _tipo_cfdi_api::Complemento)) {
                 throw new DomainException('Recurso no encontrado', 404);
             }
-            $permitidos = self::metodos_recurso($subrecurso, $id, $sub_id);
+            $permitidos = self::metodos_recurso($subrecurso, $id, $sub_id, $tipo);
             $metodo = $_SERVER['REQUEST_METHOD'] ?? '';
             if (!in_array($metodo, $permitidos, true)) {
                 header('Allow: ' . implode(', ', $permitidos));
@@ -204,7 +204,7 @@ final class _sesion_http
                     'relaciones' => $servicio->relaciones($id,$metodo,$sub_id,$datos),
                     'pagos' => $servicio->pagos($id,$metodo,$sub_id,$datos),
                     'timbrados' => $metodo === 'GET' ? $servicio->consulta_timbre($id) : $servicio->timbra($id),
-                    'correos' => $servicio->envio_correo($id),
+                    'correos' => $metodo === 'GET' ? $servicio->destinatarios_correo($id) : $servicio->envio_correo($id),
                     'xml', 'pdf' => $servicio->descarga($id,$subrecurso),
                     default => $servicio->documento($metodo,$id,$datos),
                 };
@@ -244,11 +244,11 @@ final class _sesion_http
         return $id;
     }
 
-    private static function metodos_recurso(string $subrecurso, ?int $id, ?int $sub_id): array
+    private static function metodos_recurso(string $subrecurso, ?int $id, ?int $sub_id, ?_tipo_cfdi_api $tipo = null): array
     {
         return match ($subrecurso) {
             'timbrados' => ['GET','POST'],
-            'correos' => ['POST'],
+            'correos' => $tipo === _tipo_cfdi_api::Factura ? ['GET', 'POST'] : ['POST'],
             'xml', 'pdf' => ['GET'],
             'relaciones' => $sub_id === null ? ['GET','POST'] : ['DELETE'],
             'partidas', 'pagos' => $sub_id === null ? ['GET','POST'] : ['GET','PATCH','PUT','DELETE'],
