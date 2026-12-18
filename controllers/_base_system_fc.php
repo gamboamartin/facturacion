@@ -1412,7 +1412,7 @@ class _base_system_fc extends _base_system{
 
         try {
             $envia_notificacion = (new \gamboamartin\facturacion\models\_correo_guardia($this->link))->ejecutar(
-                $this->modelo_entidad->tabla,$this->registro_id,function(){
+                $this->modelo->tabla,$this->registro_id,function(){
                     $genera_pdf = $this->genera_pdf(header: false,ws: false, descarga: false, guarda: true);
                     if(errores::$error){
                         return $this->retorno_error(mensaje: 'Error al generar pdf',data:  $genera_pdf, header: false,ws:false);
