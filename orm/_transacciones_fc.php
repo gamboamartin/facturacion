@@ -2257,7 +2257,8 @@ class _transacciones_fc extends modelo
             return $this->error->error(mensaje: 'Error al dar de alta cfdi sellado', data: $alta);
         }
 
-        $r_alta_factura_etapa = (new pr_proceso(link: $this->link))->inserta_etapa(adm_accion: __FUNCTION__, fecha: '',
+        $accion_etapa = $this->tabla === 'fc_factura' ? 'timbra_xml' : __FUNCTION__;
+        $r_alta_factura_etapa = (new pr_proceso(link: $this->link))->inserta_etapa(adm_accion: $accion_etapa, fecha: '',
             modelo: $this, modelo_etapa: $modelo_etapa, registro_id: $registro_id);
         if(errores::$error){
             return $this->error->error(mensaje: 'Error al insertar etapa', data: $r_alta_factura_etapa);
