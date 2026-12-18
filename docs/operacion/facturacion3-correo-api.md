@@ -21,12 +21,14 @@ patch --dry-run --batch --forward --fuzz=0 -p1 < "$parche_correo_fc3"
 patch --batch --forward --fuzz=0 -p1 < "$parche_correo_fc3"
 
 sha256sum --check --strict <<'CANDIDATO_CORREO_FC3'
-b690d20368ee1e01f0f1b300160844a99e432211ef5a112a446639a9b4322caa  controllers/_base_system_fc.php
+0cfbe2cd47043dc90e33241c66919731694cfe51fad18549dbf60b27b8416605  controllers/_base_system_fc.php
 CANDIDATO_CORREO_FC3
 php -l controllers/_base_system_fc.php
 ```
 
 ## Activación y reversión
+
+El bloqueo de `envia_cfdi()` toma la sección del modelo inicializado por el controlador. `genera_pdf()` prepara sus modelos después de adquirir el bloqueo, antes de crear la notificación.
 
 Antes de activar el controlador, usa el [procedimiento de correo seguro](../../tools/migrations/CORREO-SEGURO.md) para verificar el esquema de la instalación. Si faltan ambas tablas y está autorizada la migración, aplica exclusivamente el SQL del manifiesto con acceso DBA al esquema exacto de Facturación 3 y valida ambas tablas con el usuario de aplicación. Un esquema parcial requiere revisión previa.
 
