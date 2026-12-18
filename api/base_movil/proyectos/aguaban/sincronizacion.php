@@ -298,15 +298,7 @@ class sincronizacion
             );
         }
 
-        $opciones_id = array(
-            'options' => array('min_range' => 1)
-        );
-
-        $punto_id = filter_var(
-            $item['aguaban_punto_medicion_id'] ?? null,
-            FILTER_VALIDATE_INT,
-            $opciones_id
-        );
+        $punto_id = $this->id_positivo($item['aguaban_punto_medicion_id'] ?? null);
 
         if ($punto_id === false) {
             return $this->error_http(
@@ -318,11 +310,7 @@ class sincronizacion
         $medidor_id = null;
 
         if (isset($item['aguaban_medidor_id'])) {
-            $medidor_id = filter_var(
-                $item['aguaban_medidor_id'],
-                FILTER_VALIDATE_INT,
-                $opciones_id
-            );
+            $medidor_id = $this->id_positivo($item['aguaban_medidor_id']);
 
             if ($medidor_id === false) {
                 return $this->error_http(
@@ -335,11 +323,7 @@ class sincronizacion
         $anomalia_id = null;
 
         if (isset($item['aguaban_cat_anomalia_id'])) {
-            $anomalia_id = filter_var(
-                $item['aguaban_cat_anomalia_id'],
-                FILTER_VALIDATE_INT,
-                $opciones_id
-            );
+            $anomalia_id = $this->id_positivo($item['aguaban_cat_anomalia_id']);
 
             if ($anomalia_id === false) {
                 return $this->error_http(
@@ -464,6 +448,15 @@ class sincronizacion
     }
 
 
+    private function id_positivo(mixed $valor): int|false
+    {
+        if (!is_int($valor) && !is_string($valor)) {
+            return false;
+        }
+
+        return filter_var($valor, FILTER_VALIDATE_INT, ['options' => ['min_range' => 1]]);
+    }
+
     /** Los bloqueos se conservan hasta confirmar o revertir el lote. */
     
     private function autoriza_punto_medicion(
@@ -548,11 +541,7 @@ class sincronizacion
     ): array {
         $this->verifica_actor_y_administrador($usuario_id);
 
-        $punto_id = filter_var(
-            $item['aguaban_punto_medicion_id'] ?? null,
-            FILTER_VALIDATE_INT,
-            array('options' => array('min_range' => 1))
-        );
+        $punto_id = $this->id_positivo($item['aguaban_punto_medicion_id'] ?? null);
 
         if ($punto_id === false) {
             return $this->error_http(

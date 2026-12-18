@@ -301,6 +301,12 @@ class _transacciones_fc extends modelo
                 mensaje: 'El documento ya tiene una cancelación registrada. No se enviará otra solicitud al PAC.',
                 data: ['registro_id' => $registro_id]);
         }
+        $tipo_api = _tipo_cfdi_api::tryFrom($this->tabla);
+        if ($tipo_api !== null && _cancelacion_factura_api::existe_envio_api($this->link, $registro_id, $tipo_api)) {
+            return $this->error->error(
+                mensaje: 'La factura ya tiene una operación de cancelación. Consulta su estado antes de volver a solicitarla.',
+                data: ['registro_id' => $registro_id]);
+        }
         $q = $this->link->prepare('SELECT id FROM `'.$modelo_cancelacion->tabla.'` WHERE `'.
             $this->key_id.'`=? LIMIT 1 FOR UPDATE');
         if (!$q || !$q->execute([$registro_id])) {
@@ -2084,6 +2090,10 @@ class _transacciones_fc extends modelo
     /** Puntos de seguimiento locales; otras entidades conservan su comportamiento. */
     protected function antes_timbrar_pac(int $registro_id): void
     {
+        if (in_array($this->tabla, ['fc_nota_credito','fc_complemento_pago'], true)
+            && _guardia_timbrado_documento::existe($this->link)) {
+            _guardia_timbrado_documento::reserva(_tipo_cfdi_api::from($this->tabla),$registro_id);
+        }
     }
 
     protected function respuesta_timbrado_pac(int $registro_id, mixed $respuesta, bool $error): void
@@ -2096,7 +2106,27 @@ class _transacciones_fc extends modelo
                                _sellado $modelo_sello, _data_impuestos $modelo_traslado, _uuid_ext $modelo_uuid_ext,
                                int $registro_id): array|stdClass
     {
+        $envio = fn() => $this->timbra_xml_documento(
+            $modelo_documento,$modelo_etapa,$modelo_partida,$modelo_predial,$modelo_relacion,
+            $modelo_relacionada,$modelo_retencion,$modelo_sello,$modelo_traslado,$modelo_uuid_ext,$registro_id
+        );
+        if (in_array($this->tabla, ['fc_nota_credito','fc_complemento_pago'], true)
+            && _guardia_timbrado_documento::existe($this->link)) {
+            try {
+                return _guardia_timbrado_documento::ejecutar($this->link,_tipo_cfdi_api::from($this->tabla),$registro_id,$envio);
+            } catch (\DomainException $e) {
+                return $this->error->error(mensaje: $e->getMessage(),data: []);
+            }
+        }
+        return $envio();
+    }
 
+    private function timbra_xml_documento(_doc $modelo_documento, _etapa $modelo_etapa, _partida $modelo_partida,
+                               _cuenta_predial $modelo_predial, _relacion $modelo_relacion,
+                               _relacionada $modelo_relacionada, _data_impuestos $modelo_retencion,
+                               _sellado $modelo_sello, _data_impuestos $modelo_traslado, _uuid_ext $modelo_uuid_ext,
+                               int $registro_id): array|stdClass
+    {
         $permite_transaccion = $this->verifica_permite_transaccion(modelo_etapa: $modelo_etapa, registro_id: $registro_id);
         if (errores::$error) {
             return $this->error->error(mensaje: 'Error verificar transaccion', data: $permite_transaccion);
