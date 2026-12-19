@@ -78,6 +78,8 @@ final class _precio_producto_vigente
             $precio = (float)$vigencia['precio'];
             $origen = 'cliente_vigente';
         }
-        return ['precio' => round($precio, 2), 'origen' => $origen, 'vigencia' => $vigencia];
+        return ['precio' => round($precio, 2), 'origen' => $origen, 'vigencia' => $vigencia,
+            'global_vigente' => $por_ambito['global'][0] ?? null,
+            'cliente_vigente' => $por_ambito['cliente'][0] ?? null];
     }
 }
