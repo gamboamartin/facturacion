@@ -4,7 +4,7 @@ UPDATE adm_grupo SET solo_mi_info='activo' WHERE id=2;
 INSERT INTO adm_seccion VALUES (5,'com_cliente','activo'), (6,'com_email_cte','activo');
 INSERT INTO adm_accion VALUES (10,5,'lista','activo'),(11,5,'alta_bd','activo'),(12,5,'modifica_bd','activo'),
     (13,5,'elimina_bd','activo'),(14,5,'status','activo'),(15,5,'correo','activo'),
-    (16,5,'guarda_correo_bd','activo'),(17,6,'elimina_bd','activo');
+    (16,5,'guarda_correo_bd','activo'),(17,6,'elimina_bd','activo'),(18,5,'elimina_correo_api','activo');
 INSERT INTO adm_accion_grupo VALUES (1,10,'activo'),(1,11,'activo'),(1,12,'activo'),(1,13,'activo'),
     (1,14,'activo'),(1,15,'activo'),(1,16,'activo'),(1,17,'activo'),(2,10,'activo');
 ALTER TABLE com_cliente
@@ -33,6 +33,11 @@ CREATE TABLE com_email_cte (
 );
 INSERT INTO com_email_cte VALUES
     (1,1,'contacto@example.test','activo','activo'), (2,1,'alterno@example.test','activo','inactivo');
+CREATE TABLE fc_email(id INT PRIMARY KEY, com_email_cte_id INT NOT NULL);
+CREATE TABLE fc_email_nc LIKE fc_email;
+CREATE TABLE fc_email_cp LIKE fc_email;
+CREATE TABLE fc_receptor_email LIKE fc_email;
+INSERT INTO fc_email VALUES (1,1);
 CREATE TABLE com_contacto(id INT PRIMARY KEY,com_cliente_id INT,correo VARCHAR(254),telefono VARCHAR(20),status VARCHAR(20));
 CREATE TABLE com_contacto_user(id INT PRIMARY KEY,com_contacto_id INT,adm_usuario_id INT,status VARCHAR(20));
 INSERT INTO com_contacto VALUES (1,1,'contacto@example.test','5512345678','activo');

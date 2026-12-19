@@ -17,9 +17,11 @@ Obtén un token con `POST /api/sesion` y un objeto JSON con `user` y `password`.
 | DELETE `/{id}` | `com_cliente/elimina_bd` | 200 eliminación definitiva |
 | GET `/{id}/correos` | `com_cliente/correo` o `com_email_cte/lista` | 200 correos del cliente |
 | POST `/{id}/correos`, PATCH `/{id}/correos/{correo_id}` | Permiso de lectura de correos y `com_cliente/correo` con `guarda_correo_bd`, o la acción `alta_bd` o `modifica_bd` de `com_email_cte` según método | 201 o 200 |
-| DELETE `/{id}/correos/{correo_id}` | Permiso de lectura de correos y `com_email_cte/elimina_bd` | 200 eliminación del correo |
+| DELETE `/{id}/correos/{correo_id}` | Permiso de lectura de correos y `com_cliente/elimina_correo_api` o `com_email_cte/elimina_bd` según la instalación | 200 eliminación del correo |
 
 La asignación de estas acciones se administra con `adm_accion_grupo`. En los dos sitios se verificó la existencia de `com_cliente/status`. IVITEC usa `guarda_correo_bd` para la gestión de correos. En Konsulta 3 están configuradas acciones en `com_email_cte`. Si una instalación carece de una acción de escritura, se debe registrar y asignar por el procedimiento de Seguridad autorizado. La API responde 403 mientras falte el permiso.
+
+`com_cliente/elimina_correo_api` concede la eliminación únicamente desde el recurso REST. Regístrala activa, con seguridad y sin acceso de menú ni vista. En IVITEC se asigna al grupo Administrador Sistema. La API verifica que el correo pertenezca al cliente y devuelve 409 si tiene vínculos que se deben conservar.
 
 ## Búsqueda
 

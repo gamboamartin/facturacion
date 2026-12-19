@@ -2153,7 +2153,7 @@
       "registro": "pruebas/clientes_api/registro.json",
       "ejecutor": "pruebas/clientes_api/ejecutar.py",
       "obligatoria_antes_commit": true,
-      "casos": 45
+      "casos": 52
     },
     {
       "id": "documentos_factura_api",

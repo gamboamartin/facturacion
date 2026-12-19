@@ -23,7 +23,7 @@ def prueba(origen, sql):
     verificadas = 0
     contador = Lock()
 
-    def pide(ruta='', estado=200, sesion='a', metodo='GET', datos=None, **cabeceras):
+    def pide(ruta='', estado=200, sesion='a', metodo='GET', datos=None, prefijo='/api/v1/clientes', **cabeceras):
         nonlocal verificadas
         headers = {'Accept': 'application/json', **cabeceras}
         if sesion is not None:
@@ -32,7 +32,7 @@ def prueba(origen, sql):
         if datos is not None:
             headers['Content-Type'] = 'application/json'
             cuerpo = json.dumps(datos).encode()
-        req = Request(origen + '/api/v1/clientes' + ruta, method=metodo, headers=headers, data=cuerpo)
+        req = Request(origen + prefijo + ruta, method=metodo, headers=headers, data=cuerpo)
         try:
             res = urlopen(req, timeout=10)
         except HTTPError as e:
@@ -125,6 +125,19 @@ def prueba(origen, sql):
         primero, segundo = [solicitud.result() for solicitud in solicitudes]
     assert primero == segundo and primero['status_anterior'] == 'activo'
     assert sql("SELECT COUNT(*) FROM com_cliente_operacion_api WHERE correlacion='baja-concurrente'") == '1'
+
+    # El permiso histórico sigue funcionando. En una instalación sin ese permiso se usa la acción REST.
+    pide('/1/correos/999', metodo='DELETE', estado=404)
+    sql("UPDATE adm_accion_grupo SET status='inactivo' WHERE adm_grupo_id=1 AND adm_accion_id=17")
+    pide('/1/correos/2', metodo='DELETE', estado=403)
+    sql("INSERT INTO adm_accion_grupo VALUES (1,18,'activo'),(2,15,'activo')")
+    pide('/1/correos/2', metodo='DELETE', sesion='b', estado=403)
+    pide('/2/correos/2', metodo='DELETE', estado=404)
+    bloqueo,_ = pide('/1/correos/1', metodo='DELETE', estado=409)
+    assert bloqueo['codigo'] == 'CORREO_CON_DEPENDENCIAS'
+    eliminado,_ = pide('/1/correos/2', metodo='DELETE')
+    assert eliminado['correo_id'] == 2 and sql('SELECT id FROM com_email_cte ORDER BY id') == '1'
+    pide('/index.php?seccion=com_cliente&accion=elimina_correo_api', prefijo='', estado=404)
 
     _,h = pide('/3')
     pide('/3', metodo='DELETE', estado=412)

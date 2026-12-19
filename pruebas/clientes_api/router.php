@@ -34,7 +34,7 @@ namespace gamboamartin\errores {
 }
 
 namespace gamboamartin\facturacion\models {
-    /** Sustituye la frontera ORM de cambio de estado. Ejercita la API y su transacción reales. */
+    /** Sustituye la frontera ORM de cambio de estado y eliminación de clientes. */
     final class com_cliente
     {
         public array $campos_tabla = ['id', 'rfc', 'razon_social'];
@@ -67,6 +67,23 @@ namespace gamboamartin\facturacion\models {
             $q = $this->link->prepare('DELETE FROM com_cliente WHERE id=?');
             $q->execute([$id]);
             return (object)['registro_id'=>$id];
+        }
+    }
+
+    final class com_email_cte
+    {
+        public function __construct(private readonly \PDO $link)
+        {
+        }
+
+        public function elimina_bd(int $id): object
+        {
+            if (!$this->link->inTransaction()) {
+                throw new \RuntimeException('El doble requiere una escritura transaccional.');
+            }
+            $q = $this->link->prepare('DELETE FROM com_email_cte WHERE id=?');
+            $q->execute([$id]);
+            return (object)['registro_id' => $id];
         }
     }
 }
