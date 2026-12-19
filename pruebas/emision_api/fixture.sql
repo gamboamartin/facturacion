@@ -58,3 +58,26 @@ CREATE TABLE emision_pac_simulado(id INT PRIMARY KEY AUTO_INCREMENT,factura_id I
 INSERT INTO doc_documento VALUES (1,CONCAT(LEFT(@@datadir,LENGTH(@@datadir)-3),'archivos/emision.pem'),'activo');
 INSERT INTO fc_cer_csd VALUES (1,1,1,'activo');
 INSERT INTO fc_key_csd VALUES (1,1,'activo');
+ALTER TABLE fc_factura MODIFY id INT AUTO_INCREMENT;
+ALTER TABLE adm_grupo ADD root VARCHAR(20) DEFAULT 'inactivo', ADD solo_mi_info VARCHAR(20) DEFAULT 'inactivo';
+UPDATE adm_grupo SET root='activo' WHERE id=1;
+INSERT INTO adm_seccion VALUES (40,'com_cliente','activo');
+INSERT INTO adm_accion VALUES (40,40,'lista','activo'),(41,1,'alta_partida_bd','activo'),(42,1,'modifica_partida_bd','activo');
+INSERT INTO adm_accion_grupo VALUES (1,40,'activo'),(1,41,'activo'),(1,42,'activo');
+ALTER TABLE com_cliente ADD status VARCHAR(20) DEFAULT 'activo', ADD cat_sat_regimen_fiscal_id INT DEFAULT 1;
+ALTER TABLE com_sucursal ADD codigo VARCHAR(32), ADD descripcion VARCHAR(80), ADD predeterminado VARCHAR(20) DEFAULT 'activo',
+    ADD dp_calle_pertenece_id INT DEFAULT 1, ADD status VARCHAR(20) DEFAULT 'activo';
+UPDATE com_sucursal SET codigo='QA',descripcion='Sucursal ficticia';
+ALTER TABLE cat_sat_regimen_fiscal ADD codigo VARCHAR(3) DEFAULT '601', ADD descripcion VARCHAR(80) DEFAULT 'Régimen ficticio',
+    ADD predeterminado VARCHAR(20) DEFAULT 'inactivo';
+CREATE TABLE cat_sat_metodo_pago LIKE cat_sat_moneda;
+CREATE TABLE cat_sat_forma_pago LIKE cat_sat_moneda;
+CREATE TABLE cat_sat_uso_cfdi LIKE cat_sat_moneda;
+CREATE TABLE cat_sat_tipo_de_comprobante LIKE cat_sat_moneda;
+CREATE TABLE com_tipo_cambio LIKE cat_sat_moneda;
+ALTER TABLE com_tipo_cambio ADD cat_sat_moneda_id INT, ADD fecha DATETIME, ADD monto DECIMAL(18,4);
+INSERT cat_sat_metodo_pago VALUES (1,'PUE','Pago ficticio','activo','activo');
+INSERT cat_sat_forma_pago VALUES (1,'01','Forma ficticia','activo','activo');
+INSERT cat_sat_uso_cfdi VALUES (1,'G03','Uso ficticio','activo','activo');
+INSERT cat_sat_tipo_de_comprobante VALUES (1,'I','Ingreso ficticio','activo','activo');
+INSERT com_tipo_cambio VALUES (1,'MXN','Tipo ficticio','activo','activo',1,NOW(),1);

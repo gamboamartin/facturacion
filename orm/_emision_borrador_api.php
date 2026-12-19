@@ -29,6 +29,7 @@ final class _emision_borrador_api
             },
             'relaciones' => $metodo === 'POST' ? 'fc_relacion_alta_bd' : 'elimina_relacion_api',
             'duplicar' => 'alta_bd',
+            'recalcular' => 'modifica_partida_bd',
             default => match ($metodo) {
                 'POST'=>'alta_bd', 'PATCH','PUT'=>'modifica_bd', 'DELETE'=>'elimina_bd',
             },
@@ -70,17 +71,23 @@ final class _emision_borrador_api
         $autoriza();
         $digest = self::clave($clave);
         $version = self::versionSolicitada($id,$ifMatch);
-        if ($metodo === 'DELETE' && $recurso === '') {
-            throw new _cliente_error_api('El descarte de borradores requiere conservar la reserva del folio.',409,
-                'DESCARTE_NO_DISPONIBLE');
+        $descarta = $metodo === 'DELETE' && $recurso === '';
+        if ($descarta && $datos !== ['confirmar'=>true]) {
+            throw new _cliente_error_api('Confirma el descarte del borrador.',428,'CONFIRMACION_REQUERIDA');
         }
         if ($correlacion !== null && !preg_match('/\A[A-Za-z0-9_.:-]{1,120}\z/D',$correlacion)) {
             throw new _cliente_error_api('El encabezado X-Correlation-ID no es válido.',400,'CORRELACION_INVALIDA');
         }
         ksort($datos);
         $huella = hash('sha256',json_encode([$accion,$recurso,$id,$parte,$datos,$version],JSON_THROW_ON_ERROR));
-        $procesa = fn (): array => $this->transaccion($autoriza,$id,$accion,$digest,$huella,$correlacion,
+        $operacion = $descarta ? _emision_descarte_api::OPERACION : ($recurso === 'recalcular' ? 'recalcular' : $accion);
+        $procesa = fn (): array => $this->transaccion($autoriza,$id,$operacion,$digest,$huella,$correlacion,
             fn (int $evento): array => $this->aplica($evento,$metodo,$recurso,$id,$parte,$datos,$version));
+        if ($descarta && $id !== null) {
+            return (new _emision_descarte_api($this->link))->cerrojo_baja_masiva(
+                fn (): array => (new _emision_cerrojo_api($this->link))->ejecutar($id,$procesa)
+            );
+        }
         if ($id !== null) {
             return (new _emision_cerrojo_api($this->link))->ejecutar($id,$procesa);
         }
@@ -128,7 +135,8 @@ final class _emision_borrador_api
                 $permisos[] = 'fc_factura_relacionada_alta_bd';
             }
         }
-        if ($recurso === 'partidas' && array_key_exists('valor_unitario',$datos)) {
+        if (($recurso === 'partidas' && array_key_exists('valor_unitario',$datos))
+            || ($recurso === 'recalcular' && !empty($datos['restaurar_precios']))) {
             $permisos[] = 'precio_manual_api';
         }
         if ($recurso === 'partidas' && array_intersect(['descuento','descuento_porcentaje'],array_keys($datos))) {
@@ -165,7 +173,17 @@ final class _emision_borrador_api
             $this->bloqueaBorrador($id,$version);
         }
         $ajuste = [];
-        if ($recurso === 'duplicar') {
+        if ($metodo === 'DELETE' && $recurso === '') {
+            $respuesta = (new _emision_descarte_api($this->link))->descarta($id);
+            $http = 200;
+            $ajuste = ['folio_reservado'=>true];
+        } elseif ($recurso === 'recalcular') {
+            $respuesta = (new _emision_partidas_api($this->link,$this->grupo,$this->usuario))->aplicaRecalculo($id,$datos);
+            $http = 200;
+            $ajuste = ['partidas_afectadas'=>count($respuesta['partidas_afectadas']),
+                'recalcular_precios'=>$datos['recalcular_precios'] ?? true,
+                'recalcular_impuestos'=>$datos['recalcular_impuestos'] ?? true];
+        } elseif ($recurso === 'duplicar') {
             [$http,$respuesta] = $this->duplica($id,$version,$datos);
             $ajuste = ['factura_origen_id'=>$id];
             $id = (int)$respuesta['id'];
@@ -186,8 +204,10 @@ final class _emision_borrador_api
         $id ??= (int)$respuesta['id'];
         $nueva = $this->resumen->version($id);
         $respuesta += ['factura_id'=>$id,'version'=>$nueva,'operacion_id'=>'BOR-' . $evento];
-        $respuesta['totales'] = (new _emision_partidas_api($this->link,$this->grupo,$this->usuario))
-            ->resumen($id,['limite'=>1])['totales'];
+        if (($respuesta['descartado'] ?? false) !== true) {
+            $respuesta['totales'] = (new _emision_partidas_api($this->link,$this->grupo,$this->usuario))
+                ->resumen($id,['limite'=>1])['totales'];
+        }
         $this->sql('UPDATE fc_emision_operacion_api SET factura_id=?, version_anterior=?, version_nueva=?,
             ajuste=?, respuesta=?, http_estado=? WHERE id=?', [$id,$version,$nueva,
             json_encode($ajuste,JSON_THROW_ON_ERROR),json_encode($respuesta,JSON_THROW_ON_ERROR),$http,$evento]);
@@ -278,6 +298,7 @@ final class _emision_borrador_api
     private function bloqueaBorrador(int $id, string $version): void
     {
         $fila = $this->filaBorrador($id);
+        (new _emision_descarte_api($this->link))->exige_no_descartada($id,true);
         if (!hash_equals($this->resumen->version($id),$version)) {
             throw new _cliente_error_api('La factura cambió. Consulta la versión vigente.',412,'VERSION_DESACTUALIZADA');
         }

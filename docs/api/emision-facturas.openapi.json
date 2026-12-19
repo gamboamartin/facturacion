@@ -1,0 +1,1922 @@
+{
+  "openapi": "3.0.3",
+  "info": {
+    "title": "Facturación IVITEC y Konsulta 3 — emisión de facturas",
+    "version": "1.0.0"
+  },
+  "servers": [
+    {
+      "url": "https://facturacion.ivitec.mx/api/v1"
+    },
+    {
+      "url": "https://facturacion3.konsulta.ivitec.mx/api/v1"
+    }
+  ],
+  "security": [
+    {
+      "Bearer": []
+    }
+  ],
+  "paths": {
+    "/facturas/capacidades": {
+      "get": {
+        "summary": "Permisos y funciones disponibles",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "Resultado",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Error de autenticación, permisos, validación, concurrencia o instalación",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/facturas/configuracion": {
+      "get": {
+        "summary": "Configuración inicial de emisión",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "Resultado",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Error de autenticación, permisos, validación, concurrencia o instalación",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/facturas/catalogos/{nombre}": {
+      "get": {
+        "summary": "Catálogo de emisión",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/limite"
+          },
+          {
+            "$ref": "#/components/parameters/offset"
+          },
+          {
+            "$ref": "#/components/parameters/catalogo"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Resultado",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Error de autenticación, permisos, validación, concurrencia o instalación",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/clientes/{id}/sucursales": {
+      "get": {
+        "summary": "Sucursales visibles y facturables",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/limite"
+          },
+          {
+            "$ref": "#/components/parameters/offset"
+          },
+          {
+            "$ref": "#/components/parameters/factura"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Resultado",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Error de autenticación, permisos, validación, concurrencia o instalación",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/clientes/{id}/datos-facturacion": {
+      "get": {
+        "summary": "Datos fiscales y uso CFDI",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/factura"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Resultado",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Error de autenticación, permisos, validación, concurrencia o instalación",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/facturas/validar": {
+      "post": {
+        "summary": "Validar captura parcial de encabezado",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "Resultado",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Error de autenticación, permisos, validación, concurrencia o instalación",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object"
+              }
+            }
+          }
+        }
+      }
+    },
+    "/facturas": {
+      "get": {
+        "summary": "Buscar facturas",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/contrato"
+          },
+          {
+            "$ref": "#/components/parameters/limite"
+          },
+          {
+            "$ref": "#/components/parameters/offset"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Resultado",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Error de autenticación, permisos, validación, concurrencia o instalación",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "summary": "Crear borrador",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/contrato"
+          },
+          {
+            "$ref": "#/components/parameters/clave"
+          }
+        ],
+        "responses": {
+          "201": {
+            "description": "Resultado",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Error de autenticación, permisos, validación, concurrencia o instalación",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object"
+              }
+            }
+          }
+        }
+      }
+    },
+    "/facturas/{id}": {
+      "get": {
+        "summary": "Recuperar factura y versión",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/contrato"
+          },
+          {
+            "$ref": "#/components/parameters/factura"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Resultado",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Error de autenticación, permisos, validación, concurrencia o instalación",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      },
+      "patch": {
+        "summary": "Modificar encabezado del borrador",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/contrato"
+          },
+          {
+            "$ref": "#/components/parameters/version"
+          },
+          {
+            "$ref": "#/components/parameters/clave"
+          },
+          {
+            "$ref": "#/components/parameters/factura"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Resultado",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Error de autenticación, permisos, validación, concurrencia o instalación",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object"
+              }
+            }
+          }
+        }
+      },
+      "delete": {
+        "summary": "Descartar borrador preservando el folio",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/contrato"
+          },
+          {
+            "$ref": "#/components/parameters/version"
+          },
+          {
+            "$ref": "#/components/parameters/clave"
+          },
+          {
+            "$ref": "#/components/parameters/confirma"
+          },
+          {
+            "$ref": "#/components/parameters/factura"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Resultado",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Error de autenticación, permisos, validación, concurrencia o instalación",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/facturas/{id}/duplicar": {
+      "post": {
+        "summary": "Crear borrador independiente y relación opcional",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/contrato"
+          },
+          {
+            "$ref": "#/components/parameters/version"
+          },
+          {
+            "$ref": "#/components/parameters/clave"
+          },
+          {
+            "$ref": "#/components/parameters/factura"
+          }
+        ],
+        "responses": {
+          "201": {
+            "description": "Resultado",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Error de autenticación, permisos, validación, concurrencia o instalación",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "relacionar_original"
+                ],
+                "additionalProperties": false,
+                "properties": {
+                  "relacionar_original": {
+                    "type": "boolean"
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/facturas/{id}/resumen": {
+      "get": {
+        "summary": "Consultar partidas, totales y versión",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/limite"
+          },
+          {
+            "$ref": "#/components/parameters/offset"
+          },
+          {
+            "$ref": "#/components/parameters/factura"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Resultado",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Error de autenticación, permisos, validación, concurrencia o instalación",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/facturas/{id}/partidas": {
+      "get": {
+        "summary": "Consultar partidas",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/limite"
+          },
+          {
+            "$ref": "#/components/parameters/offset"
+          },
+          {
+            "$ref": "#/components/parameters/factura"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Resultado",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Error de autenticación, permisos, validación, concurrencia o instalación",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "summary": "Agregar una partida",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/contrato"
+          },
+          {
+            "$ref": "#/components/parameters/version"
+          },
+          {
+            "$ref": "#/components/parameters/clave"
+          },
+          {
+            "$ref": "#/components/parameters/factura"
+          }
+        ],
+        "responses": {
+          "201": {
+            "description": "Resultado",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Error de autenticación, permisos, validación, concurrencia o instalación",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object"
+              }
+            }
+          }
+        }
+      }
+    },
+    "/facturas/{id}/partidas/validar": {
+      "post": {
+        "summary": "Simular alta, edición o retiro",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/factura"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Resultado",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Error de autenticación, permisos, validación, concurrencia o instalación",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object"
+              }
+            }
+          }
+        }
+      }
+    },
+    "/facturas/{id}/partidas/{partida_id}": {
+      "patch": {
+        "summary": "Editar la partida",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/contrato"
+          },
+          {
+            "$ref": "#/components/parameters/version"
+          },
+          {
+            "$ref": "#/components/parameters/clave"
+          },
+          {
+            "$ref": "#/components/parameters/factura"
+          },
+          {
+            "$ref": "#/components/parameters/subid"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Resultado",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Error de autenticación, permisos, validación, concurrencia o instalación",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object"
+              }
+            }
+          }
+        }
+      },
+      "delete": {
+        "summary": "Retirar la partida",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/contrato"
+          },
+          {
+            "$ref": "#/components/parameters/version"
+          },
+          {
+            "$ref": "#/components/parameters/clave"
+          },
+          {
+            "$ref": "#/components/parameters/factura"
+          },
+          {
+            "$ref": "#/components/parameters/subid"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Resultado",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Error de autenticación, permisos, validación, concurrencia o instalación",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/facturas/{id}/recalcular": {
+      "post": {
+        "summary": "Simular o aplicar recálculo confirmado",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/factura"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Resultado",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Error de autenticación, permisos, validación, concurrencia o instalación",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "oneOf": [
+                  {
+                    "type": "object",
+                    "additionalProperties": false,
+                    "required": [
+                      "simular"
+                    ],
+                    "properties": {
+                      "simular": {
+                        "type": "boolean",
+                        "enum": [
+                          true
+                        ]
+                      },
+                      "recalcular_precios": {
+                        "type": "boolean"
+                      },
+                      "recalcular_impuestos": {
+                        "type": "boolean"
+                      },
+                      "restaurar_precios": {
+                        "type": "array",
+                        "items": {
+                          "type": "integer",
+                          "minimum": 1
+                        },
+                        "maxItems": 500,
+                        "uniqueItems": true
+                      }
+                    }
+                  },
+                  {
+                    "type": "object",
+                    "additionalProperties": false,
+                    "required": [
+                      "simular",
+                      "confirmar",
+                      "referencia_recalculo"
+                    ],
+                    "properties": {
+                      "simular": {
+                        "type": "boolean",
+                        "enum": [
+                          false
+                        ]
+                      },
+                      "recalcular_precios": {
+                        "type": "boolean"
+                      },
+                      "recalcular_impuestos": {
+                        "type": "boolean"
+                      },
+                      "restaurar_precios": {
+                        "type": "array",
+                        "items": {
+                          "type": "integer",
+                          "minimum": 1
+                        },
+                        "maxItems": 500,
+                        "uniqueItems": true
+                      },
+                      "confirmar": {
+                        "type": "boolean",
+                        "enum": [
+                          true
+                        ]
+                      },
+                      "referencia_recalculo": {
+                        "type": "string",
+                        "pattern": "^[a-f0-9]{64}$"
+                      }
+                    }
+                  }
+                ]
+              }
+            }
+          }
+        },
+        "description": "Para aplicar, envía If-Match e Idempotency-Key y la referencia de la simulación con las mismas opciones."
+      }
+    },
+    "/facturas/{id}/aprobacion": {
+      "get": {
+        "summary": "Consultar política y aprobación",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/factura"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Resultado",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Error de autenticación, permisos, validación, concurrencia o instalación",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/facturas/{id}/aprobaciones": {
+      "post": {
+        "summary": "Enviar, aprobar o devolver",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/factura"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Resultado",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Error de autenticación, permisos, validación, concurrencia o instalación",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object"
+              }
+            }
+          }
+        }
+      }
+    },
+    "/facturas/{id}/aprobaciones/{solicitud_id}": {
+      "get": {
+        "summary": "Consultar la solicitud por ID",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/factura"
+          },
+          {
+            "$ref": "#/components/parameters/solicitud"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Resultado",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Error de autenticación, permisos, validación, concurrencia o instalación",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/facturas/{id}/historial": {
+      "get": {
+        "summary": "Consultar auditoría de borradores",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/limite"
+          },
+          {
+            "$ref": "#/components/parameters/offset"
+          },
+          {
+            "$ref": "#/components/parameters/factura"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Resultado",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Error de autenticación, permisos, validación, concurrencia o instalación",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/facturas/{id}/relaciones": {
+      "get": {
+        "summary": "Consultar relaciones",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/limite"
+          },
+          {
+            "$ref": "#/components/parameters/offset"
+          },
+          {
+            "$ref": "#/components/parameters/factura"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Resultado",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Error de autenticación, permisos, validación, concurrencia o instalación",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "summary": "Agregar relación",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/contrato"
+          },
+          {
+            "$ref": "#/components/parameters/version"
+          },
+          {
+            "$ref": "#/components/parameters/clave"
+          },
+          {
+            "$ref": "#/components/parameters/factura"
+          }
+        ],
+        "responses": {
+          "201": {
+            "description": "Resultado",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Error de autenticación, permisos, validación, concurrencia o instalación",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object"
+              }
+            }
+          }
+        }
+      }
+    },
+    "/facturas/{id}/relaciones/{relacion_id}": {
+      "delete": {
+        "summary": "Retirar relación",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/contrato"
+          },
+          {
+            "$ref": "#/components/parameters/version"
+          },
+          {
+            "$ref": "#/components/parameters/clave"
+          },
+          {
+            "$ref": "#/components/parameters/factura"
+          },
+          {
+            "$ref": "#/components/parameters/relacion"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Resultado",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Error de autenticación, permisos, validación, concurrencia o instalación",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/facturas/{id}/prevalidar": {
+      "post": {
+        "summary": "Emitir la referencia de revisión fiscal",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/factura"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Resultado",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Error de autenticación, permisos, validación, concurrencia o instalación",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object"
+              }
+            }
+          }
+        }
+      }
+    },
+    "/facturas/{id}/timbrados": {
+      "post": {
+        "summary": "Confirmar el timbrado con la referencia revisada",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/contrato"
+          },
+          {
+            "$ref": "#/components/parameters/version"
+          },
+          {
+            "$ref": "#/components/parameters/clave"
+          },
+          {
+            "$ref": "#/components/parameters/factura"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Resultado",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "202": {
+            "description": "Solicitud aceptada",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Error de autenticación, permisos, validación, concurrencia o instalación",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/Timbrado"
+              }
+            }
+          }
+        }
+      },
+      "get": {
+        "summary": "Consultar el intento vigente",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/contrato"
+          },
+          {
+            "$ref": "#/components/parameters/factura"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Resultado",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Error de autenticación, permisos, validación, concurrencia o instalación",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/timbrados/{operacion_id}": {
+      "get": {
+        "summary": "Recuperar un intento vigente o archivado",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/operacion"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Resultado",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Error de autenticación, permisos, validación, concurrencia o instalación",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/facturas/{id}/pdf": {
+      "get": {
+        "summary": "Descargar PDF",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/factura"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Resultado",
+            "content": {
+              "application/pdf": {
+                "schema": {
+                  "type": "string",
+                  "format": "binary"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Error de autenticación, permisos, validación, concurrencia o instalación",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/facturas/{id}/xml": {
+      "get": {
+        "summary": "Descargar CFDI XML",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/factura"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Resultado",
+            "content": {
+              "application/xml": {
+                "schema": {
+                  "type": "string",
+                  "format": "binary"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Error de autenticación, permisos, validación, concurrencia o instalación",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/facturas/{id}/correos": {
+      "get": {
+        "summary": "Consultar destinatarios",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/factura"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Resultado",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Error de autenticación, permisos, validación, concurrencia o instalación",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "summary": "Enviar factura por correo",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/factura"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Resultado",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Error de autenticación, permisos, validación, concurrencia o instalación",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/motivos-cancelacion": {
+      "get": {
+        "summary": "Consultar catálogo de motivos",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "Resultado",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Error de autenticación, permisos, validación, concurrencia o instalación",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/facturas/{id}/cancelaciones/validar": {
+      "post": {
+        "summary": "Validar motivo, datos visibles y UUID sustituto",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/factura"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Resultado",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Error de autenticación, permisos, validación, concurrencia o instalación",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object"
+              }
+            }
+          }
+        }
+      }
+    },
+    "/facturas/{id}/sustituciones/validar": {
+      "post": {
+        "summary": "Validar sustitución y relación 04",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/factura"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Resultado",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Error de autenticación, permisos, validación, concurrencia o instalación",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object"
+              }
+            }
+          }
+        }
+      }
+    },
+    "/facturas/{id}/cancelaciones": {
+      "post": {
+        "summary": "Confirmar la cancelación revisada",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/contrato"
+          },
+          {
+            "$ref": "#/components/parameters/version"
+          },
+          {
+            "$ref": "#/components/parameters/clave"
+          },
+          {
+            "$ref": "#/components/parameters/factura"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Resultado",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "202": {
+            "description": "Solicitud aceptada",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Error de autenticación, permisos, validación, concurrencia o instalación",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/Cancelacion"
+              }
+            }
+          }
+        }
+      },
+      "get": {
+        "summary": "Consultar cancelaciones",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/limite"
+          },
+          {
+            "$ref": "#/components/parameters/offset"
+          },
+          {
+            "$ref": "#/components/parameters/factura"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Resultado",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Error de autenticación, permisos, validación, concurrencia o instalación",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/cancelaciones/{operacion_id}": {
+      "get": {
+        "summary": "Consultar el estado de cancelación",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/operacion"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Resultado",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Error de autenticación, permisos, validación, concurrencia o instalación",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/cancelaciones/{operacion_id}/acuse": {
+      "get": {
+        "summary": "Descargar el acuse fiscal XML",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/operacion"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Resultado",
+            "content": {
+              "application/xml": {
+                "schema": {
+                  "type": "string",
+                  "format": "binary"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Error de autenticación, permisos, validación, concurrencia o instalación",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  },
+  "components": {
+    "securitySchemes": {
+      "Bearer": {
+        "type": "http",
+        "scheme": "bearer"
+      }
+    },
+    "parameters": {
+      "factura": {
+        "name": "id",
+        "in": "path",
+        "required": true,
+        "schema": {
+          "type": "integer",
+          "minimum": 1
+        }
+      },
+      "subid": {
+        "name": "partida_id",
+        "in": "path",
+        "required": true,
+        "schema": {
+          "type": "integer",
+          "minimum": 1
+        }
+      },
+      "relacion": {
+        "name": "relacion_id",
+        "in": "path",
+        "required": true,
+        "schema": {
+          "type": "integer",
+          "minimum": 1
+        }
+      },
+      "solicitud": {
+        "name": "solicitud_id",
+        "in": "path",
+        "required": true,
+        "schema": {
+          "type": "integer",
+          "minimum": 1
+        }
+      },
+      "contrato": {
+        "name": "X-Contrato-Emision",
+        "in": "header",
+        "required": true,
+        "schema": {
+          "type": "string",
+          "enum": [
+            "1"
+          ]
+        }
+      },
+      "version": {
+        "name": "If-Match",
+        "in": "header",
+        "required": true,
+        "schema": {
+          "type": "string",
+          "pattern": "^\"[a-f0-9]{64}\"$"
+        }
+      },
+      "clave": {
+        "name": "Idempotency-Key",
+        "in": "header",
+        "required": true,
+        "schema": {
+          "type": "string",
+          "pattern": "^[A-Za-z0-9_.:-]{1,120}$"
+        }
+      },
+      "confirma": {
+        "name": "X-Confirmar-Descarte",
+        "in": "header",
+        "required": true,
+        "schema": {
+          "type": "string",
+          "enum": [
+            "1"
+          ]
+        }
+      },
+      "limite": {
+        "name": "limite",
+        "in": "query",
+        "required": false,
+        "schema": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 100
+        }
+      },
+      "offset": {
+        "name": "offset",
+        "in": "query",
+        "required": false,
+        "schema": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 100000
+        }
+      },
+      "catalogo": {
+        "name": "nombre",
+        "in": "path",
+        "required": true,
+        "schema": {
+          "type": "string"
+        }
+      },
+      "operacion": {
+        "name": "operacion_id",
+        "in": "path",
+        "required": true,
+        "schema": {
+          "type": "string"
+        }
+      }
+    },
+    "schemas": {
+      "Error": {
+        "type": "object",
+        "required": [
+          "exito",
+          "mensaje"
+        ],
+        "properties": {
+          "exito": {
+            "type": "boolean",
+            "enum": [
+              false
+            ]
+          },
+          "codigo": {
+            "type": "string"
+          },
+          "mensaje": {
+            "type": "string"
+          }
+        }
+      },
+      "Timbrado": {
+        "type": "object",
+        "required": [
+          "referencia_revision"
+        ],
+        "additionalProperties": false,
+        "properties": {
+          "referencia_revision": {
+            "type": "string",
+            "pattern": "^[a-f0-9]{64}$"
+          }
+        }
+      },
+      "Cancelacion": {
+        "type": "object",
+        "required": [
+          "motivo",
+          "uuid",
+          "version",
+          "confirmar",
+          "referencia_confirmacion"
+        ],
+        "properties": {
+          "motivo": {
+            "type": "string",
+            "enum": [
+              "01",
+              "02",
+              "03",
+              "04"
+            ]
+          },
+          "uuid": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "uuid_sustitucion": {
+            "type": "string",
+            "format": "uuid",
+            "nullable": true
+          },
+          "version": {
+            "type": "string",
+            "enum": [
+              "v1"
+            ]
+          },
+          "confirmar": {
+            "type": "boolean",
+            "enum": [
+              true
+            ]
+          },
+          "referencia_confirmacion": {
+            "type": "string",
+            "pattern": "^[a-f0-9]{64}$"
+          }
+        }
+      }
+    }
+  }
+}

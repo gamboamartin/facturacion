@@ -1,0 +1,1 @@
+USE busqueda_ficticia;

@@ -4,6 +4,8 @@ El contrato candidato usa `/api/v1` en IVITEC y Konsulta 3. La sesión se obtien
 
 Para las rutas preexistentes de factura se selecciona el contrato ampliado con `X-Contrato-Emision: 1`. La selección conserva la compatibilidad de consumidores del contrato original. Las operaciones fiscales del contrato original siguen integrándose con sus controles nativos.
 
+[Contrato OpenAPI 3](emision-facturas.openapi.json)
+
 ## Consultas y validaciones
 
 | Método y recurso | Permisos principales | Resultado |
@@ -15,7 +17,7 @@ Para las rutas preexistentes de factura se selecciona el contrato ampliado con `
 | `POST /facturas/validar` | `alta_bd` o `modifica_bd` según operación | Requeridos, faltantes, errores y valores de referencia |
 | `GET /facturas/{id}/resumen` | `lista`; `relaciones` para consultar las relacionadas | Cabecera, receptor, partidas paginadas, totales, aprobación y versión |
 | `POST /facturas/{id}/partidas/validar` | `lista` y acción de partida correspondiente | Partida proyectada y totales simulados |
-| `POST /facturas/{id}/recalcular` | Consulta y modificación de partidas | Diferencias en simulación |
+| `POST /facturas/{id}/recalcular` | Consulta y modificación de partidas | Diferencias en simulación y aplicación confirmada |
 | `GET /facturas/{id}/aprobacion`, `POST /facturas/{id}/aprobaciones` y `GET /facturas/{id}/aprobaciones/{id_solicitud}` | `lista` y el acceso que corresponda en el proceso nativo | Estado, envío y decisión cuando la instalación tiene el módulo |
 | `POST /facturas/{id}/duplicar` con encabezado de contrato | `lista`, `alta_bd`, `alta_partida_bd`; relación 04 según permisos de relaciones | Borrador con folio nuevo y recálculo de precios desde el catálogo, con relación opcional al original |
 | `POST /facturas/{id}/prevalidar` | `lista`, `timbra_xml` | Revisión fiscal de solo lectura, ETag y referencia vinculada al actor y al CFDI efectivo |
@@ -53,6 +55,10 @@ curl -sS -X PATCH "$BASE/api/v1/facturas/123" \
   -H 'Content-Type: application/json' \
   --data '{"observaciones":"Referencia de prueba"}'
 ```
+
+Para descartar, envía `DELETE /facturas/{id}` con `X-Contrato-Emision: 1`, `X-Confirmar-Descarte: 1`, `If-Match` e `Idempotency-Key`. El registro queda inactivo y conserva su folio y relaciones. El listado ampliado por etapa ALTA muestra los borradores activos.
+
+Para recalcular, primero envía `{"simular":true}` a `POST /facturas/{id}/recalcular`. El resultado incluye las opciones revisadas, `ETag` y `referencia_recalculo`. Envía después las mismas opciones con `simular:false`, `confirmar:true`, la referencia, `If-Match` e `Idempotency-Key`. Para sustituir precios almacenados por el precio automático, indica sus identificadores en `restaurar_precios` en ambas solicitudes y usa una cuenta con `precio_manual_api`. El recálculo mantiene los IDs de las partidas y cancela la transacción si los totales escritos difieren de la revisión confirmada.
 
 Las partidas reutilizan el cálculo de precio, impuestos y descuento. El precio manual requiere `fc_factura/precio_manual_api`. El descuento directo o porcentual requiere `fc_factura/descuento_partida_api`. Los dos ajustes generan datos de auditoría con su motivo. Los cambios de CSD, sucursal, serie o folio quedan bloqueados en esta entrega para verificar el cambio de identidad y evitar conservar destinatarios o numeración anteriores.
 
@@ -105,7 +111,7 @@ Para enviar a aprobación usa `{"operacion":"enviar","revision_prefactura":1,"mo
 
 ## Estado de entrega y preparación de despliegue
 
-La revisión habilita las confirmaciones en laboratorio con PAC simulado. Quedan por completar y acreditar la aceptación integral, el recálculo aplicado y el descarte con conservación de folio. La vista previa PDF se informa como indisponible. La auditoría incluye escrituras de borrador y claves de confirmación. En Konsulta 3, el historial de intentos anteriores y el módulo de aprobación dependen de su instalación real.
+La vista previa PDF se informa como indisponible. La auditoría incluye escrituras de borrador y claves de confirmación. En Konsulta 3, las solicitudes nuevas de timbrado pueden recuperarse por la auditoría de la API aun cuando el intento ya no esté en la tabla nativa. Los intentos de la interfaz web histórica que fueron reemplazados antes de guardar auditoría no se pueden reconstruir. El módulo de aprobación se utiliza cuando esté instalado y su política se aplica al emitir.
 
 Para preparar un entorno aislado, planificar y aplicar `tools/migrations/emision_facturas_api.php` con el esquema de destino y un diario privado. Verificar el esquema existente de precios, timbrado y cancelación. En el laboratorio usar solo servicios simulados. Registrar las acciones API nuevas bajo `fc_factura`; administrar sus asignaciones mediante acción por grupo. Cada instalación debe comprobar con datos ficticios el comportamiento del esquema y de sus dependencias instaladas. La regresión incluye `python3 pruebas/regresion/ejecutar_phpunit.py` y la integración HTTP aislada `python3 pruebas/emision_api/ejecutar.py`. Antes de desplegar, verificar la batería completa registrada y los casos de aceptación fiscal del documento de requisitos.
 

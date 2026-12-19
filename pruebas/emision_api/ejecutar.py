@@ -55,15 +55,17 @@ def prueba(origen, sql):
     nueva, cab = pide('facturas/3', **contrato)
     assert nueva['registro'] == legacy['registro'] and cab['ETag'] == f'"{nueva["version"]}"'
     pide('facturas/5', 404, **contrato)
-    pide('facturas/3', 412, metodo='DELETE', **{**contrato, 'Idempotency-Key': 'fixture-1'})
-    pide('facturas/3', 400, metodo='DELETE', **{**contrato, 'If-Match': cab['ETag']})
+    pide('facturas/3', 428, metodo='DELETE', **{**contrato, 'If-Match': cab['ETag']})
+    descarta = {**contrato, 'X-Confirmar-Descarte':'1'}
+    pide('facturas/3', 412, metodo='DELETE', **{**descarta, 'Idempotency-Key': 'fixture-1'})
+    pide('facturas/3', 400, metodo='DELETE', **{**descarta, 'If-Match': cab['ETag']})
     borrador, _ = pide('facturas/3/timbrados')
     assert borrador['estado'] == 'ALTA'
     pide('facturas/3/timbrados', 400, metodo='POST', datos={'referencia_revision':'ficticia'}, **contrato)
     intento, _ = pide('timbrados/TIM-3-' + '9' * 32)
     assert intento['estado'] == 'ENVIADO' and intento['uuid'] is None
     pide('timbrados/TIM-3-' + '7' * 32, 404)
-    pide('facturas/3', 409, metodo='DELETE', **{**contrato, 'If-Match': cab['ETag'], 'Idempotency-Key': 'fixture-2'})
+    pide('facturas/3', 409, metodo='DELETE', **{**descarta, 'If-Match': cab['ETag'], 'Idempotency-Key': 'fixture-2'})
     pide('cancelaciones/CAN-' + '0' * 32 + '/acuse', 403)
     assert sql('SELECT COUNT(*) FROM fc_emision_operacion_api') == '0'
 
@@ -116,6 +118,52 @@ def prueba(origen, sql):
     assert sql('SELECT COUNT(*) FROM emision_pac_simulado') == '2'
     sigue, _ = pide('facturas/24/timbrados', **contrato)
     assert sigue['estado'] == 'ERROR' and sigue['uuid'] is None
+    sql('DROP TABLE fc_timbrado_historial')
+    sql("UPDATE fc_timbrado_intento SET intento=REPEAT('7',32) WHERE factura_id IN (22,23)")
+    anterior, _ = pide(f"timbrados/{emitida['operacion_id']}")
+    assert anterior['estado'] == 'TIMBRADO' and anterior['uuid'] == emitida['uuid']
+    assert anterior['origen_historial'] == 'api'
+    sin_respuesta, _ = pide(f"timbrados/{incierta['operacion_id']}")
+    assert sin_respuesta['estado'] == 'POR_VERIFICAR' and sin_respuesta['uuid'] is None
+    pide('timbrados/TIM-21-' + '6'*32, 404)
+    assert sql('SELECT COUNT(*) FROM emision_pac_simulado') == '2'
+    encabezado = {'fc_csd_id':1, 'com_sucursal_id':1, 'cat_sat_forma_pago_id':1,
+                  'cat_sat_metodo_pago_id':1, 'cat_sat_moneda_id':1, 'com_tipo_cambio_id':1, 'cat_sat_uso_cfdi_id':1}
+    captura, _ = pide('facturas/validar', metodo='POST', datos={'operacion':'alta','datos':encabezado})
+    assert captura['listo_para_guardar'], captura
+    alta, cabeceras = pide('facturas', 201, metodo='POST', datos=encabezado,
+                           **{**contrato, 'Idempotency-Key':'alta-borrador-integral'})
+    folio1, _ = pide(f"facturas/{alta['id']}", **contrato)
+    duplicada, _ = pide(f"facturas/{alta['id']}/duplicar", 201, metodo='POST', datos={'relacionar_original':False},
+                       **{**contrato, 'If-Match':cabeceras['ETag'], 'Idempotency-Key':'duplicar-borrador-integral'})
+    folio2, _ = pide(f"facturas/{duplicada['id']}", **contrato)
+    assert folio2['registro']['uuid'] is None and folio2['registro']['folio'] != folio1['registro']['folio']
+    assert duplicada['factura_origen_id'] == alta['id']
+    id_borrador = duplicada['id']
+    simulada, etag_simulacion = pide(f'facturas/{id_borrador}/recalcular', metodo='POST',
+                                  datos={'simular':True,'recalcular_precios':False,'recalcular_impuestos':False})
+    aplica = {'simular':False,'confirmar':True,'recalcular_precios':False,'recalcular_impuestos':False,
+              'referencia_recalculo':simulada['referencia_recalculo']}
+    headers_aplica = {'If-Match':etag_simulacion['ETag'],'Idempotency-Key':'recalculo-ficticio'}
+    aplicada, _ = pide(f'facturas/{id_borrador}/recalcular', metodo='POST', datos=aplica, **headers_aplica)
+    recalc_repetido, _ = pide(f'facturas/{id_borrador}/recalcular', metodo='POST', datos=aplica, **headers_aplica)
+    assert recalc_repetido == aplicada and not aplicada['simulado']
+    pide(f'facturas/{id_borrador}/recalcular', 409, metodo='POST', datos={**aplica,'confirmar':False}, **headers_aplica)
+    hdr_baja = {**descarta,'If-Match':f'"{aplicada["version"]}"','Idempotency-Key':'descarte-final'}
+    baja, _ = pide(f'facturas/{id_borrador}', metodo='DELETE', **hdr_baja)
+    assert baja['descartado'] and baja['folio'] == folio2['registro']['folio']
+    baja_repetida, _ = pide(f'facturas/{id_borrador}', metodo='DELETE', **hdr_baja)
+    assert baja_repetida == baja
+    excluido, _ = pide(f'facturas?folio={baja["folio"]}&etapa=ALTA', **contrato)
+    assert excluido['registros'] == []
+    legado, _ = pide(f'facturas?folio={baja["folio"]}&etapa=ALTA')
+    assert legado['registros'][0]['status'] == 'inactivo'
+    respaldo, _ = pide(f'facturas/{id_borrador}', **contrato)
+    assert respaldo['registro']['folio'] == baja['folio'] and respaldo['registro']['uuid'] is None
+    nuevo, _ = pide('facturas', 201, metodo='POST', datos=encabezado,
+                    **{**contrato, 'Idempotency-Key':'alta-despues-de-descarte'})
+    folio_despues, _ = pide(f'facturas/{nuevo["id"]}', **contrato)
+    assert folio_despues['registro']['folio'] != baja['folio']
     print(f'PASS_EMISION_API {verificadas} peticiones HTTP contra MySQL ficticio')
 
 

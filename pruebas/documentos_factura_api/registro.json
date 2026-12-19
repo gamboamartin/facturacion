@@ -1,6 +1,6 @@
 {
   "id": "documentos_factura_api",
-  "peticiones_esperadas": 46,
+  "peticiones_esperadas": 48,
   "cobertura": [
     "Bearer, permisos y visibilidad de comprobantes",
     "PDF binario, limpieza de temporales y ausencia de escrituras por GET",

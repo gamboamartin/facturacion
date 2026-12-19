@@ -26,6 +26,9 @@ final class _emision_timbrado_consulta
             throw new DomainException('Factura no encontrada', 404);
         }
         if ($intento !== null && $intento !== $fila['intento']) {
+            if (!$this->tablaDisponible('fc_timbrado_historial')) {
+                return $this->operacionArchivada($id,$intento,$fila);
+            }
             $fila = array_replace($fila, $this->historico($id, $intento));
         }
         return self::respuesta($fila);
@@ -48,11 +51,6 @@ final class _emision_timbrado_consulta
 
     private function historico(int $id, string $intento): array
     {
-        if (!$this->sql("SELECT 1 FROM information_schema.TABLES WHERE TABLE_SCHEMA=DATABASE()
-            AND TABLE_NAME='fc_timbrado_historial'", [])->fetchColumn()) {
-            throw new _cliente_error_api('Esta instalación solo permite consultar el intento vigente.',503,
-                'HISTORIAL_TIMBRADO_NO_DISPONIBLE');
-        }
         $fila = $this->sql("SELECT intento, estado AS estado_intento, uuid AS uuid_intento, codigo, fecha_alta AS fecha_update
             FROM fc_timbrado_historial
             WHERE factura_id = ? AND intento = ?
@@ -66,6 +64,43 @@ final class _emision_timbrado_consulta
             $fila += ['sellos' => 0, 'uuid_sello' => null, 'folio_fiscal' => null, 'etapa' => null];
         }
         return $fila;
+    }
+
+    private function tablaDisponible(string $tabla): bool
+    {
+        return (bool)$this->sql("SELECT 1 FROM information_schema.TABLES WHERE TABLE_SCHEMA=DATABASE()
+            AND TABLE_NAME=?",[$tabla])->fetchColumn();
+    }
+
+    /** Konsulta 3 conserva los intentos que genera la API aun si su guardia anterior no tiene una bitácora. */
+    private function operacionArchivada(int $id,string $intento,array $actual): array
+    {
+        if (!$this->tablaDisponible('fc_emision_operacion_api')) {
+            throw new _cliente_error_api('Esta instalación solo permite consultar el intento vigente.',503,
+                'HISTORIAL_TIMBRADO_NO_DISPONIBLE');
+        }
+        $operacion = self::identificador($id,$intento);
+        $json = $this->sql("SELECT respuesta FROM fc_emision_operacion_api WHERE factura_id=?
+            AND operacion='timbrado' AND JSON_UNQUOTE(JSON_EXTRACT(respuesta,'$.operacion_id'))=?
+            ORDER BY fecha_alta DESC,id DESC LIMIT 1",[$id,$operacion])->fetchColumn();
+        if ($json === false) {
+            throw new _cliente_error_api('El intento no dispone de historial persistido en esta instalación.',404,
+                'TIMBRADO_NO_ENCONTRADO');
+        }
+        $evento = json_decode($json,true,16,JSON_THROW_ON_ERROR);
+        $estado = $evento['estado'];
+        $uuid = self::uuid($evento['uuid'] ?? null);
+        $completo = $estado === 'TIMBRADO' && $uuid !== null && (int)$actual['sellos'] === 1
+            && $uuid === self::uuid($actual['folio_fiscal']) && $uuid === self::uuid($actual['uuid_sello']);
+        $terminalNegativo = in_array($estado,['RECHAZADO','ERROR'],true);
+        return [
+            'exito'=>true,'id'=>$id,'factura_id'=>$id,'operacion_id'=>$operacion,
+            'estado'=>$completo ? 'TIMBRADO' : ($terminalNegativo ? $estado : 'POR_VERIFICAR'),
+            'uuid'=>$completo ? $uuid : null,
+            'etapa'=>$completo ? $actual['etapa'] : ($evento['etapa'] ?? null),
+            'codigo'=>$evento['codigo'] ?? null,'fecha_actualizacion'=>$evento['fecha_actualizacion'] ?? null,
+            'origen_historial'=>'api',
+        ];
     }
 
     private static function respuesta(array $fila): array
