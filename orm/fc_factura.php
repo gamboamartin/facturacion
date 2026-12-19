@@ -51,10 +51,13 @@ class fc_factura extends _transacciones_fc
                                int $registro_id): array|stdClass
     {
         $guardia = new _timbrado_guardia($this->link);
+        $descarte = new _emision_descarte_api($this->link);
         try {
-            $resultado = $guardia->ejecutar($registro_id, function () use ($guardia, $modelo_documento, $modelo_etapa,
+            $descarte->exige_no_descartada($registro_id);
+            $resultado = $guardia->ejecutar($registro_id, function () use ($guardia, $descarte, $modelo_documento, $modelo_etapa,
                 $modelo_partida, $modelo_predial, $modelo_relacion, $modelo_relacionada, $modelo_retencion,
                 $modelo_sello, $modelo_traslado, $modelo_uuid_ext, $registro_id): array|stdClass {
+                $descarte->exige_no_descartada($registro_id);
                 $this->guardia_timbrado = $guardia;
                 $this->guardia_validacion = new _prefactura_validacion_guardia($this->link, _prefactura_acceso::usuario_sesion());
                 try {
@@ -84,6 +87,8 @@ class fc_factura extends _transacciones_fc
                 return $this->error->error(mensaje: 'Error: la factura ya ha sido timbrada', data: $resultado);
             }
             return $resultado;
+        } catch (_cliente_error_api $error) {
+            return $this->error->error(mensaje: $error->getMessage(), data: $registro_id);
         } catch (PDOException) {
             return $this->error->error(mensaje: 'No se pudo conservar el control del timbrado. Revise el estado del intento.', data: $registro_id);
         } catch (\RuntimeException $error) {
@@ -167,12 +172,53 @@ class fc_factura extends _transacciones_fc
         return $r_alta_bd;
     }
 
+    public function activa_bd(bool $reactiva = false, int $registro_id = -1): array|stdClass
+    {
+        $id = $registro_id > 0 ? $registro_id : $this->registro_id;
+        try {
+            return (new _emision_descarte_api($this->link))->protege_mutacion($id,
+                fn(): array|stdClass => parent::activa_bd($reactiva,$registro_id));
+        } catch (_cliente_error_api $error) {
+            return $this->error->error(mensaje: $error->getMessage(), data: $id);
+        }
+    }
+
+    public function activa_todo(): array
+    {
+        $descarte = new _emision_descarte_api($this->link);
+        if (!$this->aplica_transacciones_base || !$descarte->instalada()) {
+            return parent::activa_todo();
+        }
+        $descarte->activa_disponibles();
+        return ['mensaje'=>'Facturas disponibles activadas con éxito','sql'=>'UPDATE fc_factura'];
+    }
+
+    public function elimina_todo(): array
+    {
+        return $this->protege_baja_masiva(fn(): array => parent::elimina_todo());
+    }
+
+    public function elimina_full_childrens(): array
+    {
+        return $this->protege_baja_masiva(fn(): array => parent::elimina_full_childrens());
+    }
+
+    private function protege_baja_masiva(callable $baja): array
+    {
+        try {
+            return (new _emision_descarte_api($this->link))->protege_baja_masiva($baja);
+        } catch (_cliente_error_api $error) {
+            return $this->error->error(mensaje: $error->getMessage(),data: []);
+        }
+    }
+
     public function elimina_bd(int $id): array|stdClass
     {
         try {
-            return (new _prefactura_baja_factura($this->link))->ejecutar($id,
-                fn(): array|stdClass => $this->elimina_factura($id));
-        } catch (_prefactura_baja_bloqueada $error) {
+            return (new _emision_descarte_api($this->link))->protege_mutacion($id,
+                fn(): array|stdClass => (new _prefactura_baja_factura($this->link))->ejecutar($id,
+                    fn(): array|stdClass => $this->elimina_factura($id)));
+        } catch (_prefactura_baja_bloqueada|_cliente_error_api $error) {
             return $this->error->error(mensaje: $error->getMessage(), data: $id);
         }
     }
@@ -207,6 +253,17 @@ class fc_factura extends _transacciones_fc
 
     public function modifica_bd(array $registro, int $id, bool $reactiva = false,
                                 bool $verifica_permite_transaccion = true): array|stdClass
+    {
+        try {
+            return (new _emision_descarte_api($this->link))->protege_mutacion($id,
+                fn(): array|stdClass => $this->modifica_factura($registro,$id,$reactiva,$verifica_permite_transaccion));
+        } catch (_cliente_error_api $error) {
+            return $this->error->error(mensaje: $error->getMessage(), data: $id);
+        }
+    }
+
+    private function modifica_factura(array $registro, int $id, bool $reactiva,
+                                      bool $verifica_permite_transaccion): array|stdClass
     {
         if (array_intersect(['global_periodicidad', 'global_meses', 'global_anio'], array_keys($registro)) !== []) {
             $registro = (new _informacion_global())->normaliza_registro($registro);

@@ -18,6 +18,28 @@ namespace gamboamartin\facturacion\models {
         {
         }
 
+        public function alta_registro(array $registro): object
+        {
+            if (!$this->link->inTransaction()) {
+                throw new RuntimeException('La factura de prueba requiere transacción.');
+            }
+            $serie = $this->link->prepare('SELECT serie FROM fc_csd WHERE id=?');
+            $serie->execute([$registro['fc_csd_id']]);
+            $serie = $serie->fetchColumn();
+            $folio = $this->link->prepare('SELECT COUNT(*)+1 FROM fc_factura WHERE fc_csd_id=?');
+            $folio->execute([$registro['fc_csd_id']]);
+            $folio = $serie . '-' . str_pad((string)$folio->fetchColumn(),6,'0',STR_PAD_LEFT);
+            $q = $this->link->prepare("INSERT INTO fc_factura
+                (fc_csd_id,com_sucursal_id,cat_sat_moneda_id,serie,folio,folio_fiscal,fecha,etapa,status,es_plantilla,
+                cat_sat_forma_pago_id,cat_sat_metodo_pago_id,com_tipo_cambio_id,cat_sat_uso_cfdi_id,cat_sat_regimen_fiscal_id,
+                dp_calle_pertenece_id,exportacion,observaciones)
+                VALUES(?,?,?,?,?,'SIN UUID',?,'ALTA','activo','inactivo',?,?,?,?,?,?,?,?)");
+            $q->execute([$registro['fc_csd_id'],$registro['com_sucursal_id'],$registro['cat_sat_moneda_id'],$serie,$folio,$registro['fecha'],
+                $registro['cat_sat_forma_pago_id'],$registro['cat_sat_metodo_pago_id'],$registro['com_tipo_cambio_id'],
+                $registro['cat_sat_uso_cfdi_id'],1,1,$registro['exportacion'],$registro['observaciones'] ?? null]);
+            return (object)['registro_id'=>(int)$this->link->lastInsertId()];
+        }
+
         public function get_factura(...$argumentos): array
         {
             return ['id'=>$argumentos['registro_id'],'datos_fiscales'=>'prueba aislada'];

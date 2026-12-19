@@ -710,15 +710,17 @@
     {
       "id": "timbrado_modelo",
       "ejecutor": "ejecutar_phpunit.py",
-      "comprobaciones_esperadas": 7,
+      "comprobaciones_esperadas": 8,
       "fuentes": {
-        "orm/_timbrado_guardia.php": "cb1264da88015f8ef67fc6395c8dbbae53eba10be17326c98cd56c8c4c2833a9",
-        "orm/fc_factura.php": "ade6f612e41f684714c138ef7a8243b6796048027179a1f856699b3da9886066",
-        "orm/_transacciones_fc.php": "9a5d2ad82110d5d3dd888b544a2f5cdeb40aba34d09e6ecd3d62fd83c806fd27"
+        "orm/_timbrado_guardia.php": "945e23dd3d9fd3a453786c2287ac0c72c1cb2ad12c06ca4944f91ed9238dbc3d",
+        "orm/fc_factura.php": "319e438a79a3192cc9afb35902e76f2f00e979c9b2228c85b39092b31a72cef7",
+        "orm/_transacciones_fc.php": "1234310049a5dafe3221ea8646626825f50e21d0be6c609733fa086c410e7b95",
+        "orm/_emision_descarte_api.php": "fdb2ba0f017318f386641821b6d5c6d8c4314d52ea2b3722469c297b2aa8f71f"
       },
       "limites": "PDO, fiscal y sesión simulados; no emite timbres ni conecta a BD/servicios reales. La suite integral acredita SQL y bloqueos por separado.",
       "clase_phpunit": "timbrado_guardia/TimbradoModeloTest.php",
       "casos": [
+        "testModeloBloqueaTimbradoBajaFisicaYReactivacionDelDescarte",
         "testModeloConectaGuardiaYHooksAntesDePersistir",
         "testModeloConservaErrorLegacyYRespuestaParaRevision",
         "testModeloSinMigracionNoEntraAlTimbradoLegacy",
@@ -2164,9 +2166,9 @@
       "comprobaciones_esperadas": 7,
       "fuentes": {
         "controllers/_emision_http_api.php": "9a5635c52eb14e9c5b32b74b489778724e24fd7ff344a481067b53df7aeb1330",
-        "controllers/_sesion_http.php": "2e9f1f510fa5f97efb60f96b50caf50af7c22e8192fb54aead84b1266ea5f839",
-        "orm/_emision_borrador_api.php": "dd3c021dba253a08d5f802c9ce293935000e7bb52d169d541f5be7b09b7043d2",
-        "orm/_emision_resumen_api.php": "e970a09bf8c9ec5b0795c10f9ee84b7ff646d51c2ddcd53f6bb41495a73fa07e",
+        "controllers/_sesion_http.php": "853044ae0c7b06951913902c95df1895a6cc0069add7a4c684fb7492d6429c93",
+        "orm/_emision_borrador_api.php": "51cf7fecfad47aea0f91feef0655df7929cd2ce9a3f90dcc5d210b92b0b12873",
+        "orm/_emision_resumen_api.php": "f81880b666107e1b5c55ddbeb006c79342063e4ff4e0996c3f7c88ee0142be4e",
         "orm/_emision_cerrojo_api.php": "4e9ce90f522657edc5943dcee80cf5fd5eeb7c8624ef011d1bac3fb8f5edd004",
         "orm/_emision_timbrado_api.php": "47d2bd0e76a21e246f93271a38699271fcaa316f04fd369a044f38190c1a0513",
         "orm/_emision_aprobaciones_api.php": "5769172ce435ff4a24da2638bac48cea549e78fb5fdba5d421d85ab8f93f6764",
@@ -2207,10 +2209,11 @@
     {
       "id": "emision_partidas_api",
       "ejecutor": "ejecutar_phpunit.py",
-      "comprobaciones_esperadas": 7,
+      "comprobaciones_esperadas": 10,
       "fuentes": {
-        "orm/_emision_partidas_api.php": "6c6abc1953d410750b1b6cee0120b44909ce9dfc303b8378823937ce239423a2",
-        "orm/_producto_precio_calculo.php": "faca4a364f80fe1202c0470d3b4d7b23dfd1bc93c38d0dc1094f33d195f3fb16"
+        "orm/_emision_partidas_api.php": "9e94c51f473cc3a0350b55023c0c0685c20995d5d48bd4fb383faadb4e8977b0",
+        "orm/_producto_precio_calculo.php": "dc2510cde571ead51b5f40d7ee08599b6a1b6952fe30c47c84383767d43ac9be",
+        "orm/_emision_impuestos_partida.php": "db84c0b4c4d5157a5a7bbabcc1402914db96ab5db7d3361a6c7bfbc26503c7a4"
       },
       "limites": "La unidad usa PDO simulado. HTTP y MySQL ficticios se ejercitan en pruebas/emision_api/ejecutar.py. Sin operaciones fiscales.",
       "clase_phpunit": "emision_partidas_api/EmisionPartidasApiTest.php",
@@ -2221,7 +2224,10 @@
         "testRechazaDescuentoPorcentualMayorACien",
         "testEdicionConservaPrecioYReglasFiscalesDeLaPartida",
         "testSimulaRetiroDeUltimaPartidaConTotalesEnCero",
-        "testRecalculoNoAplicaCambiosDeUnaSimulacion"
+        "testRecalculoNoAplicaCambiosDeUnaSimulacion",
+        "testRecalculoAplicaSoloLaSeleccionConfirmadaDentroDeSuTransaccion",
+        "testRecalculoRechazaConfiguracionFiscalSinLlavesNativas",
+        "testRecalculoActualizaImpuestosMedianteLosModelosYConservaElPrecioAlmacenado"
       ]
     },
     {
@@ -2231,7 +2237,7 @@
       "fuentes": {
         "orm/_emision_seguimiento_api.php": "74bec1961a1b9fbd8459ff71614d14f2ce2fe2990876c6f28fe7d3f961f2f750",
         "orm/_emision_sustitucion.php": "e470113df18c20778b4f0df55c255fdecd2acf5d6014a6b47223b9abd6923362",
-        "orm/_emision_timbrado_consulta.php": "60cfea86eae9adccde33909a902dda493486bd721880f12284bdbbcc1d07a7dc",
+        "orm/_emision_timbrado_consulta.php": "8dfb7a534177e1d9239e46210a7cb00b74f00288308f22e147b86773260c213b",
         "orm/_emision_acuse_api.php": "6ad99e47d18e1fc0fd6638683636b8ffa1d314b45b45768aaa4a88437747d4ca"
       },
       "limites": "La unidad usa PDO simulado. HTTP y MySQL ficticios se ejercitan en pruebas/emision_api/ejecutar.py. Sin operaciones fiscales.",
@@ -2644,14 +2650,6 @@
       "limites": "PDF real sintético y equivalencia exacta de métricas; no BD/PAC."
     },
     {
-      "id": "emision_api",
-      "tipo": "http_mysql_aislados",
-      "ejecutor": "pruebas/emision_api/ejecutar.py",
-      "casos": 37,
-      "obligatoria": true,
-      "limites": "HTTP/MySQL aislados con dobles nativos y PAC simulado. Borradores, vinculación de relaciones, un timbre, estado incierto y contraste de la captura fiscal."
-    },
-    {
       "id": "emision_cancelacion_confirmada",
       "tipo": "http_mysql_pac_simulado",
       "ejecutor": "pruebas/emision_cancelacion_confirmada/ejecutar.py",
@@ -2664,6 +2662,21 @@
       "ejecutor": "pruebas/emision_instalacion/ejecutar.py",
       "obligatoria": true,
       "limites": "Instalación y validación de tabla de auditoría y permisos del grupo administrador en MySQL ficticio."
+    },
+    {
+      "id": "emision_api",
+      "tipo": "http_mysql_aislados",
+      "ejecutor": "pruebas/emision_api/ejecutar.py",
+      "casos": 57,
+      "obligatoria": true,
+      "limites": "HTTP/MySQL aislados, PAC simulado. Alta, duplicación, descarte, recálculo, timbrado, recuperación histórica y versión."
+    },
+    {
+      "id": "emision_descarte",
+      "tipo": "http_mysql_aislados",
+      "ejecutor": "pruebas/emision_descarte/ejecutar.py",
+      "obligatoria": true,
+      "limites": "Descarte, baja lógica, folio ocupado, reintento y exclusión de intento fiscal previo."
     }
   ]
 }

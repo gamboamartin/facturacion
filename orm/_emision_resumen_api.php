@@ -32,11 +32,12 @@ final class _emision_resumen_api
         $acciones['alta_cliente'] = $acl->permite($this->grupo,'com_cliente','alta_bd');
         $acciones['alta_producto'] = $acl->permite($this->grupo,'com_producto','alta_bd');
         $aclFiscal = ['timbrar'=>$acciones['timbrar'],'cancelar'=>$acciones['cancelar']];
-        $acciones['descartar_borrador'] = false;
+        $acciones['descartar_borrador'] = $this->permite('elimina_bd');
+        $acciones['recalcular'] = $acciones['editar_partida'];
         $auditoria = (bool)$this->sql("SELECT 1 FROM information_schema.TABLES WHERE TABLE_SCHEMA=DATABASE()
             AND TABLE_NAME='fc_emision_operacion_api' AND ENGINE='InnoDB'")->fetchColumn();
         foreach (['guardar_borrador','editar_borrador','agregar_partida','editar_partida','quitar_partida',
-            'agregar_relacion','quitar_relacion','timbrar','cancelar'] as $escritura) {
+            'agregar_relacion','quitar_relacion','timbrar','cancelar','descartar_borrador','recalcular'] as $escritura) {
             $acciones[$escritura] = $auditoria && $acciones[$escritura];
         }
         $acciones['historial_borrador'] = $auditoria && $this->permite('historial_emision_api');

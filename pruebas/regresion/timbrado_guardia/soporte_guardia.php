@@ -26,6 +26,7 @@ namespace Pruebas\TimbradoGuardia {
     {
         public array $facturas = [1 => ['id' => 1, 'fc_csd_id' => 7, 'folio_fiscal' => '']];
         public array $sellos = [];
+        public array $borradores_descartados = [];
         public array $intentos = [];
         public array $consultas = [];
         public array $liberados = [];
@@ -80,6 +81,17 @@ namespace Pruebas\TimbradoGuardia {
         public function ejecutar(string $sql, array $valores): array
         {
             $this->consultas[] = $sql;
+            if (str_starts_with($sql, 'SELECT 1 FROM fc_emision_operacion_api')) {
+                $encontrado = str_contains($sql,'factura_id=?')
+                    ? in_array($valores[0],$this->borradores_descartados,true) : $this->borradores_descartados !== [];
+                return [$encontrado ? [[1]] : [], 0];
+            }
+            if (str_starts_with($sql, 'SELECT 1 FROM information_schema.TABLES')) {
+                return [$valores === ['fc_emision_operacion_api'] && $this->borradores_descartados !== [] ? [[1]] : [],0];
+            }
+            if ($sql === 'SELECT id FROM fc_factura WHERE id=? FOR UPDATE') {
+                return [isset($this->facturas[$valores[0]]) ? [[$valores[0]]] : [],0];
+            }
             if ($sql === 'SELECT DATABASE()') { return [[['base' => 'qa_ficticia']], 0]; }
             if ($sql === 'SELECT @@SESSION.autocommit') { return [[[$this->auto]], 0]; }
             if (str_starts_with($sql, 'SELECT COUNT(*) FROM information_schema.TABLES')) return [[[str_contains($sql, "('fc_timbrado_intento','fc_timbrado_historial')") ? (int)$this->esquema+(int)$this->esquema_historial : $this->motores_excepcion]],0];

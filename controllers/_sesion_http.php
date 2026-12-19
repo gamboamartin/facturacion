@@ -279,18 +279,15 @@ final class _sesion_http
                 if (($ruta[2] ?? '') !== '' && $id === null) {
                     throw new _cliente_error_api('El identificador no es válido.', 400, 'ID_INVALIDO');
                 }
-                [$estado,$respuesta] = (new _emision_http_api($link,$grupo,$usuario))
-                    ->ejecuta($subrecurso,$id,($ruta[4] ?? '') === '' ? null : $ruta[4],$datos);
+                if ($subrecurso === 'recalcular' && ($datos['simular'] ?? true) === false) {
+                    $revalida = self::revalida_sesion($link,$token[1],$grupo,$usuario);
+                    [$estado,$respuesta] = self::escribe_emision($link,$grupo,$usuario,'POST',$subrecurso,$id,null,$datos,$revalida);
+                } else {
+                    [$estado,$respuesta] = (new _emision_http_api($link,$grupo,$usuario))
+                        ->ejecuta($subrecurso,$id,($ruta[4] ?? '') === '' ? null : $ruta[4],$datos);
+                }
             } elseif ($esCliente || $esProducto || $esFacturaAmpliada) {
-                $revalida = static function () use ($link, $token, $grupo, $usuario): void {
-                    $actual = self::sesion_bearer($link, $token[1]);
-                    if ($actual === null) {
-                        throw new _cliente_error_api(self::SESION_INVALIDA, 401, 'SESION_INVALIDA');
-                    }
-                    if ((int)$actual['adm_grupo_id'] !== $grupo || (int)$actual['adm_usuario_id'] !== $usuario) {
-                        throw new _cliente_error_api('El grupo del usuario cambió. Consulta de nuevo.', 403, 'GRUPO_MODIFICADO');
-                    }
-                };
+                $revalida = self::revalida_sesion($link,$token[1],$grupo,$usuario);
                 $entrada = $metodo === 'DELETE' ? [] : $datos;
                 [$estado,$respuesta] = match (true) {
                     $esProducto => (new _productos_http_api($link,$grupo,$usuario))
@@ -353,13 +350,38 @@ final class _sesion_http
         self::envia_json($estado,$respuesta);
     }
 
+    private static function revalida_sesion(PDO $link,string $token,int $grupo,int $usuario): \Closure
+    {
+        return static function () use ($link,$token,$grupo,$usuario): void {
+            $actual = self::sesion_bearer($link,$token);
+            if ($actual === null) {
+                throw new _cliente_error_api(self::SESION_INVALIDA,401,'SESION_INVALIDA');
+            }
+            if ((int)$actual['adm_grupo_id'] !== $grupo || (int)$actual['adm_usuario_id'] !== $usuario) {
+                throw new _cliente_error_api('El grupo del usuario cambió. Consulta de nuevo.',403,'GRUPO_MODIFICADO');
+            }
+        };
+    }
+
+    private static function escribe_emision(PDO $link,int $grupo,int $usuario,string $metodo,string $recurso,
+        ?int $id,?int $parte,array $datos,\Closure $sesion): array
+    {
+        return (new _emision_borrador_api($link,$grupo,$usuario))->escribe($metodo,$recurso,$id,$parte,$datos,
+            $_SERVER['HTTP_IDEMPOTENCY_KEY'] ?? null,$_SERVER['HTTP_IF_MATCH'] ?? null,
+            $_SERVER['HTTP_X_CORRELATION_ID'] ?? null,$sesion);
+    }
+
     private static function factura_ampliada(PDO $link, int $grupo, int $usuario, string $metodo,
         ?int $id, string $recurso, ?int $parte, array $datos, \Closure $sesion): array
     {
         if ($metodo !== 'GET' && in_array($recurso, ['', 'partidas', 'relaciones', 'duplicar'], true)) {
-            return (new _emision_borrador_api($link,$grupo,$usuario))->escribe($metodo,$recurso,$id,$parte,$datos,
-                $_SERVER['HTTP_IDEMPOTENCY_KEY'] ?? null,$_SERVER['HTTP_IF_MATCH'] ?? null,
-                $_SERVER['HTTP_X_CORRELATION_ID'] ?? null,$sesion);
+            if ($metodo === 'DELETE' && $recurso === '') {
+                if (($_SERVER['HTTP_X_CONFIRMAR_DESCARTE'] ?? '') !== '1') {
+                    throw new _cliente_error_api('Confirma el descarte del borrador.',428,'CONFIRMACION_REQUERIDA');
+                }
+                $datos = ['confirmar'=>true];
+            }
+            return self::escribe_emision($link,$grupo,$usuario,$metodo,$recurso,$id,$parte,$datos,$sesion);
         }
         $servicio = new _cfdi_operaciones_api($link,$grupo,$usuario,_tipo_cfdi_api::Factura);
         if ($recurso === 'timbrados') {
@@ -384,7 +406,7 @@ final class _sesion_http
         _cfdi_operaciones_api $servicio): array
     {
         if ($id === null) {
-            return $servicio->documento('GET',null,$datos);
+            return $servicio->documento('GET',null,$datos,true);
         }
         if (!(new _permiso_accion_api($link))->permite($grupo,'fc_factura','lista')) {
             throw new _cliente_error_api('Sin permiso para consultar la factura.',403,'SIN_PERMISO');
