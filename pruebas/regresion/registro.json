@@ -2157,6 +2157,96 @@
         "testFormatoJsonCargaLasDosVariantesDeLaMismaFamilia",
         "testConfiguracionInvalidaSeRechazaSinCargarFuentes"
       ]
+    },
+    {
+      "id": "emision_contrato",
+      "ejecutor": "ejecutar_phpunit.py",
+      "comprobaciones_esperadas": 4,
+      "fuentes": {
+        "controllers/_emision_http_api.php": "0b96d129f32614d1bbb7d26abf4e0841033161378c098b0b6136731864624023",
+        "controllers/_sesion_http.php": "0269c833a163d9539b55a108ccaa72cd32ec1cdf5a4bfde3c2c4c1c32db7eb8d",
+        "orm/_emision_borrador_api.php": "46ce97e08541e9d8dcb23343fc83cfed9c8458a4746e7a3789f1b8d96fe2c551",
+        "orm/_emision_resumen_api.php": "529f612d5c33465c73d0aae6714e0f15d3e8a59caf7a2efca8d5f027eece84a3",
+        "orm/_emision_cerrojo_api.php": "4e9ce90f522657edc5943dcee80cf5fd5eeb7c8624ef011d1bac3fb8f5edd004"
+      },
+      "limites": "La unidad usa PDO simulado. HTTP y MySQL ficticios se ejercitan en pruebas/emision_api/ejecutar.py. Sin operaciones fiscales.",
+      "clase_phpunit": "emision_contrato/EmisionContratoTest.php",
+      "casos": [
+        "testDistingueConsultaDeEnvioDelTimbreYCancelacion",
+        "testRutasNuevasConservanColeccionYVariables",
+        "testIdempotenciaUsaHuellaYRechazaClaveAusente",
+        "testVersionObligatoriaSeLeeDeUnEtagFuerte"
+      ]
+    },
+    {
+      "id": "emision_encabezado_api",
+      "ejecutor": "ejecutar_phpunit.py",
+      "comprobaciones_esperadas": 7,
+      "fuentes": {
+        "orm/_emision_catalogos_api.php": "e7f056333fe600e37ce2b583e46a737ccbaab6fdafd92f2d84bdd9037bd61118",
+        "orm/_emision_encabezado_api.php": "040290ae7bf3c080cfaba3e8909f5dd3d1da0100aa705ac45df00eeba6948afb"
+      },
+      "limites": "La unidad usa PDO simulado. HTTP y MySQL ficticios se ejercitan en pruebas/emision_api/ejecutar.py. Sin operaciones fiscales.",
+      "clase_phpunit": "emision_encabezado_api/EmisionEncabezadoApiTest.php",
+      "casos": [
+        "testCapturaInicialEnumeraLosSieteCamposSinConsumirFolio",
+        "testIdentificaFechaImposibleIdInvalidoYCampoAjeno",
+        "testDeniegaLaValidacionSinPermisoDeAlta",
+        "testEncabezadoDistingueElRegimenDelEmisorYElDelReceptor",
+        "testRechazaSucursalAjenaAlClienteYTipoDeCambioDeOtraMoneda",
+        "testConfiguracionSinEmisorComunicaElBloqueoYNoReservaFolio",
+        "testCatalogoFiltraYPaginaClavesDeExportacion"
+      ]
+    },
+    {
+      "id": "emision_partidas_api",
+      "ejecutor": "ejecutar_phpunit.py",
+      "comprobaciones_esperadas": 7,
+      "fuentes": {
+        "orm/_emision_partidas_api.php": "6c6abc1953d410750b1b6cee0120b44909ce9dfc303b8378823937ce239423a2",
+        "orm/_producto_precio_calculo.php": "faca4a364f80fe1202c0470d3b4d7b23dfd1bc93c38d0dc1094f33d195f3fb16"
+      },
+      "limites": "La unidad usa PDO simulado. HTTP y MySQL ficticios se ejercitan en pruebas/emision_api/ejecutar.py. Sin operaciones fiscales.",
+      "clase_phpunit": "emision_partidas_api/EmisionPartidasApiTest.php",
+      "casos": [
+        "testCotizaPartidaConMotorYProyectaImportesSinEscribir",
+        "testDeniegaPrecioManualAlGrupoSinSuAccion",
+        "testMotivoYActorQuedanEnLaAuditoriaDelPrecioYElDescuento",
+        "testRechazaDescuentoPorcentualMayorACien",
+        "testEdicionConservaPrecioYReglasFiscalesDeLaPartida",
+        "testSimulaRetiroDeUltimaPartidaConTotalesEnCero",
+        "testRecalculoNoAplicaCambiosDeUnaSimulacion"
+      ]
+    },
+    {
+      "id": "emision_seguimiento",
+      "ejecutor": "ejecutar_phpunit.py",
+      "comprobaciones_esperadas": 15,
+      "fuentes": {
+        "orm/_emision_seguimiento_api.php": "74bec1961a1b9fbd8459ff71614d14f2ce2fe2990876c6f28fe7d3f961f2f750",
+        "orm/_emision_sustitucion.php": "e470113df18c20778b4f0df55c255fdecd2acf5d6014a6b47223b9abd6923362",
+        "orm/_emision_timbrado_consulta.php": "60cfea86eae9adccde33909a902dda493486bd721880f12284bdbbcc1d07a7dc",
+        "orm/_emision_acuse_api.php": "6ad99e47d18e1fc0fd6638683636b8ffa1d314b45b45768aaa4a88437747d4ca"
+      },
+      "limites": "La unidad usa PDO simulado. HTTP y MySQL ficticios se ejercitan en pruebas/emision_api/ejecutar.py. Sin operaciones fiscales.",
+      "clase_phpunit": "emision_seguimiento/EmisionSeguimientoApiTest.php",
+      "casos": [
+        "testMapeaLosEstadosDurablesSinAtribuirUuid with data set \"donde no hay intento\"",
+        "testMapeaLosEstadosDurablesSinAtribuirUuid with data set \"preparación\"",
+        "testMapeaLosEstadosDurablesSinAtribuirUuid with data set \"falló antes del PAC\"",
+        "testMapeaLosEstadosDurablesSinAtribuirUuid with data set \"salió al PAC\"",
+        "testMapeaLosEstadosDurablesSinAtribuirUuid with data set \"aceptación con persistencia pendiente\"",
+        "testMapeaLosEstadosDurablesSinAtribuirUuid with data set \"requiere revisión\"",
+        "testMapeaLosEstadosDurablesSinAtribuirUuid with data set \"rechazo fiscal inequívoco\"",
+        "testSoloConfirmaUuidCuandoLoAcreditanLaFacturaYElSello",
+        "testUnIntentoHistoricoRechazadoNoTomaElUuidDeOtroIntento",
+        "testRequiereGrupoAutorizadoAntesDeConsultarLaFactura",
+        "testPrevalidaSustitucionSinEnviarYRequiereConfirmacionIndependiente",
+        "testPrevalidaOperacionPendienteSinAutorizarOtraCancelacion",
+        "testElHistorialPermiteRecuperarLaOperacionPendienteConPaginacion",
+        "testElAcuseConUuidIncorrectoNoSeExpone",
+        "testElAcuseValidoConservaLosBytesDelXml"
+      ]
     }
   ],
   "suites_complementarias": [
@@ -2546,6 +2636,14 @@
       "obligatoria": true,
       "casos": 3,
       "limites": "PDF real sintético y equivalencia exacta de métricas; no BD/PAC."
+    },
+    {
+      "id": "emision_api",
+      "tipo": "http_mysql_aislados",
+      "ejecutor": "pruebas/emision_api/ejecutar.py",
+      "casos": 27,
+      "obligatoria": true,
+      "limites": "HTTP con Bearer, ACL, catálogo, detalle, recuperación de intento y escritura de relación con doble de ORM. Sin PAC ni SMTP."
     }
   ]
 }
