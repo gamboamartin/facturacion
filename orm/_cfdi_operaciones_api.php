@@ -102,9 +102,19 @@ final class _cfdi_operaciones_api
         }
         return $this->transaccion(function () use ($id,$metodo,$partida_id,$r,$tabla,$fk): array {
             $this->borrador($id);
-            if ($partida_id !== null && !$this->sql("SELECT id FROM $tabla WHERE id=? AND $fk=? FOR UPDATE",
-                [$partida_id,$id])->fetchColumn()) {
-                throw new DomainException('Partida no encontrada en el documento', 404);
+            $producto_anterior = null;
+            if ($partida_id !== null) {
+                $actual = $this->sql("SELECT com_producto_id FROM $tabla WHERE id=? AND $fk=? FOR UPDATE",
+                    [$partida_id,$id])->fetch(PDO::FETCH_ASSOC);
+                if (!$actual) {
+                    throw new DomainException('Partida no encontrada en el documento', 404);
+                }
+                $producto_anterior = (int)$actual['com_producto_id'];
+            }
+            if (isset($r['com_producto_id']) && (int)$r['com_producto_id'] !== $producto_anterior
+                && !$this->sql("SELECT id FROM com_producto WHERE id=? AND status='activo' FOR UPDATE",
+                    [$r['com_producto_id']])->fetchColumn()) {
+                throw new DomainException('El producto no está disponible para una nueva partida', 422);
             }
             $modelo = $this->modelo($tabla);
             $resultado = match ($metodo) {

@@ -1,0 +1,5 @@
+{
+  "id": "productos_api",
+  "peticiones_esperadas": 65,
+  "limites": "HTTP y MySQL aislados. Las pruebas de estado y eliminación doblan la frontera ORM. Hay suites separadas para el modelo nativo de precios."
+}
