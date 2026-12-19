@@ -14,7 +14,9 @@ final class RecursosFacturacionApiConfiguracion
         'elimina_relacion_api','timbra_xml','cancela_bd','verifica_cancelacion','descarga_xml','genera_pdf','envia_cfdi',
     ];
 
-    public static function ejecutar(PDO $db, bool $aplica, ?string $diario): array
+    private const ACCIONES_EMISION = ['precio_manual_api', 'descuento_partida_api', 'historial_emision_api'];
+
+    public static function ejecutar(PDO $db, bool $aplica, ?string $diario, bool $soloEmision = false): array
     {
         $d = ['acciones'=>[],'permisos'=>[],'etapas'=>[]];
         $db->beginTransaction();
@@ -23,7 +25,7 @@ final class RecursosFacturacionApiConfiguracion
                 JOIN adm_grupo g ON g.id=u.adm_grupo_id AND g.root='activo' AND g.status='activo'
                 WHERE u.user='admin' AND u.status='activo' AND g.descripcion='Administrador Sistema' FOR UPDATE",[]);
             if (!$admin) throw new RuntimeException('El usuario admin activo del grupo Administrador Sistema es obligatorio');
-            $alcance = [
+            $alcance = $soloEmision ? ['fc_factura' => self::ACCIONES_EMISION] : [
                 'com_cliente'=>['lista','alta_bd','modifica_bd','elimina_bd'],
                 'com_producto'=>['lista','alta_bd','modifica_bd','elimina_bd'],
                 'fc_pago_pago'=>['lista','alta_bd','modifica_bd','elimina_bd'],
@@ -40,7 +42,8 @@ final class RecursosFacturacionApiConfiguracion
                 }
             }
 
-            foreach (['fc_nota_credito','fc_complemento_pago'] as $s) {
+            $seccionesEtapas = $soloEmision ? [] : ['fc_nota_credito', 'fc_complemento_pago'];
+            foreach ($seccionesEtapas as $s) {
                 $seccion = self::fila($db,'SELECT id FROM adm_seccion WHERE descripcion=?',[$s]);
                 $alta = self::etapa($db,(int)$seccion['id'],'alta_bd','ALTA');
                 if (!$alta) throw new RuntimeException('Falta la etapa ALTA de ' . $s);

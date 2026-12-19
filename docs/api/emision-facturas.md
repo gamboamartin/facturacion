@@ -16,8 +16,9 @@ Para las rutas preexistentes de factura se selecciona el contrato ampliado con `
 | `GET /facturas/{id}/resumen` | `lista`; `relaciones` para consultar las relacionadas | Cabecera, receptor, partidas paginadas, totales, aprobación y versión |
 | `POST /facturas/{id}/partidas/validar` | `lista` y acción de partida correspondiente | Partida proyectada y totales simulados |
 | `POST /facturas/{id}/recalcular` | Consulta y modificación de partidas | Diferencias en simulación |
-| `GET /facturas/{id}/aprobacion` | `lista` y el acceso que corresponda en el proceso nativo | Estado vigente de la revisión |
-| `POST /facturas/{id}/prevalidar` | `lista`, `timbra_xml` | Diagnóstico preliminar sin referencia para emitir |
+| `GET /facturas/{id}/aprobacion`, `POST /facturas/{id}/aprobaciones` y `GET /facturas/{id}/aprobaciones/{id_solicitud}` | `lista` y el acceso que corresponda en el proceso nativo | Estado, envío y decisión cuando la instalación tiene el módulo |
+| `POST /facturas/{id}/duplicar` con encabezado de contrato | `lista`, `alta_bd`, `alta_partida_bd`; relación 04 según permisos de relaciones | Borrador con folio nuevo y recálculo de precios desde el catálogo, con relación opcional al original |
+| `POST /facturas/{id}/prevalidar` | `lista`, `timbra_xml` | Revisión fiscal de solo lectura, ETag y referencia vinculada al actor y al CFDI efectivo |
 | `GET /facturas/{id}/timbrados` con el encabezado de selección; `GET /timbrados/{operacion_id}` | `lista` | Estado acreditado por el intento y sello locales |
 | `POST /facturas/{id}/cancelaciones/validar` y `POST /facturas/{id}/sustituciones/validar` | `lista`, `cancela_bd` | Motivos, dependencias, sustituto y bloqueos, sin envío |
 | `GET /facturas/{id}/cancelaciones` y `GET /cancelaciones/{operacion_id}/acuse` | `lista`, `verifica_cancelacion` | Solicitudes locales y acuse XML cuando existe y coincide con el UUID |
@@ -73,10 +74,39 @@ Las partidas reutilizan el cálculo de precio, impuestos y descuento. El precio 
 
 El identificador de timbrado sigue el formato `TIM-{factura_id}-{intento_nativo}`. Un envío guardado sin respuesta alcanza `ENVIADO` o `POR_VERIFICAR`. Solo se informa `TIMBRADO` cuando el UUID local y el sello vinculado acreditan el resultado. El acuse se entrega en `application/xml`. Solo se entrega el acuse cuyo UUID corresponde al de la solicitud.
 
+## Confirmación de timbrado y cancelación
+
+Selecciona el contrato nuevo con `X-Contrato-Emision: 1`. Ambas confirmaciones exigen el `ETag` de su validación y una `Idempotency-Key` propia. Son operaciones distintas con referencias distintas.
+
+```bash
+curl -sS "$BASE/api/v1/facturas/123/timbrados" \
+  -H 'Authorization: Bearer SESION_FICTICIA' -H 'X-Contrato-Emision: 1' \
+  -H 'Content-Type: application/json' -H 'Idempotency-Key: timbre-prueba-123' \
+  -H "If-Match: $ETAG_DE_PREVALIDAR" \
+  --data "{\"referencia_revision\":\"$REFERENCIA_REVISION\"}"
+```
+
+La prevalidación acepta `{}` o un objeto con `version`. El envío aplica la política de aprobación nativa y vuelve a comprobar los valores usados para construir el CFDI antes de solicitar al PAC. Consulta `GET /timbrados/{operacion_id}` para recuperar intentos pendientes. Una clave repetida recupera la operación nativa vinculada.
+
+La prevalidación de cancelación acepta motivo, UUID y UUID de sustitución. Si `listo_para_solicitar` es verdadero, devuelve `version`, `referencia_confirmacion` e interfaz. Para solicitarla envía los mismos datos con `version: "v1"`, `confirmar: true` y la referencia de confirmación. El ETag va en `If-Match`. Los reintentos idénticos recuperan el mismo folio de cancelación y sus estados. El seguimiento y el acuse quedan vinculados con ese folio.
+
+```json
+{
+  "motivo": "02",
+  "uuid": "00000000-0000-4000-8000-000000000001",
+  "uuid_sustitucion": null,
+  "version": "v1",
+  "confirmar": true,
+  "referencia_confirmacion": "REFERENCIA_DE_LA_PREVALIDACION"
+}
+```
+
+Para enviar a aprobación usa `{"operacion":"enviar","revision_prefactura":1,"motivo":"Corrección ficticia"}`. Para una decisión, envía la operación `aprobar` o `devolver` con `solicitud_id`, `revision`, `etapa` y `observaciones`. El motor nativo comprueba el vínculo de la solicitud con la factura, las etapas, la separación de funciones y las evidencias. La instalación debe tener los servicios y la configuración del módulo.
+
 ## Estado de entrega y preparación de despliegue
 
-La revisión es candidata para laboratorio. El nuevo contrato fiscal mantiene bloqueados el timbrado confirmado y la solicitud de cancelación. Quedan por completar la validación fiscal con referencia de revisión, la aprobación operativa vía API, el recálculo aplicado, la duplicación y el descarte con conservación de folio, y la conciliación contra un PAC de pruebas. La vista previa PDF se informa como indisponible. La auditoría nueva cubre las escrituras confirmadas de borrador por API. El historial de cancelación y la recuperación de intentos usan sus registros nativos.
+La revisión habilita las confirmaciones en laboratorio con PAC simulado. Quedan por completar y acreditar la aceptación integral, el recálculo aplicado y el descarte con conservación de folio. La vista previa PDF se informa como indisponible. La auditoría incluye escrituras de borrador y claves de confirmación. En Konsulta 3, el historial de intentos anteriores y el módulo de aprobación dependen de su instalación real.
 
-Para preparar un entorno aislado, aplicar `tools/migrations/sql/fc_emision_operacion_api.sql` y verificar el esquema existente de precios, timbrado y cancelación. Registrar las acciones API nuevas bajo `fc_factura`; administrar sus asignaciones mediante acción por grupo. Cada instalación debe comprobar con datos ficticios el comportamiento del esquema y de sus dependencias instaladas. La regresión incluye `python3 pruebas/regresion/ejecutar_phpunit.py` y la integración HTTP aislada `python3 pruebas/emision_api/ejecutar.py`. Antes de desplegar, verificar la batería completa registrada y los casos de aceptación fiscal del documento de requisitos.
+Para preparar un entorno aislado, planificar y aplicar `tools/migrations/emision_facturas_api.php` con el esquema de destino y un diario privado. Verificar el esquema existente de precios, timbrado y cancelación. En el laboratorio usar solo servicios simulados. Registrar las acciones API nuevas bajo `fc_factura`; administrar sus asignaciones mediante acción por grupo. Cada instalación debe comprobar con datos ficticios el comportamiento del esquema y de sus dependencias instaladas. La regresión incluye `python3 pruebas/regresion/ejecutar_phpunit.py` y la integración HTTP aislada `python3 pruebas/emision_api/ejecutar.py`. Antes de desplegar, verificar la batería completa registrada y los casos de aceptación fiscal del documento de requisitos.
 
 La reversión debe restaurar la revisión previa de la interfaz conservando las filas de `fc_emision_operacion_api` para trazabilidad. Konsulta 3 usa su propia rama, proyección y configuración. El cambio carece de dependencias nuevas de Composer y de archivos visuales.

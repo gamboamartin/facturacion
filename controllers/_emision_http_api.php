@@ -4,6 +4,9 @@ declare(strict_types=1);
 namespace gamboamartin\facturacion\controllers;
 
 use gamboamartin\facturacion\models\_emision_catalogos_api;
+use gamboamartin\facturacion\models\_cliente_lectura_api;
+use gamboamartin\facturacion\models\_emision_aprobaciones_api;
+use gamboamartin\facturacion\models\_emision_cancelacion_confirmacion_api;
 use gamboamartin\facturacion\models\_emision_encabezado_api;
 use gamboamartin\facturacion\models\_emision_partidas_api;
 use gamboamartin\facturacion\models\_emision_resumen_api;
@@ -23,6 +26,9 @@ final class _emision_http_api
         }
         if (preg_match('#\A/api/v1/clientes/([1-9][0-9]*)/(sucursales|datos-facturacion)\z#D', $ruta, $m)) {
             return [$m[2], $m[1], null];
+        }
+        if (preg_match('#\A/api/v1/facturas/([1-9][0-9]*)/aprobaciones(?:/([1-9][0-9]*))?\z#D', $ruta, $m)) {
+            return isset($m[2]) ? ['aprobacion-operacion',$m[1],$m[2]] : ['aprobaciones',$m[1],null];
         }
         if (preg_match('#\A/api/v1/facturas/([1-9][0-9]*)/(resumen|prevalidar|aprobacion|vista-previa|recalcular|partidas/validar|cancelaciones/validar|sustituciones/validar|historial|cancelaciones|timbrados)\z#D', $ruta, $m)) {
             if (($m[2] === 'cancelaciones' && $metodo !== 'GET')
@@ -44,7 +50,7 @@ final class _emision_http_api
     {
         return match ($recurso) {
             'validar', 'prevalidar', 'recalcular', 'partidas/validar', 'cancelaciones/validar',
-            'sustituciones/validar' => 'POST',
+            'sustituciones/validar', 'aprobaciones' => 'POST',
             default => 'GET',
         };
     }
@@ -66,14 +72,24 @@ final class _emision_http_api
         }
         if (in_array($recurso, ['timbrados','intento','cancelaciones','cancelaciones/validar','sustituciones/validar','acuse'], true)) {
             $seguimiento = new _emision_seguimiento_api($this->link, $this->grupo);
+            if ($recurso === 'cancelaciones/validar') {
+                [$estado,$respuesta] = $seguimiento->prevalida_cancelacion($id,$datos);
+                return [$estado,(new _emision_cancelacion_confirmacion_api($this->link))
+                    ->prepara($id,$respuesta,$this->usuario,$this->grupo,
+                        parse_url((string)((new \config\generales())->url_base ?? ''),PHP_URL_HOST) ?: null)];
+            }
             return match ($recurso) {
                 'timbrados' => $seguimiento->consulta_timbre($id),
                 'intento' => $seguimiento->consulta_operacion_timbre($parte),
                 'cancelaciones' => $seguimiento->cancelaciones($id, $datos),
-                'cancelaciones/validar' => $seguimiento->prevalida_cancelacion($id, $datos),
                 'sustituciones/validar' => $seguimiento->valida_sustitucion($id, $datos),
                 'acuse' => $seguimiento->acuse($parte),
             };
+        }
+        if (in_array($recurso,['aprobaciones','aprobacion-operacion'],true)) {
+            $aprobaciones = new _emision_aprobaciones_api($this->link,$this->grupo,$this->usuario);
+            return [200,$recurso === 'aprobaciones' ? $aprobaciones->ejecuta($id,$datos)
+                : $aprobaciones->operacion($id,_cliente_lectura_api::id($parte),$datos)];
         }
         $resumen = new _emision_resumen_api($this->link, $this->grupo, $this->usuario);
         $partidas = new _emision_partidas_api($this->link, $this->grupo, $this->usuario);

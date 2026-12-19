@@ -23,6 +23,12 @@ namespace config {
     {
         public bool $aplica_seguridad = true;
         public string $url_base = 'https://clientes.example.test/';
+        public string $path_base;
+
+        public function __construct()
+        {
+            $this->path_base = sys_get_temp_dir();
+        }
     }
 }
 
