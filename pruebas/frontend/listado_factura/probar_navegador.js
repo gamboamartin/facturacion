@@ -223,7 +223,14 @@ async function menu(f,index=0){await f.page.locator('tbody [data-fc-list-actions
      const edit=f.page.locator('tbody a[data-fc-action=modifica]').first();assert.equal(new URL(await edit.getAttribute('href'),initialUrl).searchParams.get('seccion'),section);
      assert.equal(await f.page.locator('tbody .fc-list-row-actions').count(),9);assert.equal(await f.page.locator('tbody .dropdown-toggle').count(),0);
      await menu(f);assert.match(await f.page.locator('#fc-list-actions-title').innerText(),section==='fc_nota_credito'?/Nota de crédito/:/Complemento de pago/);
-     assert.equal(await f.page.locator('#fc-list-actions-dialog a[data-fc-action]').count(),14);await f.page.keyboard.press('Escape');
+     assert.equal(await f.page.locator('#fc-list-actions-dialog a[data-fc-action]').count(),14);
+     await f.page.evaluate(()=>{
+      const dialogo=document.querySelector('#fc-list-actions-dialog');
+      dialogo.dataset.qaCierre='0';
+      dialogo.addEventListener('close',()=>{dialogo.dataset.qaCierre='1';},{once:true});
+     });
+     await f.page.keyboard.press('Escape');
+     await f.page.waitForFunction(()=>document.querySelector('#fc-list-actions-dialog').dataset.qaCierre==='1'&&document.activeElement?.matches('[data-fc-list-actions]'));
      await f.page.locator('#folio').fill('A-000001');await f.page.locator('#folio').press('Enter');await f.page.waitForFunction(()=>$('.datatable').DataTable().ajax.json()?.recordsFiltered===1);
      assert.equal(await f.page.evaluate(section=>$('.datatable').DataTable().ajax.params().filtros_avanzados.filtro[section+'.folio'],section),'A-000001');
      await f.page.locator('#limpiar').click();await f.page.waitForFunction(()=>$('.datatable').DataTable().ajax.json()?.recordsFiltered===24);

@@ -140,7 +140,7 @@ def prueba(origen, sql):
     print(f'PASS_CLIENTES_API {verificadas} peticiones, 5002 clientes sintéticos al cierre')
 
 
-def main():
+def main(base=BASE, casos=prueba, migraciones=('com_cliente_operacion_api.sql',)):
     if not __debug__:
         raise RuntimeError('Este ejecutor requiere aserciones de Python.')
     with tempfile.TemporaryDirectory(prefix='clientes-api-qa-') as temporal:
@@ -162,13 +162,14 @@ def main():
             php = None
             try:
                 LAB['espera'](db, lambda: subprocess.run([*admin,'ping'], capture_output=True).returncode == 0)
-                esquema = '\n'.join(p.read_text() for p in (BUSQUEDA/'fixture.sql', BASE/'fixture.sql',
-                    RAIZ/'tools/migrations/sql/com_cliente_operacion_api.sql'))
+                archivos_sql = [BUSQUEDA/'fixture.sql', base/'fixture.sql']
+                archivos_sql.extend(RAIZ/'tools/migrations/sql'/nombre for nombre in migraciones)
+                esquema = '\n'.join(p.read_text() for p in archivos_sql)
                 subprocess.run(mysql, input=esquema, text=True, check=True, timeout=15)
                 php = subprocess.Popen(
                     ['php','-d',f'sys_temp_dir={carpeta}','-d','allow_url_fopen=0',
                      '-d','disable_functions=mail,curl_exec,fsockopen,stream_socket_client',
-                     '-S',f'127.0.0.1:{http_port}',str(BASE/'router.php')],
+                     '-S',f'127.0.0.1:{http_port}',str(base/'router.php')],
                     env={**os.environ,'CLIENTES_QA_MYSQL_PORT':str(db_port),'PHP_CLI_SERVER_WORKERS':'2'},
                     stdout=php_log,stderr=php_log,start_new_session=True)
 
@@ -184,7 +185,7 @@ def main():
                                                    text=True, timeout=10).strip()
 
                 LAB['espera'](php, disponible)
-                prueba(f'http://127.0.0.1:{http_port}',sql)
+                casos(f'http://127.0.0.1:{http_port}',sql)
             except Exception:
                 php_log.seek(0)
                 print(php_log.read()[-2200:])

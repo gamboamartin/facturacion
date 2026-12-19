@@ -2161,6 +2161,14 @@
   ],
   "suites_complementarias": [
     {
+      "id": "productos_http_api",
+      "tipo": "integracion_http_mysql_efimero",
+      "registro": "pruebas/productos_api/registro.json",
+      "ejecutor": "pruebas/productos_api/ejecutar.py",
+      "obligatoria_antes_commit": true,
+      "casos": 65
+    },
+    {
       "id": "clientes_http_api",
       "tipo": "integracion_http_mysql_efimero",
       "registro": "pruebas/clientes_api/registro.json",

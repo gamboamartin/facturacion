@@ -58,7 +58,14 @@ final class _sesion_http
             }
             self::envia_json(404, ['exito'=>false,'codigo'=>'RECURSO_NO_ENCONTRADO','mensaje'=>'Recurso de clientes no encontrado']);
         }
-        if (preg_match('#\A/api/v1/(facturas|notas-credito|complementos-pago|productos)'
+        if ($ruta === '/api/v1/productos' || str_starts_with($ruta, '/api/v1/productos/')) {
+            $producto = _productos_http_api::ruta($ruta);
+            if ($producto !== null) {
+                self::recursos_v1([$ruta, 'productos', ...$producto]);
+            }
+            self::envia_json(404, ['exito'=>false,'codigo'=>'RECURSO_NO_ENCONTRADO','mensaje'=>'Recurso de productos no encontrado']);
+        }
+        if (preg_match('#\A/api/v1/(facturas|notas-credito|complementos-pago)'
             . '(?:/([1-9][0-9]*)(?:/(partidas|relaciones|pagos|timbrados|xml|pdf|correos)(?:/([1-9][0-9]*))?)?)?\z#',
             $ruta, $partes) === 1) {
             self::recursos_v1($partes);
@@ -71,6 +78,11 @@ final class _sesion_http
 
         if (str_starts_with($ruta, '/api/v1/')) {
             self::envia_json(404, ['exito'=>false,'mensaje'=>'Recurso de API no encontrado']);
+        }
+
+        if (($_GET['seccion'] ?? null) === 'com_producto' && in_array($_GET['accion'] ?? null,
+            [_productos_http_api::ACCION_ESTADO, _productos_http_api::ACCION_HISTORIAL], true)) {
+            self::envia_json(404, ['exito'=>false,'codigo'=>'RECURSO_NO_ENCONTRADO','mensaje'=>'Recurso no encontrado']);
         }
 
         // La sesión de integración solo se recibe en cabecera para evitar que viaje en URLs.
@@ -107,6 +119,9 @@ final class _sesion_http
             $accion = strtolower(trim($_GET['accion']));
             if (in_array($seccion, ['com_cliente', 'com_email_cte'], true) && $accion === 'elimina_bd') {
                 self::responde(403, 'La eliminación de clientes y correos con Bearer se integra desde el servicio v1');
+            }
+            if ($seccion === 'com_producto' && $accion === 'elimina_bd') {
+                self::responde(403, 'La eliminación de productos con Bearer se integra desde el servicio v1');
             }
         }
         ini_set('session.use_cookies', '0');
@@ -165,13 +180,15 @@ final class _sesion_http
     {
         $error = ['exito' => false];
         $esCliente = $ruta[1] === 'clientes';
-        if ($esCliente) $error['codigo'] = 'HTTPS_REQUERIDO';
+        $esProducto = $ruta[1] === 'productos';
+        $esCatalogo = $esCliente || $esProducto;
+        if ($esCatalogo) $error['codigo'] = 'HTTPS_REQUERIDO';
         if (!self::es_https()) {
             self::envia_json(403, $error + ['mensaje' => 'Se requiere HTTPS']);
         }
         if (array_key_exists('session_id', $_GET) || !preg_match('/\A(?i:Bearer) (' . self::TOKEN . ')\z/',
             $_SERVER['HTTP_AUTHORIZATION'] ?? '', $token)) {
-            if ($esCliente) $error['codigo'] = 'SESION_INVALIDA';
+            if ($esCatalogo) $error['codigo'] = 'SESION_INVALIDA';
             self::envia_json(401, $error + ['mensaje' => self::SESION_INVALIDA]);
         }
 
@@ -181,8 +198,8 @@ final class _sesion_http
         $anterior = $_SESSION ?? [];
         $respondida = false;
         $nivel = ob_get_level();
-        ob_start($esCliente ? static fn(string $salida): string => '' : null);
-        if ($esCliente) {
+        ob_start($esCatalogo ? static fn(string $salida): string => '' : null);
+        if ($esCatalogo) {
             // Métodos heredados pueden ejecutar exit. Se descarta la salida de diagnóstico.
             register_shutdown_function(static function () use (&$respondida, $nivel): void {
                 if (!$respondida) {
@@ -195,7 +212,7 @@ final class _sesion_http
             $link = self::conexion();
             $sesion = self::sesion_bearer($link, $token[1]);
             if ($sesion === null) {
-                if ($esCliente) throw new _cliente_error_api(self::SESION_INVALIDA, 401, 'SESION_INVALIDA');
+                if ($esCatalogo) throw new _cliente_error_api(self::SESION_INVALIDA, 401, 'SESION_INVALIDA');
                 self::envia_json(401, $error + ['mensaje' => self::SESION_INVALIDA]);
             }
             $grupo = (int)$sesion['adm_grupo_id'];
@@ -204,14 +221,18 @@ final class _sesion_http
             $tipo = _tipo_cfdi_api::de_recurso($ruta[1]);
             $id = self::id_en_ruta($ruta[2] ?? '');
             $subrecurso = $ruta[3] ?? '';
-            $sub_id = self::id_en_ruta($ruta[4] ?? '');
-            if (!$esCliente && (($tipo === null && $subrecurso !== '')
+            $sub_id = $esProducto ? null : self::id_en_ruta($ruta[4] ?? '');
+            $parte = $esProducto && ($ruta[4] ?? '') !== '' ? $ruta[4] : null;
+            if (!$esCatalogo && (($tipo === null && $subrecurso !== '')
                 || ($sub_id !== null && !in_array($subrecurso, ['partidas','relaciones','pagos'], true))
                 || ($subrecurso === 'pagos' && $tipo !== _tipo_cfdi_api::Complemento))) {
                 throw new DomainException('Recurso no encontrado', 404);
             }
-            $permitidos = $esCliente ? _clientes_http_api::metodos($id, $subrecurso, $sub_id)
-                : self::metodos_recurso($subrecurso, $id, $sub_id, $tipo);
+            $permitidos = match (true) {
+                $esCliente => _clientes_http_api::metodos($id, $subrecurso, $sub_id),
+                $esProducto => _productos_http_api::metodos($id, $subrecurso, $parte),
+                default => self::metodos_recurso($subrecurso, $id, $sub_id, $tipo),
+            };
             if (!$permitidos) {
                 throw new DomainException('Recurso no encontrado', 404);
             }
@@ -220,7 +241,7 @@ final class _sesion_http
                 header('Allow: ' . implode(', ', $permitidos));
                 throw new DomainException('Método no permitido', 405);
             }
-            if ($esCliente && $metodo === 'DELETE' && file_get_contents('php://input', false, null, 0, 1) !== '') {
+            if ($esCatalogo && $metodo === 'DELETE' && file_get_contents('php://input', false, null, 0, 1) !== '') {
                 throw new _cliente_error_api('DELETE no admite cuerpo.', 400, 'SOLICITUD_INVALIDA');
             }
             $omiteJson = $esCliente ? $subrecurso === 'leer-cif' : in_array($subrecurso, ['timbrados','correos'], true);
@@ -228,7 +249,7 @@ final class _sesion_http
             if ($consulta_facturas && isset($_SERVER['QUERY_STRING'])) {
                 $datos = _filtros_factura_api::entrada_http($_SERVER['QUERY_STRING']);
             }
-            if ($esCliente) {
+            if ($esCatalogo) {
                 $revalida = static function () use ($link, $token, $grupo, $usuario): void {
                     $actual = self::sesion_bearer($link, $token[1]);
                     if ($actual === null) {
@@ -238,9 +259,12 @@ final class _sesion_http
                         throw new _cliente_error_api('El grupo del usuario cambió. Consulta de nuevo.', 403, 'GRUPO_MODIFICADO');
                     }
                 };
-                [$estado,$respuesta] = (new _clientes_http_api($link,$grupo,$usuario))->ejecuta(
-                    $metodo, $id, $subrecurso, $sub_id, $ruta[5] ?? '', $metodo === 'DELETE' ? [] : $datos, $revalida
-                );
+                $entrada = $metodo === 'DELETE' ? [] : $datos;
+                [$estado,$respuesta] = $esProducto
+                    ? (new _productos_http_api($link,$grupo,$usuario))->ejecuta($metodo,$id,$subrecurso,$parte,$entrada,$revalida)
+                    : (new _clientes_http_api($link,$grupo,$usuario))->ejecuta(
+                        $metodo,$id,$subrecurso,$sub_id,$ruta[5] ?? '',$entrada,$revalida
+                    );
             } elseif ($tipo === null) {
                 [$estado,$respuesta] = (new _catalogo_facturacion_api($link,$grupo))->opera($ruta[1],$metodo,$id,$datos);
             } else {
@@ -258,17 +282,17 @@ final class _sesion_http
         } catch (DomainException $e) {
             $estado = $e->getCode();
             $respuesta = ['exito' => false, 'mensaje' => $e->getMessage()];
-            if ($esCliente) {
+            if ($esCatalogo) {
                 $respuesta['codigo'] = $e instanceof _cliente_error_api ? $e->codigo : self::error_clientes($estado);
                 if ($e instanceof _cliente_error_api) $respuesta += $e->detalle;
             }
         } catch (Throwable) {
             error_log('Facturación: error interno en API de recursos');
-            $estado = $consulta_facturas || $esCliente ? 500 : 503;
+            $estado = $consulta_facturas || $esCatalogo ? 500 : 503;
             $respuesta = ['exito' => false, 'mensaje' => 'Servicio no disponible'];
-            if ($esCliente) $respuesta['codigo'] = 'ERROR_INTERNO';
+            if ($esCatalogo) $respuesta['codigo'] = 'ERROR_INTERNO';
         } finally {
-            if ($esCliente) self::descarta_salida_clientes($nivel);
+            if ($esCatalogo) self::descarta_salida_clientes($nivel);
             else ob_end_clean();
             $_SESSION = $anterior;
         }
@@ -283,7 +307,7 @@ final class _sesion_http
             exit;
         }
         $version = $respuesta['version'] ?? $respuesta['registro']['version'] ?? null;
-        if ($esCliente && $estado < 300 && is_string($version) && preg_match('/\A[a-f0-9]{64}\z/D', $version)) {
+        if ($esCatalogo && $estado < 300 && is_string($version) && preg_match('/\A[a-f0-9]{64}\z/D', $version)) {
             header('ETag: "' . $version . '"');
         }
         $respondida = true;
