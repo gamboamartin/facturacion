@@ -50,6 +50,11 @@
       "id": "adm_usuario_password",
       "path": "sql/adm_usuario_password.sql",
       "sha256": "09bacf0c600c8a6d8c622fa3e97632a7091cdc42055f16bac97e3dacbf87976e"
+    },
+    {
+      "id": "com_cliente_operacion_api",
+      "path": "sql/com_cliente_operacion_api.sql",
+      "sha256": "aa3ded046e8a03c0c5b86c97b1e3784ebd231e0b7ad7a2c21caa1a2a07b8dd0a"
     }
   ],
   "requirements": [

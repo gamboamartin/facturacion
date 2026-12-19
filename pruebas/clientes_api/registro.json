@@ -1,0 +1,5 @@
+{
+  "id": "clientes_api",
+  "peticiones_esperadas": 45,
+  "limites": "HTTP y MySQL locales con registros ficticios. Modelo nativo doblado para cambio de estado y eliminación."
+}
