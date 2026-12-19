@@ -48,10 +48,12 @@ def xml_sintetico(uuid):
 def prueba_http(origen, carpeta, consulta_sql):
     peticiones = 0
 
-    def pide(ruta, estado=200, sesion='a', metodo='GET', tipo='application/json'):
+    def pide(ruta, estado=200, sesion='a', metodo='GET', tipo='application/json', ampliado=False):
         nonlocal peticiones
         peticiones += 1
         headers = {'Accept': tipo}
+        if ampliado:
+            headers['X-Contrato-Emision'] = '1'
         if sesion:
             headers['Authorization'] = 'Bearer api-' + sesion * 64
         request = Request(origen + RUTA + ruta, method=metodo, headers=headers)
@@ -94,6 +96,8 @@ def prueba_http(origen, carpeta, consulta_sql):
     assert pide('/1/pdf', tipo='application/pdf') == pdf
     assert pide('/1/pdf', tipo='application/pdf') == pdf
     assert pide('/1/xml', tipo='application/xml') == xml
+    assert pide('/1/pdf', tipo='application/pdf', ampliado=True) == pdf
+    assert pide('/1/xml', tipo='application/xml', ampliado=True) == xml
     pide('/2/xml', estado=404)  # XML con timbre de otra factura
     pide('/3/xml', estado=409)  # CFDI sin timbrar con XML válido de borrador
     pide('/6/xml', estado=404)  # falta XML de un CFDI con UUID
@@ -130,7 +134,7 @@ def prueba_http(origen, carpeta, consulta_sql):
     assert not (carpeta / 'entregas').exists(), 'GET o una petición rechazada intentó enviar'
     assert consulta_sql('SELECT COUNT(*) FROM fc_correo_intento') == antes
     assert pide('/1/correos', metodo='POST') == {'exito': True, 'id': 1}
-    assert pide('/1/correos', metodo='POST') == {'exito': True, 'id': 1}
+    assert pide('/1/correos', metodo='POST', ampliado=True) == {'exito': True, 'id': 1}
     assert not pide('/1/correos')['puede_enviar']
     assert (carpeta / 'entregas').read_text().splitlines() == [
         '1', hashlib.sha256(xml).hexdigest(), hashlib.sha256(pdf).hexdigest()

@@ -25,6 +25,8 @@ final class TimbradoModeloTest extends TestCase
         \gamboamartin\facturacion\models\_prefactura_validacion::$instalado = false;
         require_once RAIZ_REPOSITORIO_PRUEBAS.'/orm/_prefactura_validacion_guardia.php';
         require_once RAIZ_REPOSITORIO_PRUEBAS.'/orm/_prefactura_acceso.php';
+        require_once RAIZ_REPOSITORIO_PRUEBAS.'/orm/_cliente_error_api.php';
+        require_once RAIZ_REPOSITORIO_PRUEBAS.'/orm/_emision_descarte_api.php';
         require_once RAIZ_REPOSITORIO_PRUEBAS.'/orm/fc_factura.php';
         errores::$error = false;
         _transacciones_fc::$llamadas = [];
@@ -41,6 +43,33 @@ final class TimbradoModeloTest extends TestCase
             $this->argumentos[$parametro] = new $nombre();
         }
         $this->argumentos['registro_id'] = 1;
+    }
+
+    public function testModeloBloqueaTimbradoBajaFisicaYReactivacionDelDescarte(): void
+    {
+        $this->pdo->borradores_descartados = [1];
+        $resultado = $this->modelo->timbra_xml(...$this->argumentos);
+        self::assertStringContainsString('descartado', $resultado['mensaje']);
+        self::assertSame([], _transacciones_fc::$llamadas);
+        self::assertSame([], $this->pdo->intentos);
+
+        errores::$error = false;
+        $resultado = $this->modelo->elimina_bd(1);
+        self::assertStringContainsString('descartado', $resultado['mensaje']);
+        self::assertFalse($this->pdo->inTransaction());
+
+        errores::$error = false;
+        $resultado = $this->modelo->modifica_bd(['status'=>'activo'],1);
+        self::assertStringContainsString('descartado', $resultado['mensaje']);
+        self::assertFalse($this->pdo->inTransaction());
+
+        errores::$error = false;
+        $resultado = $this->modelo->activa_bd(registro_id:1);
+        self::assertStringContainsString('descartado', $resultado['mensaje']);
+        self::assertFalse($this->pdo->inTransaction());
+        $resultado = $this->modelo->elimina_todo();
+        self::assertStringContainsString('preservar folios', $resultado['mensaje']);
+        self::assertArrayHasKey(1,$this->pdo->facturas);
     }
 
     public function testModeloConectaGuardiaYHooksAntesDePersistir(): void

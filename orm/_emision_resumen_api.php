@@ -32,11 +32,12 @@ final class _emision_resumen_api
         $acciones['alta_cliente'] = $acl->permite($this->grupo,'com_cliente','alta_bd');
         $acciones['alta_producto'] = $acl->permite($this->grupo,'com_producto','alta_bd');
         $aclFiscal = ['timbrar'=>$acciones['timbrar'],'cancelar'=>$acciones['cancelar']];
-        $acciones['timbrar'] = $acciones['cancelar'] = $acciones['descartar_borrador'] = false;
+        $acciones['descartar_borrador'] = $this->permite('elimina_bd');
+        $acciones['recalcular'] = $acciones['editar_partida'];
         $auditoria = (bool)$this->sql("SELECT 1 FROM information_schema.TABLES WHERE TABLE_SCHEMA=DATABASE()
             AND TABLE_NAME='fc_emision_operacion_api' AND ENGINE='InnoDB'")->fetchColumn();
         foreach (['guardar_borrador','editar_borrador','agregar_partida','editar_partida','quitar_partida',
-            'agregar_relacion','quitar_relacion'] as $escritura) {
+            'agregar_relacion','quitar_relacion','timbrar','cancelar','descartar_borrador','recalcular'] as $escritura) {
             $acciones[$escritura] = $auditoria && $acciones[$escritura];
         }
         $acciones['historial_borrador'] = $auditoria && $this->permite('historial_emision_api');
@@ -113,9 +114,58 @@ final class _emision_resumen_api
         if ($aprobacion['disponible'] && !$this->autorizaEmision($id)) {
             $bloqueos[] = 'APROBACION_PENDIENTE';
         }
+        $formato = new _emision_catalogos_api($this->link,$this->grupo,$this->usuario);
+        $config = $formato->configuracion(['fc_csd_id'=>(int)$cabecera['fc_csd_id']]);
+        foreach ($config['bloqueos'] as $bloqueo) {
+            if ($bloqueo['codigo'] !== 'SIN_PERMISO_ALTA') {
+                $bloqueos[] = $bloqueo['codigo'];
+            }
+        }
+        if (trim((string)$cabecera['folio']) === '' || trim((string)$cabecera['serie']) === ''
+            || ($config['emisor'] !== null && $config['emisor']['serie'] !== $cabecera['serie'])) {
+            $bloqueos[] = 'FOLIO_O_SERIE_INCOMPATIBLE';
+        }
+        $intento = $this->sql("SELECT estado,codigo FROM fc_timbrado_intento WHERE factura_id=?",[$id])->fetch(PDO::FETCH_ASSOC);
+        if ($intento && !($intento['estado'] === 'rechazado'
+            || ($intento['estado'] === 'preparando' && $intento['codigo'] === 'FALLO_PREVIO'))) {
+            $bloqueos[] = 'TIMBRADO_POR_VERIFICAR';
+        }
+        $referencia = null;
+        if (!$bloqueos) {
+            try {
+                $referencia = $this->referenciaTimbrado($id,$version);
+            } catch (_cliente_error_api $error) {
+                if ($error->getCode() !== 422) {
+                    throw $error;
+                }
+                $bloqueos[] = $error->codigo;
+            }
+        }
+        if (!hash_equals($version,$this->version($id))) {
+            throw new _cliente_error_api('La factura cambió durante la revisión.',412,'VERSION_DESACTUALIZADA');
+        }
         return ['exito'=>true,'factura_id'=>$id,'version'=>$version,'aprobacion'=>$aprobacion,
-            'listo_para_timbrar'=>false,'referencia_revision'=>null,
-            'bloqueos'=>[...$bloqueos,'VERIFICACION_FISCAL_PENDIENTE']];
+            'listo_para_timbrar'=>$referencia !== null,'referencia_revision'=>$referencia,
+            'bloqueos'=>$bloqueos];
+    }
+
+    /** Vincula la revisión al usuario, los datos del CFDI y la versión vigente del borrador. */
+    public function referenciaTimbrado(int $id, string $version, ?array $fiscal = null): string
+    {
+        $versionActual = $this->version($id);
+        if (!hash_equals($version,$versionActual)) {
+            throw new _cliente_error_api('Consulta nuevamente la factura.',412,'VERSION_DESACTUALIZADA');
+        }
+        $fiscal ??= (new _cfdi_operaciones_api($this->link,$this->grupo,$this->usuario,_tipo_cfdi_api::Factura))
+            ->datos_revision_factura($id);
+        $base = $this->sql('SELECT DATABASE()')->fetchColumn();
+        return self::huellaTimbrado((string)$base,$this->usuario,$this->grupo,$id,$version,$fiscal);
+    }
+
+    public static function huellaTimbrado(string $base, int $usuario, int $grupo, int $id, string $version,
+        array $fiscal): string
+    {
+        return hash('sha256',json_encode([$base,$usuario,$grupo,$id,$version,$fiscal],JSON_THROW_ON_ERROR));
     }
 
     public function historial(int $id, array $filtros): array

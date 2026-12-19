@@ -24,7 +24,7 @@ final class _cfdi_operaciones_api
     {
     }
 
-    public function documento(string $metodo, ?int $id, array $datos): array
+    public function documento(string $metodo, ?int $id, array $datos, bool $soloBorradoresActivos = false): array
     {
         $seccion = $this->tipo->value;
         $accion = match ($metodo) {
@@ -32,7 +32,7 @@ final class _cfdi_operaciones_api
         };
         $this->exige($seccion, $accion);
         if ($metodo === 'GET') {
-            return [200, $this->consulta($id, $datos)];
+            return [200, $this->consulta($id, $datos, $soloBorradoresActivos)];
         }
         if ($this->tipo === _tipo_cfdi_api::Complemento && $metodo === 'POST') {
             return $this->alta_complemento($datos);
@@ -400,6 +400,30 @@ final class _cfdi_operaciones_api
         return [200,['exito'=>true,'id'=>$id,'uuid'=>$uuid,'reutilizado'=>false]];
     }
 
+    /** Obtiene el contenido fiscal efectivo que se vincula a la referencia de revisión. */
+    public function datos_revision_factura(int $id): array
+    {
+        if ($this->tipo !== _tipo_cfdi_api::Factura) {
+            throw new DomainException('Solo se puede revisar el timbrado de facturas',404);
+        }
+        $this->exige('fc_factura','lista');
+        $this->exige('fc_factura','timbra_xml');
+        $this->exige_borrador($this->visible($id));
+        return (new _emision_factura_nativa($this->link))->revision_fiscal($id,$this->modelos_xml());
+    }
+
+    /** El cerrojo y el registro del intento siguen en fc_factura y su guardia nativa. */
+    public function timbra_confirmada(int $id, \Closure $antesPac): void
+    {
+        if ($this->tipo !== _tipo_cfdi_api::Factura) {
+            throw new DomainException('Solo se pueden confirmar facturas',404);
+        }
+        $this->exige('fc_factura','lista');
+        $this->exige('fc_factura','timbra_xml');
+        $this->exige_borrador($this->visible($id));
+        (new _emision_factura_nativa($this->link,$antesPac))->timbra_xml(...($this->modelos_xml()+['registro_id'=>$id]));
+    }
+
     public function destinatarios_correo(int $id): array
     {
         $this->exige('fc_factura', 'envia_cfdi');
@@ -567,7 +591,7 @@ final class _cfdi_operaciones_api
         }
     }
 
-    private function consulta(?int $id, array $datos): array
+    private function consulta(?int $id, array $datos, bool $soloBorradoresActivos): array
     {
         $s = $this->tipo->value;
         $filtros = ["COALESCE(f.es_plantilla,'inactivo')<>'activo'"];
@@ -578,6 +602,9 @@ final class _cfdi_operaciones_api
             [$limite,$desde] = _catalogo_facturacion_api::pagina($datos);
             $this->valida_etapa_factura($busqueda['etapa']);
             $filtros = [...$filtros, ...$busqueda['condiciones']];
+            if ($soloBorradoresActivos && $busqueda['etapa'] === 'ALTA') {
+                $filtros[] = "f.status='activo'";
+            }
             $params = $busqueda['valores'];
             $orden = $busqueda['orden'];
         } else {

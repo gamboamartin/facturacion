@@ -58,13 +58,14 @@ final class _producto_precio_calculo
         ?string $valorUnitario,
         string $descuento,
         ?string $porcentaje,
-        ?array $impuestosRegistrados = null
+        ?array $impuestosRegistrados = null,
+        bool $incluirReglas = false
     ): array {
         $row = $this->observa($producto, $cliente, $fecha);
         $precio = self::decimal($row['com_producto_precio']);
         $conf = (int)$row['cat_sat_conf_imps_id'];
-        $totales = $this->totales($valorUnitario ?? $precio, $cantidad,
-            $impuestosRegistrados ?? $this->impuestos($conf, $producto), $descuento, $porcentaje);
+        $impuestos = $impuestosRegistrados ?? $this->impuestos($conf, $producto);
+        $totales = $this->totales($valorUnitario ?? $precio, $cantidad, $impuestos, $descuento, $porcentaje);
         if ($totales['excede_base']) {
             throw new _cliente_error_api('El descuento excede el importe base.', 422, 'DESCUENTO_EXCEDE_BASE');
         }
@@ -79,6 +80,7 @@ final class _producto_precio_calculo
             },
             'vigencia_id' => isset($row['precio_vigencia']['id']) ? (int)$row['precio_vigencia']['id'] : null,
             'cat_sat_conf_imps_id' => $conf,
+            ...($incluirReglas ? ['reglas_fiscales' => $impuestos] : []),
             ...$totales,
         ];
     }

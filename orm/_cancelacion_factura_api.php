@@ -3,6 +3,7 @@ declare(strict_types=1);
 
 namespace gamboamartin\facturacion\models;
 
+use Closure;
 use DomainException;
 use PDO;
 use PDOException;
@@ -23,11 +24,69 @@ final class _cancelacion_factura_api
     public function solicita(int $factura_id, array $datos, int $usuario_id, int $grupo_id): array
     {
         $this->exige_permiso($grupo_id, 'cancela_bd');
-        [$motivo, $uuid, $sustituto] = self::valida_datos($datos);
+        $solicitud = self::valida_datos($datos);
+        return $this->solicita_operacion($factura_id, $solicitud, $usuario_id, $grupo_id);
+    }
+
+    public function solicita_confirmada(int $id, array $datos, int $usuario, int $grupo, ?string $ifMatch,
+        ?string $clave, ?Closure $sesion = null, ?string $correlacion = null): array
+    {
+        if ($this->tipo !== _tipo_cfdi_api::Factura) {
+            throw new DomainException('La confirmación aplica a facturas.', 404);
+        }
+        $this->autoriza_confirmacion($grupo, $sesion);
+        $referencia = $datos['referencia_confirmacion'] ?? null;
+        if (array_diff(array_keys($datos), ['version', 'motivo', 'uuid', 'uuid_sustitucion', 'confirmar',
+                'referencia_confirmacion']) !== []
+            || ($datos['confirmar'] ?? null) !== true || !is_string($referencia)
+            || preg_match('/\A[a-f0-9]{64}\z/D', $referencia) !== 1) {
+            throw new _cliente_error_api('Confirma la cancelación con la referencia revisada.', 422,
+                'CONFIRMACION_REQUERIDA');
+        }
+        $version = _emision_borrador_api::versionSolicitada($id, $ifMatch);
+        $digest = _emision_borrador_api::clave($clave);
+        if ($correlacion !== null && preg_match('/\A[A-Za-z0-9_.:-]{1,120}\z/D', $correlacion) !== 1) {
+            throw new _cliente_error_api('El encabezado X-Correlation-ID no es válido.', 400, 'CORRELACION_INVALIDA');
+        }
+        $solicitud = self::valida_datos($datos);
+        $huella = _emision_cancelacion_confirmacion_api::huella(['cancelacion/v1', $id, $solicitud, $version, $referencia]);
+        $confirmacion = ['version' => $version, 'referencia' => $referencia, 'clave' => $digest, 'huella' => $huella,
+            'correlacion' => $correlacion];
+        try {
+            return $this->solicita_operacion($id, $solicitud, $usuario, $grupo, $confirmacion, $sesion);
+        } catch (PDOException $error) {
+            if (($error->errorInfo[1] ?? null) === 1146) {
+                throw new _cliente_error_api('Falta completar la instalación de la cancelación confirmada.', 503,
+                    'CANCELACION_NO_DISPONIBLE');
+            }
+            throw $error;
+        }
+    }
+
+    private function autoriza_confirmacion(int $grupo, ?Closure $sesion): void
+    {
+        if ($sesion !== null) {
+            $sesion();
+        }
+        $this->exige_permiso($grupo, 'lista');
+        $this->exige_permiso($grupo, 'cancela_bd');
+    }
+
+    private function solicita_operacion(int $factura_id, array $solicitud, int $usuario_id, int $grupo_id,
+        ?array $confirmacion = null, ?Closure $sesion = null): array
+    {
+        [$motivo, $uuid, $sustituto] = $solicitud;
+        $claves = $confirmacion === null ? null : new _emision_cancelacion_clave_api($this->link);
+        $evento = null;
 
         $this->link->beginTransaction();
         try {
-            $factura = $this->factura($factura_id, true);
+            $vinculada = null;
+            if ($confirmacion !== null) {
+                [$evento, $vinculada] = $claves->reserva($factura_id, $usuario_id, $grupo_id, $confirmacion['clave'],
+                    $confirmacion['huella'], $confirmacion['version'], $confirmacion['correlacion']);
+            }
+            $factura = $this->factura($factura_id, true, $confirmacion !== null);
             if ($factura === false || $factura['es_plantilla'] === 'activo') {
                 throw new DomainException('Factura no encontrada', 404);
             }
@@ -35,16 +94,33 @@ final class _cancelacion_factura_api
                 throw new DomainException('El UUID no corresponde a la factura', 409);
             }
 
+            if ($confirmacion !== null) {
+                $this->autoriza_confirmacion($grupo_id, $sesion);
+                if ($vinculada !== null) {
+                    $operacion = $this->operacion($vinculada);
+                    if ((int)$operacion['fc_factura_id'] !== $factura_id || $operacion['uuid'] !== $uuid) {
+                        throw new RuntimeException('La cancelación no corresponde a la factura revisada.');
+                    }
+                    $this->link->commit();
+                    return [self::http_post($operacion), self::resultado($operacion, true)];
+                }
+                (new _emision_cancelacion_confirmacion_api($this->link))->verifica($factura, $motivo, $sustituto,
+                    $usuario_id, $grupo_id, $confirmacion['version'], $confirmacion['referencia']);
+            }
+
             $operacion = $this->operacion_por_documento($factura_id, $uuid);
             if ($operacion !== false) {
                 if ($operacion['motivo'] !== $motivo || $operacion['uuid_sustitucion'] !== $sustituto) {
                     throw new DomainException('Ya existe una operación de cancelación con otros datos para este UUID', 409);
                 }
+                if ($claves !== null) {
+                    $claves->vincula($evento, $operacion['id'], self::http_post($operacion), $motivo);
+                }
                 $this->link->commit();
-                return [self::http_post($operacion), self::resultado($operacion)];
+                return [self::http_post($operacion), self::resultado($operacion, $confirmacion !== null)];
             }
 
-            $this->exige_factura_timbrada($factura, $uuid);
+            $this->exige_factura_timbrada($factura, $uuid, $confirmacion !== null);
             if ($sustituto !== null) {
                 $this->exige_sustituto($factura, $sustituto);
             }
@@ -58,6 +134,9 @@ final class _cancelacion_factura_api
             $csd = $this->pac->certificado($factura);
             $id = $this->tipo->prefijo_operacion() . bin2hex(random_bytes(16));
             $this->reserva($id, $factura_id, $usuario_id, $uuid, (int)$motivo_id, $motivo, $sustituto);
+            if ($claves !== null) {
+                $claves->vincula($evento, $id, 202, $motivo);
+            }
             $this->link->commit();
         } catch (Throwable $error) {
             $this->revierte();
@@ -79,11 +158,14 @@ final class _cancelacion_factura_api
         $this->sql("UPDATE $tabla SET estado = ?, acuse = ? WHERE id = ? AND estado = 'ENVIANDO'",
             [$estado, $acuse, $id]);
         $guardada = $this->operacion($id);
-        return [self::http_post($guardada), self::resultado($guardada)];
+        return [self::http_post($guardada), self::resultado($guardada, $confirmacion !== null)];
     }
 
-    public function consulta(string $id, int $grupo_id): array
+    public function consulta(string $id, int $grupo_id, bool $confirmada = false): array
     {
+        if ($confirmada) {
+            $this->exige_permiso($grupo_id, 'lista');
+        }
         $this->exige_permiso($grupo_id, 'verifica_cancelacion');
         $operacion = $this->operacion($id);
         $tabla = $this->tabla_operaciones();
@@ -93,7 +175,7 @@ final class _cancelacion_factura_api
                 OR (estado = 'ENVIANDO' AND fecha_alta < NOW() - INTERVAL 2 MINUTE))
             AND (consultada_en IS NULL OR consultada_en < NOW() - INTERVAL 10 SECOND)", [$id]);
         if ($claim->rowCount() === 0) {
-            return [200, self::resultado($operacion)];
+            return [200, self::resultado($operacion, $confirmada)];
         }
 
         $factura = $this->factura((int)$operacion['fc_factura_id']);
@@ -105,13 +187,13 @@ final class _cancelacion_factura_api
             $estado = $this->pac->estado_sat($operacion, $factura);
         } catch (Throwable) {
             error_log('Facturación: consulta de cancelación por verificar ' . $id);
-            return [200, self::resultado($this->operacion($id)) + ['consulta_disponible' => false]];
+            return [200, self::resultado($this->operacion($id), $confirmada) + ['consulta_disponible' => false]];
         }
 
         if ($estado !== null) {
             $this->confirma_estado($operacion, $estado);
         }
-        return [200, self::resultado($this->operacion($id))];
+        return [200, self::resultado($this->operacion($id), $confirmada)];
     }
 
     /** La UI llama este método bajo el mismo bloqueo que protege el envío de la API. */
@@ -166,22 +248,23 @@ final class _cancelacion_factura_api
         }
     }
 
-    private function factura(int $id, bool $bloquea = false): array|false
+    private function factura(int $id, bool $bloquea = false, bool $confirmada = false): array|false
     {
         // Primero se bloquea solo la factura, sin bloquear catálogos ni otras facturas.
         $tabla = $this->tipo->value;
         if ($bloquea) {
             $this->sql("SELECT id FROM $tabla WHERE id = ? FOR UPDATE", [$id])->fetchColumn();
         }
+        $visible = $confirmada ? 'f.serie,f.folio,r.razon_social AS receptor_razon_social,' : '';
         return $this->sql("SELECT f.id, f.fc_csd_id, f.folio_fiscal AS uuid, f.etapa, f.status, f.es_plantilla,
-                CAST(f.total AS CHAR) AS total, e.id AS emisor_id, e.rfc AS emisor, r.rfc AS receptor
+                $visible CAST(f.total AS CHAR) AS total, e.id AS emisor_id, e.rfc AS emisor, r.rfc AS receptor
             FROM $tabla f JOIN fc_csd c ON c.id = f.fc_csd_id
             JOIN org_sucursal o ON o.id = c.org_sucursal_id JOIN org_empresa e ON e.id = o.org_empresa_id
             JOIN com_sucursal s ON s.id = f.com_sucursal_id JOIN com_cliente r ON r.id = s.com_cliente_id
-            WHERE f.id = ?", [$id])->fetch(PDO::FETCH_ASSOC);
+            WHERE f.id = ?" . ($confirmada && $bloquea ? ' FOR SHARE' : ''), [$id])->fetch(PDO::FETCH_ASSOC);
     }
 
-    private function exige_factura_timbrada(array $factura, string $uuid): void
+    private function exige_factura_timbrada(array $factura, string $uuid, bool $confirmada = false): void
     {
         if ($factura['etapa'] !== 'TIMBRADO' || $factura['status'] !== 'activo') {
             throw new DomainException('La factura debe estar activa y timbrada, sin cancelación previa', 409);
@@ -189,7 +272,14 @@ final class _cancelacion_factura_api
         $llave = $this->tipo->value . '_id';
         $sello = $this->tipo->sello();
         $cancelacion = $this->tipo->cancelacion();
-        if (!$this->sql("SELECT 1 FROM $sello WHERE $llave = ? AND uuid = ? LIMIT 1",
+        if ($confirmada) {
+            $sellos = $this->sql("SELECT uuid FROM $sello WHERE $llave = ? LIMIT 2 FOR SHARE",
+                [$factura['id']])->fetchAll(PDO::FETCH_COLUMN);
+            if (count($sellos) !== 1 || self::uuid($sellos[0]) !== $uuid) {
+                throw new _cliente_error_api('El timbre no coincide de forma inequívoca con la factura.', 409,
+                    'TIMBRE_INCONSISTENTE');
+            }
+        } elseif (!$this->sql("SELECT 1 FROM $sello WHERE $llave = ? AND uuid = ? LIMIT 1",
             [$factura['id'], $uuid])->fetchColumn()) {
             throw new DomainException('El UUID no coincide con el timbre registrado', 409);
         }
@@ -277,7 +367,7 @@ final class _cancelacion_factura_api
         return in_array($operacion['estado'], ['CANCELADA', 'RECHAZADA'], true) ? 200 : 202;
     }
 
-    private static function resultado(array $operacion): array
+    private static function resultado(array $operacion, bool $confirmada = false): array
     {
         $estado = $operacion['estado'];
         $mensaje = match ($estado) {
@@ -288,7 +378,7 @@ final class _cancelacion_factura_api
             default => 'El envío está por verificar. Consulte la operación antes de volver a solicitarlo',
         };
         return ['exito' => true, 'operacion_id' => $operacion['id'],
-            'estado' => $estado === 'ENVIANDO' ? 'PENDIENTE' : $estado, 'mensaje' => $mensaje];
+            'estado' => !$confirmada && $estado === 'ENVIANDO' ? 'PENDIENTE' : $estado, 'mensaje' => $mensaje];
     }
 
     private static function valida_datos(array $datos): array

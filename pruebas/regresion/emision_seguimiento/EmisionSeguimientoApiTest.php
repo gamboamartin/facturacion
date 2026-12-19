@@ -75,7 +75,7 @@ final class EmisionSeguimientoApiTest extends TestCase
         $api = $this->api([
             ['SELECT 1 FROM adm_accion_grupo', [7, 'fc_factura', 'lista'], 1],
             ['LEFT JOIN fc_timbrado_intento', [29], $fila],
-            ['FROM information_schema.TABLES', [], 1],
+            ['FROM information_schema.TABLES', ['fc_timbrado_historial'], 1],
             ['FROM fc_timbrado_historial', [29, self::INTENTO],
                 ['intento' => self::INTENTO, 'estado_intento' => 'rechazado', 'uuid_intento' => '',
                     'codigo' => 'CFDI40130', 'fecha_update' => '2026-12-15 08:30:00']],

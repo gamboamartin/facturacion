@@ -125,56 +125,174 @@ final class _emision_partidas_api
         ];
     }
 
-    /** Los precios almacenados solo se simulan como candidatos, pues su origen anterior puede ser desconocido. */
+    /** Simula el recálculo sobre una versión y conserva precios salvo selección explícita. */
     public function recalcula(int $id, array $datos, ?string $version): array
     {
-        $this->exige('lista');
-        $this->exige('modifica_partida_bd');
-        self::campos($datos, ['simular', 'recalcular_precios', 'recalcular_impuestos']);
-        $simular = self::bandera($datos, 'simular', true);
-        $precios = self::bandera($datos, 'recalcular_precios', true);
-        $impuestos = self::bandera($datos, 'recalcular_impuestos', true);
-        if (!$simular) {
-            throw new _cliente_error_api('Por ahora solo se puede simular el recálculo de partidas.', 409, 'RECALCULO_SOLO_SIMULACION');
-        }
+        $opciones = $this->opcionesRecalculo($datos, false);
         $resumen = new _emision_resumen_api($this->link, $this->grupo, $this->usuario);
         $vigente = $resumen->version($id);
         if ($version !== null && !hash_equals($vigente, _emision_borrador_api::versionSolicitada($id, $version))) {
             throw new _cliente_error_api('Consulta la versión vigente de la factura.', 412, 'VERSION_DESACTUALIZADA');
         }
-        $factura = $this->cabecera($id);
-        $this->exige_borrador($factura);
-        $partidas = $this->partidas($id, 501, 0);
-        if (count($partidas) > 500) {
-            throw new _cliente_error_api('El borrador supera el máximo de 500 partidas para simular en una sola operación.',
-                409, 'RECALCULO_DEMASIADAS_PARTIDAS');
-        }
-        $anteriores = $this->totales($id);
-        $cambios = [];
-        $proyectadas = [];
-        foreach ($precios || $impuestos ? $partidas : [] as $partida) {
-            $propuesta = $this->cotiza($factura, $partida, (int)$partida['com_producto_id'], (string)$partida['cantidad'],
-                (string)$partida['valor_unitario'], (string)$partida['descuento'], null, $impuestos);
-            $requiereRevision = $precios && !self::mismo_importe($partida['valor_unitario'], $propuesta['precio_automatico']);
-            $nuevo = array_intersect_key($propuesta, self::IMPORTES);
-            if ($requiereRevision || !self::mismos_totales($partida, $nuevo)) {
-                $cambios[] = [
-                    'partida_id' => $partida['id'], 'requiere_revision_precio' => $requiereRevision,
-                    'valor_unitario' => $partida['valor_unitario'],
-                    'precio_automatico' => $precios ? $propuesta['precio_automatico'] : null,
-                    'anterior' => array_intersect_key($partida, self::IMPORTES), 'propuesto' => $nuevo,
-                ];
-            }
-            $proyectadas[] = $nuevo;
-        }
+        [$plan] = $this->proyectaRecalculo($id, $vigente, $opciones);
         if (!hash_equals($vigente, $resumen->version($id))) {
             throw new _cliente_error_api('La factura cambió durante el recálculo. Repite la simulación.', 409, 'FACTURA_EN_CAMBIO');
         }
-        return [
-            'exito' => true, 'simulado' => true, 'version' => $vigente, 'partidas_afectadas' => $cambios,
-            'totales_anteriores' => $anteriores, 'totales_propuestos' => $proyectadas === [] ? $anteriores : $this->suma($proyectadas),
-            'advertencias' => $precios ? ['Se conservaron los precios almacenados. Los candidatos requieren revisión explícita.'] : [],
+        return $plan;
+    }
+
+    /** Aplica el plan dentro de la transacción y el cerrojo del borrador REST. */
+    public function aplicaRecalculo(int $id, array $datos): array
+    {
+        if (!$this->link->inTransaction()) {
+            throw new \LogicException('Aplicar recálculo requiere la transacción del borrador.');
+        }
+        $opciones = $this->opcionesRecalculo($datos, true);
+        $resumen = new _emision_resumen_api($this->link, $this->grupo, $this->usuario);
+        $vigente = $resumen->version($id);
+        [$plan, $escrituras] = $this->proyectaRecalculo($id, $vigente, $opciones);
+        if (!hash_equals($plan['referencia_recalculo'], $datos['referencia_recalculo'])) {
+            throw new _cliente_error_api('Los datos del recálculo cambiaron. Repite la simulación.', 412, 'RECALCULO_DESACTUALIZADO');
+        }
+        if ($escrituras !== []) {
+            $this->persisteRecalculo($id, $escrituras);
+        }
+        $total = $this->totales($id);
+        if (!self::mismos_totales($total, $plan['totales_propuestos'])) {
+            throw new _cliente_error_api('El modelo nativo calculó totales distintos. Se canceló el cambio.', 409,
+                'RECALCULO_TOTALES_DISTINTOS');
+        }
+        return array_replace($plan, [
+            'simulado'=>false, 'version'=>$resumen->version($id), 'totales'=>$total,
+        ]);
+    }
+
+    private function opcionesRecalculo(array $datos, bool $aplicar): array
+    {
+        $this->exige('lista');
+        $this->exige('modifica_partida_bd');
+        $campos = ['simular', 'recalcular_precios', 'recalcular_impuestos', 'restaurar_precios'];
+        self::campos($datos, $aplicar ? [...$campos, 'confirmar', 'referencia_recalculo'] : $campos);
+        if (self::bandera($datos, 'simular', true) === $aplicar) {
+            throw new _cliente_error_api('Confirma el recálculo usando el contrato de borradores.', 409, 'RECALCULO_CONFIRMACION_REQUERIDA');
+        }
+
+        $referencia = $datos['referencia_recalculo'] ?? null;
+        if ($aplicar && (!self::bandera($datos, 'confirmar') || !is_string($referencia)
+            || !preg_match('/\A[a-f0-9]{64}\z/D', $referencia))) {
+            throw new _cliente_error_api('Confirma el recálculo y envía la referencia devuelta por la simulación.',
+                400, 'RECALCULO_CONFIRMACION_REQUERIDA');
+        }
+
+        $precios = self::bandera($datos, 'recalcular_precios', true);
+        $impuestos = self::bandera($datos, 'recalcular_impuestos', true);
+        $restaurar = $datos['restaurar_precios'] ?? [];
+        if (!is_array($restaurar) || !array_is_list($restaurar) || count($restaurar) > 500
+            || (!$precios && $restaurar !== [])) {
+            throw new _cliente_error_api('Indica una lista de partidas para restaurar su precio automático.',
+                400, 'RECALCULO_PARTIDAS_INVALIDAS');
+        }
+        $ids = array_map(static fn(mixed $id): int => self::id($id, 'restaurar_precios'), $restaurar);
+        sort($ids, SORT_NUMERIC);
+        if (count($ids) !== count(array_unique($ids))) {
+            throw new _cliente_error_api('Los identificadores de partida deben ser únicos.', 400, 'RECALCULO_PARTIDAS_INVALIDAS');
+        }
+        if ($ids !== []) {
+            $this->exige('precio_manual_api');
+        }
+        return ['precios'=>$precios, 'impuestos'=>$impuestos, 'restaurar'=>$ids];
+    }
+
+    private function proyectaRecalculo(int $id, string $version, array $opciones): array
+    {
+        $factura = $this->cabecera($id);
+        $this->exige_borrador($factura);
+        $partidas = $this->partidas($id, 501, 0, paraRecalculo: true);
+        if (count($partidas) > 500) {
+            throw new _cliente_error_api('El borrador supera el máximo de 500 partidas por recálculo.',
+                409, 'RECALCULO_DEMASIADAS_PARTIDAS');
+        }
+        $activas = array_filter($partidas, static fn(array $partida): bool => $partida['status'] === 'activo');
+        if (array_diff($opciones['restaurar'], array_column($activas, 'id')) !== []) {
+            throw new _cliente_error_api('Una partida seleccionada no está activa en el borrador.', 404, 'PARTIDA_NO_ENCONTRADA');
+        }
+        $anteriores = $this->totales($id);
+        $cambios = $proyectadas = $escrituras = [];
+        foreach ($opciones['precios'] || $opciones['impuestos'] ? $partidas : [] as $partida) {
+            [$cambio, $nuevo, $escritura] = $this->proyectaPartida($factura, $partida, $opciones);
+            if ($cambio !== null) {
+                $cambios[] = $cambio;
+            }
+            if ($escritura !== null) {
+                $escrituras[$partida['id']] = $escritura;
+            }
+            $proyectadas[] = $nuevo;
+        }
+        $propuestos = $proyectadas === [] ? $anteriores : $this->suma($proyectadas);
+        $referencia = hash('sha256', json_encode([$id, $version, $this->grupo, $this->usuario, $opciones, $cambios,
+            $escrituras, $propuestos], JSON_THROW_ON_ERROR));
+        return [[
+            'exito'=>true, 'simulado'=>true, 'version'=>$version, 'referencia_recalculo'=>$referencia,
+            'partidas_afectadas'=>$cambios, 'totales_anteriores'=>$anteriores, 'totales_propuestos'=>$propuestos,
+            'advertencias'=>$opciones['precios'] ? ['Los precios almacenados se conservan salvo selección explícita.'] : [],
+        ], $escrituras];
+    }
+
+    private function proyectaPartida(array $factura, array $partida, array $opciones): array
+    {
+        $anterior = array_intersect_key($partida, self::IMPORTES);
+        if ($partida['status'] !== 'activo') {
+            return [null, $anterior, null];
+        }
+        $actual = (string)$partida['valor_unitario'];
+        $restaurar = in_array($partida['id'], $opciones['restaurar'], true);
+        $calculada = $this->cotiza($factura, $partida, $partida['com_producto_id'], (string)$partida['cantidad'],
+            $restaurar ? null : $actual, (string)$partida['descuento'], null, $opciones['impuestos'], $opciones['impuestos']);
+        $nueva = array_intersect_key($calculada, self::IMPORTES);
+        $precioCambia = !self::mismo_importe($actual, $calculada['valor_unitario']);
+        $candidato = $opciones['precios'] && !self::mismo_importe($actual, $calculada['precio_automatico']);
+        $impuestos = $opciones['impuestos'] ? _emision_impuestos_partida::reglas($calculada['reglas_fiscales']) : null;
+        $impuestosPrevios = $impuestos === null ? null : _emision_impuestos_partida::reglas($this->impuestos($partida['id']));
+        $cambianImpuestos = $impuestos !== $impuestosPrevios;
+        $cambianTotales = !self::mismos_totales($anterior, $nueva);
+        if (!$candidato && !$cambianTotales && !$cambianImpuestos && !$precioCambia) {
+            return [null, $nueva, null];
+        }
+        $cambio = [
+            'partida_id'=>$partida['id'], 'requiere_revision_precio'=>$candidato && !$restaurar,
+            'valor_unitario'=>$actual, 'valor_unitario_propuesto'=>$calculada['valor_unitario'],
+            'precio_automatico'=>$opciones['precios'] ? $calculada['precio_automatico'] : null,
+            'anterior'=>$anterior, 'propuesto'=>$nueva,
         ];
+        if ($cambianImpuestos) {
+            $cambio += ['impuestos_anteriores'=>$impuestosPrevios, 'impuestos_propuestos'=>$impuestos];
+        }
+        $escritura = $precioCambia || $cambianImpuestos || $cambianTotales ? [
+            'valor_unitario'=>$calculada['valor_unitario'], 'totales'=>$nueva,
+            'impuestos'=>$cambianImpuestos ? $impuestos : null,
+        ] : null;
+        return [$cambio, $nueva, $escritura];
+    }
+
+    private function persisteRecalculo(int $id, array $escrituras): void
+    {
+        $modelo = new fc_partida($this->link);
+        $impuestos = new _emision_impuestos_partida($this->link);
+        foreach ($escrituras as $partida => $nueva) {
+            if ($nueva['impuestos'] !== null) {
+                $impuestos->reemplaza($partida, $nueva['impuestos']);
+            }
+            $r = $modelo->modifica_bd(['valor_unitario'=>$nueva['valor_unitario']], $partida);
+            _emision_impuestos_partida::verifica($r);
+            $actual = $this->partida($id, $partida);
+            if (!self::mismo_importe($actual['valor_unitario'], $nueva['valor_unitario'])
+                || !self::mismos_totales($actual, $nueva['totales'])
+                || ($nueva['impuestos'] !== null
+                    && _emision_impuestos_partida::reglas($this->impuestos($partida)) !== $nueva['impuestos'])) {
+                throw new _cliente_error_api('Los importes o impuestos registrados difieren de la simulación.', 409,
+                    'RECALCULO_PARTIDA_DISTINTA');
+            }
+        }
     }
 
     private function propuesta(array $factura, ?array $anterior, array $datos): array
@@ -293,18 +411,19 @@ final class _emision_partidas_api
     }
 
     private function cotiza(array $factura, ?array $anterior, int $producto, string $cantidad, ?string $precio,
-        string $descuento, ?string $porcentaje, bool $impuestoActual = false): array
+        string $descuento, ?string $porcentaje, bool $impuestoActual = false, bool $incluirReglas = false): array
     {
         $impuestos = $anterior !== null && !$impuestoActual ? $this->impuestos((int)$anterior['id']) : null;
         return $this->motor->partida($producto, (int)$factura['com_cliente_id'], substr($factura['fecha_emision'], 0, 10),
-            $cantidad, $precio, $descuento, $porcentaje, $impuestos);
+            $cantidad, $precio, $descuento, $porcentaje, $impuestos, $incluirReglas);
     }
 
     private function impuestos(int $id): array
     {
         $resultados = [];
         foreach (['fc_traslado', 'fc_retenido'] as $tabla) {
-            $resultados[] = $this->sql("SELECT f.factor AS cat_sat_factor_factor, tf.codigo AS cat_sat_tipo_factor_codigo
+            $resultados[] = $this->sql("SELECT i.cat_sat_tipo_factor_id,i.cat_sat_factor_id,i.cat_sat_tipo_impuesto_id,
+                f.factor AS cat_sat_factor_factor, tf.codigo AS cat_sat_tipo_factor_codigo
                 FROM $tabla i JOIN cat_sat_factor f ON f.id=i.cat_sat_factor_id
                 JOIN cat_sat_tipo_factor tf ON tf.id=i.cat_sat_tipo_factor_id WHERE i.fc_partida_id=?", [$id])
                 ->fetchAll(PDO::FETCH_ASSOC);
@@ -341,20 +460,22 @@ final class _emision_partidas_api
         return self::tipos_partida($r);
     }
 
-    private function partidas(int $id, int $limite, int $offset): array
+    private function partidas(int $id, int $limite, int $offset, bool $paraRecalculo = false): array
     {
-        $r = $this->sql($this->seleccion_partidas() . " ORDER BY p.id LIMIT $limite OFFSET $offset", [$id])
+        $bloqueo = $paraRecalculo && $this->link->inTransaction() ? ' FOR UPDATE' : '';
+        $r = $this->sql($this->seleccion_partidas($paraRecalculo) . " ORDER BY p.id LIMIT $limite OFFSET $offset" . $bloqueo, [$id])
             ->fetchAll(PDO::FETCH_ASSOC);
         return array_map(self::tipos_partida(...), $r);
     }
 
-    private function seleccion_partidas(): string
+    private function seleccion_partidas(bool $incluyeEstado = false): string
     {
         $montos = [];
         foreach (self::IMPORTES as $nombre => $campo) {
             $montos[] = "CAST(ROUND(CAST(COALESCE(p.$campo,0) AS DECIMAL(40,4)),2) AS DECIMAL(36,2)) AS $nombre";
         }
-        return 'SELECT p.id,p.com_producto_id,p.codigo,p.descripcion,p.cantidad,p.valor_unitario,' . implode(',', $montos)
+        $estado = $incluyeEstado ? 'p.status,' : '';
+        return 'SELECT p.id,p.com_producto_id,p.codigo,p.descripcion,p.cantidad,p.valor_unitario,' . $estado . implode(',', $montos)
             . ',u.id AS unidad_id,u.codigo AS unidad_codigo,u.descripcion AS unidad_descripcion
             FROM fc_partida p LEFT JOIN com_producto prod ON prod.id=p.com_producto_id
             LEFT JOIN cat_sat_unidad u ON u.id=prod.cat_sat_unidad_id WHERE p.fc_factura_id=?';
