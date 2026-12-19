@@ -400,6 +400,30 @@ final class _cfdi_operaciones_api
         return [200,['exito'=>true,'id'=>$id,'uuid'=>$uuid,'reutilizado'=>false]];
     }
 
+    /** Obtiene el contenido fiscal efectivo que se vincula a la referencia de revisión. */
+    public function datos_revision_factura(int $id): array
+    {
+        if ($this->tipo !== _tipo_cfdi_api::Factura) {
+            throw new DomainException('Solo se puede revisar el timbrado de facturas',404);
+        }
+        $this->exige('fc_factura','lista');
+        $this->exige('fc_factura','timbra_xml');
+        $this->exige_borrador($this->visible($id));
+        return (new _emision_factura_nativa($this->link))->revision_fiscal($id,$this->modelos_xml());
+    }
+
+    /** El cerrojo y el registro del intento siguen en fc_factura y su guardia nativa. */
+    public function timbra_confirmada(int $id, \Closure $antesPac): void
+    {
+        if ($this->tipo !== _tipo_cfdi_api::Factura) {
+            throw new DomainException('Solo se pueden confirmar facturas',404);
+        }
+        $this->exige('fc_factura','lista');
+        $this->exige('fc_factura','timbra_xml');
+        $this->exige_borrador($this->visible($id));
+        (new _emision_factura_nativa($this->link,$antesPac))->timbra_xml(...($this->modelos_xml()+['registro_id'=>$id]));
+    }
+
     public function destinatarios_correo(int $id): array
     {
         $this->exige('fc_factura', 'envia_cfdi');

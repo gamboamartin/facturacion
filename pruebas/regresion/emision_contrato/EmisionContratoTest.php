@@ -9,6 +9,8 @@ use PHPUnit\Framework\TestCase;
 require_once dirname(__DIR__,3).'/controllers/_emision_http_api.php';
 require_once dirname(__DIR__,3).'/orm/_emision_borrador_api.php';
 require_once dirname(__DIR__,3).'/orm/_cliente_error_api.php';
+require_once dirname(__DIR__,3).'/orm/_emision_timbrado_api.php';
+require_once dirname(__DIR__,3).'/orm/_emision_resumen_api.php';
 
 final class EmisionContratoTest extends TestCase
 {
@@ -48,5 +50,35 @@ final class EmisionContratoTest extends TestCase
         $this->expectException(_cliente_error_api::class);
         $this->expectExceptionCode(412);
         _emision_borrador_api::versionSolicitada(7,'W/"'.$version.'"');
+    }
+    public function testLaReferenciaIncluyeActorVersionYDatosFiscales(): void
+    {
+        $huella = static fn (int $usuario,string $version,string $rfc): string
+            => \gamboamartin\facturacion\models\_emision_resumen_api::huellaTimbrado(
+                'ficticia',$usuario,1,9,$version,['receptor'=>['rfc'=>$rfc]]);
+        $primera = $huella(1,'v1','XAXX010101000');
+        self::assertSame($primera,$huella(1,'v1','XAXX010101000'));
+        self::assertNotSame($primera,$huella(2,'v1','XAXX010101000'));
+        self::assertNotSame($primera,$huella(1,'v2','XAXX010101000'));
+        self::assertNotSame($primera,$huella(1,'v1','XEXX010101000'));
+    }
+
+    public function testLaConfirmacionExigeReferenciaFiscalSinCamposExtra(): void
+    {
+        $referencia = str_repeat('b',64);
+        $servicio = \gamboamartin\facturacion\models\_emision_timbrado_api::class;
+        self::assertSame($referencia,$servicio::referencia(['referencia_revision'=>$referencia]));
+        $this->expectException(_cliente_error_api::class);
+        $this->expectExceptionCode(400);
+        $servicio::referencia(['referencia_revision'=>$referencia,'usuario'=>19]);
+    }
+
+    public function testRutasDeAprobacionDistinguenEnviarYRecuperar(): void
+    {
+        self::assertSame(['aprobaciones','1',null],_emision_http_api::ruta('/api/v1/facturas/1/aprobaciones','POST'));
+        self::assertSame(['aprobacion-operacion','1','2'],
+            _emision_http_api::ruta('/api/v1/facturas/1/aprobaciones/2','GET'));
+        self::assertSame('POST',_emision_http_api::metodo('aprobaciones'));
+        self::assertSame('GET',_emision_http_api::metodo('aprobacion-operacion'));
     }
 }

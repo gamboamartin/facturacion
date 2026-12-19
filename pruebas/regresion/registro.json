@@ -2148,13 +2148,16 @@
     {
       "id": "emision_contrato",
       "ejecutor": "ejecutar_phpunit.py",
-      "comprobaciones_esperadas": 4,
+      "comprobaciones_esperadas": 7,
       "fuentes": {
-        "controllers/_emision_http_api.php": "0b96d129f32614d1bbb7d26abf4e0841033161378c098b0b6136731864624023",
-        "controllers/_sesion_http.php": "4e2d4c295a6fec1a3d42eed6c53eaecd9ca85648e685755e5336d14f968f88a9",
-        "orm/_emision_borrador_api.php": "46ce97e08541e9d8dcb23343fc83cfed9c8458a4746e7a3789f1b8d96fe2c551",
-        "orm/_emision_resumen_api.php": "529f612d5c33465c73d0aae6714e0f15d3e8a59caf7a2efca8d5f027eece84a3",
-        "orm/_emision_cerrojo_api.php": "4e9ce90f522657edc5943dcee80cf5fd5eeb7c8624ef011d1bac3fb8f5edd004"
+        "controllers/_emision_http_api.php": "9a5635c52eb14e9c5b32b74b489778724e24fd7ff344a481067b53df7aeb1330",
+        "controllers/_sesion_http.php": "3865600954d24007cff0fff559a94a4610077cb28bf614c9f46b9366b5b40434",
+        "orm/_emision_borrador_api.php": "dd3c021dba253a08d5f802c9ce293935000e7bb52d169d541f5be7b09b7043d2",
+        "orm/_emision_resumen_api.php": "e970a09bf8c9ec5b0795c10f9ee84b7ff646d51c2ddcd53f6bb41495a73fa07e",
+        "orm/_emision_cerrojo_api.php": "4e9ce90f522657edc5943dcee80cf5fd5eeb7c8624ef011d1bac3fb8f5edd004",
+        "orm/_emision_timbrado_api.php": "47d2bd0e76a21e246f93271a38699271fcaa316f04fd369a044f38190c1a0513",
+        "orm/_emision_aprobaciones_api.php": "5769172ce435ff4a24da2638bac48cea549e78fb5fdba5d421d85ab8f93f6764",
+        "orm/_emision_factura_nativa.php": "f5bac5ea18d72a868aad503bc413974eca1050b48b6168f95c3dbb18305acfb5"
       },
       "limites": "La unidad usa PDO simulado. HTTP y MySQL ficticios se ejercitan en pruebas/emision_api/ejecutar.py. Sin operaciones fiscales.",
       "clase_phpunit": "emision_contrato/EmisionContratoTest.php",
@@ -2162,7 +2165,10 @@
         "testDistingueConsultaDeEnvioDelTimbreYCancelacion",
         "testRutasNuevasConservanColeccionYVariables",
         "testIdempotenciaUsaHuellaYRechazaClaveAusente",
-        "testVersionObligatoriaSeLeeDeUnEtagFuerte"
+        "testVersionObligatoriaSeLeeDeUnEtagFuerte",
+        "testLaReferenciaIncluyeActorVersionYDatosFiscales",
+        "testLaConfirmacionExigeReferenciaFiscalSinCamposExtra",
+        "testRutasDeAprobacionDistinguenEnviarYRecuperar"
       ]
     },
     {
@@ -2628,9 +2634,23 @@
       "id": "emision_api",
       "tipo": "http_mysql_aislados",
       "ejecutor": "pruebas/emision_api/ejecutar.py",
-      "casos": 27,
+      "casos": 37,
       "obligatoria": true,
-      "limites": "HTTP con Bearer, ACL, catálogo, detalle, recuperación de intento y escritura de relación con doble de ORM. Sin PAC ni SMTP."
+      "limites": "HTTP/MySQL aislados con dobles nativos y PAC simulado. Borradores, vinculación de relaciones, un timbre, estado incierto y contraste de la captura fiscal."
+    },
+    {
+      "id": "emision_cancelacion_confirmada",
+      "tipo": "http_mysql_pac_simulado",
+      "ejecutor": "pruebas/emision_cancelacion_confirmada/ejecutar.py",
+      "obligatoria": true,
+      "limites": "Confirmación, concurrencia, reintento de envío, acuse, fallo fiscal y esquema vacío."
+    },
+    {
+      "id": "emision_instalacion",
+      "tipo": "sql_aislado",
+      "ejecutor": "pruebas/emision_instalacion/ejecutar.py",
+      "obligatoria": true,
+      "limites": "Instalación y validación de tabla de auditoría y permisos del grupo administrador en MySQL ficticio."
     }
   ]
 }

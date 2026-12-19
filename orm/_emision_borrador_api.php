@@ -28,6 +28,7 @@ final class _emision_borrador_api
                 'POST'=>'alta_partida_bd', 'PATCH','PUT'=>'modifica_partida_bd', 'DELETE'=>'elimina_partida_api',
             },
             'relaciones' => $metodo === 'POST' ? 'fc_relacion_alta_bd' : 'elimina_relacion_api',
+            'duplicar' => 'alta_bd',
             default => match ($metodo) {
                 'POST'=>'alta_bd', 'PATCH','PUT'=>'modifica_bd', 'DELETE'=>'elimina_bd',
             },
@@ -77,7 +78,7 @@ final class _emision_borrador_api
             throw new _cliente_error_api('El encabezado X-Correlation-ID no es válido.',400,'CORRELACION_INVALIDA');
         }
         ksort($datos);
-        $huella = hash('sha256',json_encode([$accion,$id,$parte,$datos,$version],JSON_THROW_ON_ERROR));
+        $huella = hash('sha256',json_encode([$accion,$recurso,$id,$parte,$datos,$version],JSON_THROW_ON_ERROR));
         $procesa = fn (): array => $this->transaccion($autoriza,$id,$accion,$digest,$huella,$correlacion,
             fn (int $evento): array => $this->aplica($evento,$metodo,$recurso,$id,$parte,$datos,$version));
         if ($id !== null) {
@@ -120,6 +121,13 @@ final class _emision_borrador_api
         if ($recurso === 'relaciones' && $metodo === 'POST') {
             $permisos[] = 'fc_factura_relacionada_alta_bd';
         }
+        if ($recurso === 'duplicar') {
+            $permisos[] = 'alta_partida_bd';
+            if (($datos['relacionar_original'] ?? false) === true) {
+                $permisos[] = 'fc_relacion_alta_bd';
+                $permisos[] = 'fc_factura_relacionada_alta_bd';
+            }
+        }
         if ($recurso === 'partidas' && array_key_exists('valor_unitario',$datos)) {
             $permisos[] = 'precio_manual_api';
         }
@@ -153,11 +161,15 @@ final class _emision_borrador_api
     private function aplica(int $evento, string $metodo, string $recurso, ?int $id, ?int $parte, array $datos,
         ?string $version): array
     {
-        if ($id !== null) {
+        if ($id !== null && $recurso !== 'duplicar') {
             $this->bloqueaBorrador($id,$version);
         }
         $ajuste = [];
-        if ($recurso === 'partidas') {
+        if ($recurso === 'duplicar') {
+            [$http,$respuesta] = $this->duplica($id,$version,$datos);
+            $ajuste = ['factura_origen_id'=>$id];
+            $id = (int)$respuesta['id'];
+        } elseif ($recurso === 'partidas') {
             $partidas = new _emision_partidas_api($this->link,$this->grupo,$this->usuario);
             $preparada = $partidas->prepara($this->filaBorrador($id),$metodo,$parte,$datos);
             [$http,$respuesta] = $this->documentos->partidas($id,$metodo,$parte,$preparada['datos'],true);
@@ -180,6 +192,57 @@ final class _emision_borrador_api
             ajuste=?, respuesta=?, http_estado=? WHERE id=?', [$id,$version,$nueva,
             json_encode($ajuste,JSON_THROW_ON_ERROR),json_encode($respuesta,JSON_THROW_ON_ERROR),$http,$evento]);
         return [$http,$respuesta];
+    }
+
+    private function duplica(int $id,string $version,array $datos): array
+    {
+        if (array_diff(array_keys($datos),['relacionar_original'])
+            || (array_key_exists('relacionar_original',$datos) && !is_bool($datos['relacionar_original']))) {
+            throw new _cliente_error_api('Indica si se debe relacionar el comprobante original.',400,'SOLICITUD_INVALIDA');
+        }
+        $original = $this->filaBorrador($id);
+        if (!hash_equals($this->resumen->version($id),$version)) {
+            throw new _cliente_error_api('La factura original cambió. Consulta la versión vigente.',412,'VERSION_DESACTUALIZADA');
+        }
+        $partidas = $this->sql("SELECT com_producto_id,cantidad,codigo,descripcion FROM fc_partida
+            WHERE fc_factura_id=? AND status='activo' ORDER BY id LIMIT 501",[$id])->fetchAll(PDO::FETCH_ASSOC);
+        if (count($partidas) > 500) {
+            throw new _cliente_error_api('El comprobante supera las 500 partidas admitidas para duplicación.',409,
+                'DEMASIADAS_PARTIDAS');
+        }
+        $encabezado = $this->sql('SELECT fc_csd_id,com_sucursal_id,cat_sat_forma_pago_id,cat_sat_metodo_pago_id,
+            cat_sat_moneda_id,com_tipo_cambio_id,cat_sat_uso_cfdi_id,exportacion,observaciones
+            FROM fc_factura WHERE id=?', [$id])->fetch(PDO::FETCH_ASSOC);
+        $confirmarRelacion = $datos['relacionar_original'] ?? false;
+        $tipoRelacion = $confirmarRelacion ? $this->tipoRelacionSustitucion($original) : null;
+        $encabezado = $this->datosEncabezado('POST',null,null,$encabezado);
+        [$http,$respuesta] = $this->documentos->documento('POST',null,$encabezado);
+        $nuevo = (int)$respuesta['id'];
+        $volumen = new _emision_partidas_api($this->link,$this->grupo,$this->usuario);
+        foreach ($partidas as $partida) {
+            $preparada = $volumen->prepara($this->filaBorrador($nuevo),'POST',null,$partida);
+            $this->documentos->partidas($nuevo,'POST',null,$preparada['datos'],true);
+        }
+        if ($tipoRelacion !== null) {
+            $this->documentos->relaciones($nuevo,'POST',null,[
+                'cat_sat_tipo_relacion_id'=>$tipoRelacion,'documento_relacionado_id'=>$id,
+            ]);
+        }
+        return [$http,$respuesta+['factura_origen_id'=>$id,'partidas_copiadas'=>count($partidas)]];
+    }
+
+    private function tipoRelacionSustitucion(array $original): int
+    {
+        if ($original['etapa'] !== 'TIMBRADO'
+            || !$this->sql('SELECT 1 FROM fc_cfdi_sellado WHERE fc_factura_id=? AND uuid=?',
+                [$original['id'],$original['folio_fiscal']])->fetchColumn()) {
+            throw new _cliente_error_api('La relación 04 requiere un original con sello persistido.',409,'ORIGEN_NO_TIMBRADO');
+        }
+        $id = $this->sql("SELECT id FROM cat_sat_tipo_relacion WHERE codigo='04' AND status='activo' LIMIT 1",[])->fetchColumn();
+        if (!$id) {
+            throw new _cliente_error_api('El catálogo requiere la relación de sustitución activa.',422,'TIPO_RELACION_INACTIVO');
+        }
+        return (int)$id;
     }
 
     private function datosEncabezado(string $metodo, ?int $id, ?string $version, array $datos): array

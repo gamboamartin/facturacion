@@ -38,7 +38,7 @@ def prueba(origen, sql):
     pide('facturas/capacidades', 401, sesion='c')
     pide('facturas/capacidades', 403, sesion='b')
     caps, _ = pide('facturas/capacidades')
-    assert caps['capacidades']['guardar_borrador'] and not caps['capacidades']['timbrar'] and caps['acl_fiscal']['timbrar']
+    assert caps['capacidades']['guardar_borrador'] and caps['capacidades']['timbrar'] and caps['acl_fiscal']['timbrar']
     assert caps['multimoneda'] and not caps['vista_previa']
     catalogo, _ = pide('facturas/catalogos/monedas?limite=1')
     assert catalogo['registros'][0]['codigo'] == 'MXN' and catalogo['siguiente'] == 1
@@ -59,7 +59,7 @@ def prueba(origen, sql):
     pide('facturas/3', 400, metodo='DELETE', **{**contrato, 'If-Match': cab['ETag']})
     borrador, _ = pide('facturas/3/timbrados')
     assert borrador['estado'] == 'ALTA'
-    pide('facturas/3/timbrados', 503, metodo='POST', datos={'referencia_revision':'ficticia'}, **contrato)
+    pide('facturas/3/timbrados', 400, metodo='POST', datos={'referencia_revision':'ficticia'}, **contrato)
     intento, _ = pide('timbrados/TIM-3-' + '9' * 32)
     assert intento['estado'] == 'ENVIADO' and intento['uuid'] is None
     pide('timbrados/TIM-3-' + '7' * 32, 404)
@@ -85,6 +85,37 @@ def prueba(origen, sql):
     assert sql('SELECT COUNT(*) FROM fc_emision_operacion_api') == '1'
     assert sql('SELECT COUNT(*) FROM fc_relacion') == '1'
     assert sql('SELECT COUNT(*) FROM fc_factura') == '18'
+    pre, etag = pide('facturas/22/prevalidar', metodo='POST', datos={})
+    assert pre['listo_para_timbrar'], pre
+    sello = {'referencia_revision': pre['referencia_revision']}
+    http = {**contrato, 'If-Match': etag['ETag'], 'Idempotency-Key': 'timbre-ficticio'}
+    emitida, _ = pide('facturas/22/timbrados', metodo='POST', datos=sello, **http)
+    assert emitida['estado'] == 'TIMBRADO' and emitida['uuid'], emitida
+    duplicada, _ = pide('facturas/22/timbrados', metodo='POST', datos=sello, **http)
+    assert duplicada == emitida
+    pide('facturas/22/timbrados', 409, metodo='POST', datos={'referencia_revision':'0'*64}, **http)
+    assert sql('SELECT COUNT(*) FROM emision_pac_simulado') == '1'
+
+    remitida, etag = pide('facturas/23/prevalidar', metodo='POST', datos={})
+    assert remitida['listo_para_timbrar'], remitida
+    sello = {'referencia_revision': remitida['referencia_revision']}
+    http = {**contrato, 'If-Match': etag['ETag'], 'Idempotency-Key': 'timbre-incierto',
+            'X-QA-Resultado-PAC': 'incierto'}
+    incierta, cabeceras = pide('facturas/23/timbrados', 202, metodo='POST', datos=sello, **http)
+    assert incierta['estado'] == 'POR_VERIFICAR' and incierta['uuid'] is None
+    assert cabeceras['Location'].endswith(incierta['operacion_id'])
+    pide('facturas/23/timbrados', 202, metodo='POST', datos=sello, **http)
+    assert sql('SELECT COUNT(*) FROM emision_pac_simulado') == '2'
+    retenida, etag = pide('facturas/24/prevalidar', metodo='POST', datos={})
+    assert retenida['listo_para_timbrar'], retenida
+    sello = {'referencia_revision': retenida['referencia_revision']}
+    fallo, _ = pide('facturas/24/timbrados', 409, metodo='POST', datos=sello,
+                    **{**contrato, 'If-Match': etag['ETag'], 'Idempotency-Key':'timbre-incongruente',
+                       'X-QA-Resultado-PAC':'contenido-distinto'})
+    assert fallo['codigo'] == 'ENVIO_NO_CONFIRMADO'
+    assert sql('SELECT COUNT(*) FROM emision_pac_simulado') == '2'
+    sigue, _ = pide('facturas/24/timbrados', **contrato)
+    assert sigue['estado'] == 'ERROR' and sigue['uuid'] is None
     print(f'PASS_EMISION_API {verificadas} peticiones HTTP contra MySQL ficticio')
 
 
