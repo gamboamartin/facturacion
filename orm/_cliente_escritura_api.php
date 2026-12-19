@@ -9,6 +9,8 @@ use PDO;
 
 final class _cliente_escritura_api
 {
+    public const ACCION_ELIMINAR_CORREO = 'elimina_correo_api';
+
     private readonly _permiso_accion_api $permisos;
     private readonly _cliente_lectura_api $lectura;
     private readonly _cliente_dependencias_api $dependencias;
@@ -84,7 +86,8 @@ final class _cliente_escritura_api
             return $consulta;
         }
         if ($metodo === 'DELETE') {
-            return $this->permite('elimina_bd', 'com_email_cte');
+            return $this->permite(self::ACCION_ELIMINAR_CORREO)
+                || $this->permite('elimina_bd', 'com_email_cte');
         }
         $accion = $metodo === 'POST' ? 'alta_bd' : 'modifica_bd';
         return ($this->permite('correo') && $this->permite('guarda_correo_bd'))

@@ -15,6 +15,7 @@ use gamboamartin\facturacion\models\_permiso_accion_api;
 use gamboamartin\facturacion\models\_tipo_cfdi_api;
 use gamboamartin\facturacion\models\_catalogo_facturacion_api;
 use gamboamartin\facturacion\models\_cliente_error_api;
+use gamboamartin\facturacion\models\_cliente_escritura_api;
 use gamboamartin\facturacion\models\_cfdi_operaciones_api;
 use gamboamartin\facturacion\models\_filtros_factura_api;
 use gamboamartin\facturacion\models\_motivos_cancelacion_api;
@@ -71,6 +72,11 @@ final class _sesion_http
 
         if (str_starts_with($ruta, '/api/v1/')) {
             self::envia_json(404, ['exito'=>false,'mensaje'=>'Recurso de API no encontrado']);
+        }
+
+        if (($_GET['seccion'] ?? null) === 'com_cliente'
+            && ($_GET['accion'] ?? null) === _cliente_escritura_api::ACCION_ELIMINAR_CORREO) {
+            self::envia_json(404, ['exito'=>false,'codigo'=>'RECURSO_NO_ENCONTRADO','mensaje'=>'Recurso no encontrado']);
         }
 
         // La sesión de integración solo se recibe en cabecera para evitar que viaje en URLs.
