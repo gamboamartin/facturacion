@@ -14,6 +14,7 @@ use gamboamartin\facturacion\models\_pac_cancelacion_factura_api;
 use gamboamartin\facturacion\models\_permiso_accion_api;
 use gamboamartin\facturacion\models\_tipo_cfdi_api;
 use gamboamartin\facturacion\models\_catalogo_facturacion_api;
+use gamboamartin\facturacion\models\_cliente_error_api;
 use gamboamartin\facturacion\models\_cfdi_operaciones_api;
 use gamboamartin\facturacion\models\_filtros_factura_api;
 use gamboamartin\facturacion\models\_motivos_cancelacion_api;
@@ -50,7 +51,14 @@ final class _sesion_http
             self::cancelaciones('GET', $partes[1], _tipo_cfdi_api::de_operacion($partes[1]));
         }
 
-        if (preg_match('#\A/api/v1/(facturas|notas-credito|complementos-pago|clientes|productos)'
+        if ($ruta === '/api/v1/clientes' || str_starts_with($ruta, '/api/v1/clientes/')) {
+            $cliente = _clientes_http_api::ruta($ruta);
+            if ($cliente !== null) {
+                self::recursos_v1([$ruta, 'clientes', ...$cliente]);
+            }
+            self::envia_json(404, ['exito'=>false,'codigo'=>'RECURSO_NO_ENCONTRADO','mensaje'=>'Recurso de clientes no encontrado']);
+        }
+        if (preg_match('#\A/api/v1/(facturas|notas-credito|complementos-pago|productos)'
             . '(?:/([1-9][0-9]*)(?:/(partidas|relaciones|pagos|timbrados|xml|pdf|correos)(?:/([1-9][0-9]*))?)?)?\z#',
             $ruta, $partes) === 1) {
             self::recursos_v1($partes);
@@ -97,6 +105,13 @@ final class _sesion_http
             && _tipo_cfdi_api::tryFrom(strtolower(trim($_GET['seccion']))) !== null
             && strtolower(trim($_GET['accion'])) === 'cancela_bd') {
             self::responde(403, 'La cancelación con Bearer se integra desde el servicio v1');
+        }
+        if (is_string($_GET['seccion'] ?? null) && is_string($_GET['accion'] ?? null)) {
+            $seccion = strtolower(trim($_GET['seccion']));
+            $accion = strtolower(trim($_GET['accion']));
+            if (in_array($seccion, ['com_cliente', 'com_email_cte'], true) && $accion === 'elimina_bd') {
+                self::responde(403, 'La eliminación de clientes y correos con Bearer se integra desde el servicio v1');
+            }
         }
         ini_set('session.use_cookies', '0');
         ini_set('session.use_trans_sid', '0');
@@ -153,11 +168,14 @@ final class _sesion_http
     private static function recursos_v1(array $ruta): never
     {
         $error = ['exito' => false];
+        $esCliente = $ruta[1] === 'clientes';
+        if ($esCliente) $error['codigo'] = 'HTTPS_REQUERIDO';
         if (!self::es_https()) {
             self::envia_json(403, $error + ['mensaje' => 'Se requiere HTTPS']);
         }
         if (array_key_exists('session_id', $_GET) || !preg_match('/\A(?i:Bearer) (' . self::TOKEN . ')\z/',
             $_SERVER['HTTP_AUTHORIZATION'] ?? '', $token)) {
+            if ($esCliente) $error['codigo'] = 'SESION_INVALIDA';
             self::envia_json(401, $error + ['mensaje' => self::SESION_INVALIDA]);
         }
 
@@ -165,11 +183,23 @@ final class _sesion_http
         $consulta_facturas = $ruta[1] === 'facturas' && ($ruta[3] ?? '') === ''
             && ($_SERVER['REQUEST_METHOD'] ?? '') === 'GET';
         $anterior = $_SESSION ?? [];
-        ob_start();
+        $respondida = false;
+        $nivel = ob_get_level();
+        ob_start($esCliente ? static fn(string $salida): string => '' : null);
+        if ($esCliente) {
+            // Métodos heredados pueden ejecutar exit. Se descarta la salida de diagnóstico.
+            register_shutdown_function(static function () use (&$respondida, $nivel): void {
+                if (!$respondida) {
+                    self::descarta_salida_clientes($nivel);
+                    self::envia_json(500, ['exito'=>false,'codigo'=>'ERROR_INTERNO','mensaje'=>'Servicio no disponible']);
+                }
+            });
+        }
         try {
             $link = self::conexion();
             $sesion = self::sesion_bearer($link, $token[1]);
             if ($sesion === null) {
+                if ($esCliente) throw new _cliente_error_api(self::SESION_INVALIDA, 401, 'SESION_INVALIDA');
                 self::envia_json(401, $error + ['mensaje' => self::SESION_INVALIDA]);
             }
             $grupo = (int)$sesion['adm_grupo_id'];
@@ -179,23 +209,43 @@ final class _sesion_http
             $id = self::id_en_ruta($ruta[2] ?? '');
             $subrecurso = $ruta[3] ?? '';
             $sub_id = self::id_en_ruta($ruta[4] ?? '');
-            if (($tipo === null && $subrecurso !== '')
+            if (!$esCliente && (($tipo === null && $subrecurso !== '')
                 || ($sub_id !== null && !in_array($subrecurso, ['partidas','relaciones','pagos'], true))
-                || ($subrecurso === 'pagos' && $tipo !== _tipo_cfdi_api::Complemento)) {
+                || ($subrecurso === 'pagos' && $tipo !== _tipo_cfdi_api::Complemento))) {
                 throw new DomainException('Recurso no encontrado', 404);
             }
-            $permitidos = self::metodos_recurso($subrecurso, $id, $sub_id, $tipo);
+            $permitidos = $esCliente ? _clientes_http_api::metodos($id, $subrecurso, $sub_id)
+                : self::metodos_recurso($subrecurso, $id, $sub_id, $tipo);
+            if (!$permitidos) {
+                throw new DomainException('Recurso no encontrado', 404);
+            }
             $metodo = $_SERVER['REQUEST_METHOD'] ?? '';
             if (!in_array($metodo, $permitidos, true)) {
                 header('Allow: ' . implode(', ', $permitidos));
                 throw new DomainException('Método no permitido', 405);
             }
-            $datos = in_array($metodo, ['POST','PATCH','PUT'], true)
-                && !in_array($subrecurso, ['timbrados','correos'], true) ? self::datos_json() : $_GET;
+            if ($esCliente && $metodo === 'DELETE' && file_get_contents('php://input', false, null, 0, 1) !== '') {
+                throw new _cliente_error_api('DELETE no admite cuerpo.', 400, 'SOLICITUD_INVALIDA');
+            }
+            $omiteJson = $esCliente ? $subrecurso === 'leer-cif' : in_array($subrecurso, ['timbrados','correos'], true);
+            $datos = in_array($metodo, ['POST','PATCH','PUT'], true) && !$omiteJson ? self::datos_json() : $_GET;
             if ($consulta_facturas && isset($_SERVER['QUERY_STRING'])) {
                 $datos = _filtros_factura_api::entrada_http($_SERVER['QUERY_STRING']);
             }
-            if ($tipo === null) {
+            if ($esCliente) {
+                $revalida = static function () use ($link, $token, $grupo, $usuario): void {
+                    $actual = self::sesion_bearer($link, $token[1]);
+                    if ($actual === null) {
+                        throw new _cliente_error_api(self::SESION_INVALIDA, 401, 'SESION_INVALIDA');
+                    }
+                    if ((int)$actual['adm_grupo_id'] !== $grupo || (int)$actual['adm_usuario_id'] !== $usuario) {
+                        throw new _cliente_error_api('El grupo del usuario cambió. Consulta de nuevo.', 403, 'GRUPO_MODIFICADO');
+                    }
+                };
+                [$estado,$respuesta] = (new _clientes_http_api($link,$grupo,$usuario))->ejecuta(
+                    $metodo, $id, $subrecurso, $sub_id, $ruta[5] ?? '', $metodo === 'DELETE' ? [] : $datos, $revalida
+                );
+            } elseif ($tipo === null) {
                 [$estado,$respuesta] = (new _catalogo_facturacion_api($link,$grupo))->opera($ruta[1],$metodo,$id,$datos);
             } else {
                 $servicio = new _cfdi_operaciones_api($link,$grupo,$usuario,$tipo);
@@ -211,13 +261,19 @@ final class _sesion_http
             }
         } catch (DomainException $e) {
             $estado = $e->getCode();
-            $respuesta = $error + ['mensaje' => $e->getMessage()];
+            $respuesta = ['exito' => false, 'mensaje' => $e->getMessage()];
+            if ($esCliente) {
+                $respuesta['codigo'] = $e instanceof _cliente_error_api ? $e->codigo : self::error_clientes($estado);
+                if ($e instanceof _cliente_error_api) $respuesta += $e->detalle;
+            }
         } catch (Throwable) {
             error_log('Facturación: error interno en API de recursos');
-            $estado = $consulta_facturas ? 500 : 503;
-            $respuesta = $error + ['mensaje' => 'Servicio no disponible'];
+            $estado = $consulta_facturas || $esCliente ? 500 : 503;
+            $respuesta = ['exito' => false, 'mensaje' => 'Servicio no disponible'];
+            if ($esCliente) $respuesta['codigo'] = 'ERROR_INTERNO';
         } finally {
-            ob_end_clean();
+            if ($esCliente) self::descarta_salida_clientes($nivel);
+            else ob_end_clean();
             $_SESSION = $anterior;
         }
         if ($estado === 200 && isset($respuesta['archivo'])) {
@@ -230,7 +286,30 @@ final class _sesion_http
             echo $respuesta['archivo'];
             exit;
         }
+        $version = $respuesta['version'] ?? $respuesta['registro']['version'] ?? null;
+        if ($esCliente && $estado < 300 && is_string($version) && preg_match('/\A[a-f0-9]{64}\z/D', $version)) {
+            header('ETag: "' . $version . '"');
+        }
+        $respondida = true;
         self::envia_json($estado,$respuesta);
+    }
+
+    private static function error_clientes(int $estado): string
+    {
+        return match ($estado) {
+            400 => 'SOLICITUD_INVALIDA', 401 => 'SESION_INVALIDA', 403 => 'SIN_PERMISO',
+            404 => 'REGISTRO_NO_ENCONTRADO', 405 => 'METODO_NO_PERMITIDO', 409 => 'CONFLICTO',
+            412 => 'VERSION_DESACTUALIZADA', 413 => 'ARCHIVO_DEMASIADO_GRANDE', 415 => 'TIPO_NO_SOPORTADO',
+            422 => 'DATOS_INVALIDOS', 429 => 'LIMITE_EXCEDIDO', 503 => 'SERVICIO_NO_DISPONIBLE',
+            default => 'ERROR_INTERNO',
+        };
+    }
+
+    private static function descarta_salida_clientes(int $nivel): void
+    {
+        while (ob_get_level() > $nivel && @ob_end_clean()) {
+            // Retira también los buffers que abrió un modelo heredado.
+        }
     }
 
     private static function id_en_ruta(string $valor): ?int

@@ -58,6 +58,9 @@ namespace gamboamartin\proceso\models {
     }
 }
 namespace gamboamartin\facturacion\models {
+    // El laboratorio no carga el autoload de la aplicación.
+    require dirname(__DIR__,2).'/orm/_tipo_cfdi_api.php';
+    require dirname(__DIR__,2).'/orm/_cancelacion_factura_api.php';
     require dirname(__DIR__,2).'/orm/_transacciones_fc.php';
     require dirname(__DIR__,2).'/orm/_etapa.php';
     // Sustituye exclusivamente adaptador PAC y persistencia de solicitud: nunca carga certificados ni red.
