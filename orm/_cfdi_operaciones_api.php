@@ -71,7 +71,7 @@ final class _cfdi_operaciones_api
         });
     }
 
-    public function partidas(int $id, string $metodo, ?int $partida_id, array $datos): array
+    public function partidas(int $id, string $metodo, ?int $partida_id, array $datos, bool $prevalidada = false): array
     {
         $tabla = $this->tipo->partida();
         $fk = $this->tipo->value . '_id';
@@ -93,7 +93,9 @@ final class _cfdi_operaciones_api
         if ($this->tipo === _tipo_cfdi_api::Complemento) {
             throw new DomainException('La partida de un complemento se genera con el pago', 409);
         }
-        $r = $metodo === 'DELETE' ? [] : self::campos($datos, self::PARTIDA);
+        $campos = $prevalidada && $this->tipo === _tipo_cfdi_api::Factura
+            ? [...self::PARTIDA, 'cat_sat_conf_imps_id'] : self::PARTIDA;
+        $r = $metodo === 'DELETE' ? [] : self::campos($datos, $campos);
         if ($metodo === 'POST' && (!isset($r['com_producto_id'],$r['cantidad'],$r['valor_unitario']) || (float)$r['cantidad'] <= 0)) {
             throw new DomainException('Indique producto, cantidad positiva y valor unitario', 422);
         }
@@ -745,6 +747,9 @@ final class _cfdi_operaciones_api
 
     private function transaccion(callable $operacion): array
     {
+        if ($this->tipo === _tipo_cfdi_api::Factura && $this->link->inTransaction()) {
+            return $operacion();
+        }
         $this->link->beginTransaction();
         try {
             $r = $operacion();

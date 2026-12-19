@@ -18,6 +18,8 @@ use gamboamartin\facturacion\models\_cliente_error_api;
 use gamboamartin\facturacion\models\_cliente_escritura_api;
 use gamboamartin\facturacion\models\_cfdi_operaciones_api;
 use gamboamartin\facturacion\models\_filtros_factura_api;
+use gamboamartin\facturacion\models\_emision_borrador_api;
+use gamboamartin\facturacion\models\_emision_resumen_api;
 use gamboamartin\facturacion\models\_motivos_cancelacion_api;
 use PDO;
 use RuntimeException;
@@ -44,8 +46,18 @@ final class _sesion_http
             self::consulta_get($ruta);
         }
 
+        $metodo = $_SERVER['REQUEST_METHOD'] ?? '';
+        $emision = str_starts_with($ruta, '/api/v1/')
+            ? _emision_http_api::ruta($ruta, $metodo, self::contrato_emision()) : null;
+        if ($emision !== null) {
+            self::recursos_v1([$ruta, 'emision', $emision[1] ?? '', $emision[0], $emision[2] ?? '']);
+        }
+
         if (preg_match('#\A/api/v1/(facturas|notas-credito|complementos-pago)/([1-9][0-9]*)/cancelaciones\z#',
             $ruta, $partes) === 1) {
+            if ($partes[1] === 'facturas' && $metodo === 'POST' && self::contrato_emision()) {
+                self::recursos_v1([$ruta,'facturas',$partes[2],'cancelaciones']);
+            }
             self::cancelaciones('POST', $partes[2], _tipo_cfdi_api::de_recurso($partes[1]));
         }
         if (preg_match('#\A/api/v1/cancelaciones/((?:CAN|CNC|CCP)-[0-9a-f]{32})\z#', $ruta, $partes) === 1) {
@@ -185,12 +197,19 @@ final class _sesion_http
         self::envia_json($estado, $respuesta);
     }
 
+    private static function contrato_emision(): bool
+    {
+        return ($_SERVER['HTTP_X_CONTRATO_EMISION'] ?? '') === '1';
+    }
+
     private static function recursos_v1(array $ruta): never
     {
         $error = ['exito' => false];
         $esCliente = $ruta[1] === 'clientes';
         $esProducto = $ruta[1] === 'productos';
-        $esCatalogo = $esCliente || $esProducto;
+        $esEmision = $ruta[1] === 'emision';
+        $esFacturaAmpliada = $ruta[1] === 'facturas' && self::contrato_emision();
+        $esCatalogo = $esCliente || $esProducto || $esEmision || $esFacturaAmpliada;
         if ($esCatalogo) $error['codigo'] = 'HTTPS_REQUERIDO';
         if (!self::es_https()) {
             self::envia_json(403, $error + ['mensaje' => 'Se requiere HTTPS']);
@@ -230,9 +249,9 @@ final class _sesion_http
             $tipo = _tipo_cfdi_api::de_recurso($ruta[1]);
             $id = self::id_en_ruta($ruta[2] ?? '');
             $subrecurso = $ruta[3] ?? '';
-            $sub_id = $esProducto ? null : self::id_en_ruta($ruta[4] ?? '');
+            $sub_id = $esProducto || $esEmision ? null : self::id_en_ruta($ruta[4] ?? '');
             $parte = $esProducto && ($ruta[4] ?? '') !== '' ? $ruta[4] : null;
-            if (!$esCatalogo && (($tipo === null && $subrecurso !== '')
+            if (!$esCliente && !$esProducto && !$esEmision && (($tipo === null && $subrecurso !== '')
                 || ($sub_id !== null && !in_array($subrecurso, ['partidas','relaciones','pagos'], true))
                 || ($subrecurso === 'pagos' && $tipo !== _tipo_cfdi_api::Complemento))) {
                 throw new DomainException('Recurso no encontrado', 404);
@@ -240,6 +259,7 @@ final class _sesion_http
             $permitidos = match (true) {
                 $esCliente => _clientes_http_api::metodos($id, $subrecurso, $sub_id),
                 $esProducto => _productos_http_api::metodos($id, $subrecurso, $parte),
+                $esEmision => [_emision_http_api::metodo($subrecurso)],
                 default => self::metodos_recurso($subrecurso, $id, $sub_id, $tipo),
             };
             if (!$permitidos) {
@@ -253,12 +273,27 @@ final class _sesion_http
             if ($esCatalogo && $metodo === 'DELETE' && file_get_contents('php://input', false, null, 0, 1) !== '') {
                 throw new _cliente_error_api('DELETE no admite cuerpo.', 400, 'SOLICITUD_INVALIDA');
             }
+            if ($esFacturaAmpliada && in_array($subrecurso,['timbrados','cancelaciones'],true) && $metodo === 'POST') {
+                $accion = $subrecurso === 'timbrados' ? 'timbra_xml' : 'cancela_bd';
+                if (!(new _permiso_accion_api($link))->permite($grupo,'fc_factura',$accion)) {
+                    throw new _cliente_error_api('Sin permiso para esta operación fiscal.',403,'SIN_PERMISO');
+                }
+                self::datos_json();
+                throw new _cliente_error_api('La confirmación fiscal de este contrato todavía no está disponible.',503,
+                    'CONFIRMACION_FISCAL_NO_DISPONIBLE');
+            }
             $omiteJson = $esCliente ? $subrecurso === 'leer-cif' : in_array($subrecurso, ['timbrados','correos'], true);
             $datos = in_array($metodo, ['POST','PATCH','PUT'], true) && !$omiteJson ? self::datos_json() : $_GET;
             if ($consulta_facturas && isset($_SERVER['QUERY_STRING'])) {
                 $datos = _filtros_factura_api::entrada_http($_SERVER['QUERY_STRING']);
             }
-            if ($esCatalogo) {
+            if ($esEmision) {
+                if (($ruta[2] ?? '') !== '' && $id === null) {
+                    throw new _cliente_error_api('El identificador no es válido.', 400, 'ID_INVALIDO');
+                }
+                [$estado,$respuesta] = (new _emision_http_api($link,$grupo,$usuario))
+                    ->ejecuta($subrecurso,$id,($ruta[4] ?? '') === '' ? null : $ruta[4],$datos);
+            } elseif ($esCliente || $esProducto || $esFacturaAmpliada) {
                 $revalida = static function () use ($link, $token, $grupo, $usuario): void {
                     $actual = self::sesion_bearer($link, $token[1]);
                     if ($actual === null) {
@@ -269,11 +304,13 @@ final class _sesion_http
                     }
                 };
                 $entrada = $metodo === 'DELETE' ? [] : $datos;
-                [$estado,$respuesta] = $esProducto
-                    ? (new _productos_http_api($link,$grupo,$usuario))->ejecuta($metodo,$id,$subrecurso,$parte,$entrada,$revalida)
-                    : (new _clientes_http_api($link,$grupo,$usuario))->ejecuta(
-                        $metodo,$id,$subrecurso,$sub_id,$ruta[5] ?? '',$entrada,$revalida
-                    );
+                [$estado,$respuesta] = match (true) {
+                    $esProducto => (new _productos_http_api($link,$grupo,$usuario))
+                        ->ejecuta($metodo,$id,$subrecurso,$parte,$entrada,$revalida),
+                    $esCliente => (new _clientes_http_api($link,$grupo,$usuario))
+                        ->ejecuta($metodo,$id,$subrecurso,$sub_id,$ruta[5] ?? '',$entrada,$revalida),
+                    default => self::factura_ampliada($link,$grupo,$usuario,$metodo,$id,$subrecurso,$sub_id,$entrada,$revalida),
+                };
             } elseif ($tipo === null) {
                 [$estado,$respuesta] = (new _catalogo_facturacion_api($link,$grupo))->opera($ruta[1],$metodo,$id,$datos);
             } else {
@@ -323,6 +360,42 @@ final class _sesion_http
         self::envia_json($estado,$respuesta);
     }
 
+    private static function factura_ampliada(PDO $link, int $grupo, int $usuario, string $metodo,
+        ?int $id, string $recurso, ?int $parte, array $datos, \Closure $sesion): array
+    {
+        if ($metodo !== 'GET' && in_array($recurso, ['', 'partidas', 'relaciones'], true)) {
+            return (new _emision_borrador_api($link,$grupo,$usuario))->escribe($metodo,$recurso,$id,$parte,$datos,
+                $_SERVER['HTTP_IDEMPOTENCY_KEY'] ?? null,$_SERVER['HTTP_IF_MATCH'] ?? null,
+                $_SERVER['HTTP_X_CORRELATION_ID'] ?? null,$sesion);
+        }
+        $servicio = new _cfdi_operaciones_api($link,$grupo,$usuario,_tipo_cfdi_api::Factura);
+        return match ($recurso) {
+            'partidas' => $servicio->partidas($id,$metodo,$parte,$datos),
+            'relaciones' => $servicio->relaciones($id,$metodo,$parte,$datos),
+            'correos' => $metodo === 'GET' ? $servicio->destinatarios_correo($id) : $servicio->envio_correo($id),
+            'xml','pdf' => $servicio->descarga($id,$recurso),
+            default => self::factura_ampliada_lectura($link,$grupo,$usuario,$id,$datos,$servicio),
+        };
+    }
+
+    private static function factura_ampliada_lectura(PDO $link,int $grupo,int $usuario,?int $id,array $datos,
+        _cfdi_operaciones_api $servicio): array
+    {
+        if ($id === null) {
+            return $servicio->documento('GET',null,$datos);
+        }
+        if (!(new _permiso_accion_api($link))->permite($grupo,'fc_factura','lista')) {
+            throw new _cliente_error_api('Sin permiso para consultar la factura.',403,'SIN_PERMISO');
+        }
+        $resumen = new _emision_resumen_api($link,$grupo,$usuario);
+        $version = $resumen->version($id);
+        [$estado,$respuesta] = $servicio->documento('GET',$id,$datos);
+        if (!hash_equals($version,$resumen->version($id))) {
+            throw new _cliente_error_api('La factura cambió durante la consulta.',409,'DOCUMENTO_EN_PROCESO');
+        }
+        return [$estado,$respuesta + ['version'=>$version]];
+    }
+
     private static function error_clientes(int $estado): string
     {
         return match ($estado) {
@@ -356,6 +429,7 @@ final class _sesion_http
     {
         return match ($subrecurso) {
             'timbrados' => ['GET','POST'],
+            'cancelaciones' => ['POST'],
             'correos' => $tipo === _tipo_cfdi_api::Factura ? ['GET', 'POST'] : ['POST'],
             'xml', 'pdf' => ['GET'],
             'relaciones' => $sub_id === null ? ['GET','POST'] : ['DELETE'],

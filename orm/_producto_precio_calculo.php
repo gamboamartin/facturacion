@@ -45,6 +45,40 @@ final class _producto_precio_calculo
             'cat_sat_conf_imps_id' => (int)$row['cat_sat_conf_imps_id'],
             'historico_reconstruido' => $historico ? false : null,
             'advertencias' => $historico ? ['Se simula con la configuración disponible. El catálogo anterior no conserva una versión histórica completa.'] : [],
+            ...array_intersect_key($totales, array_flip(['subtotal', 'impuestos_trasladados', 'impuestos_retenidos', 'total'])),
+        ];
+    }
+
+    /** Cotiza una partida con su configuración vigente o, en edición, con los impuestos conservados. */
+    public function partida(
+        int $producto,
+        int $cliente,
+        string $fecha,
+        string $cantidad,
+        ?string $valorUnitario,
+        string $descuento,
+        ?string $porcentaje,
+        ?array $impuestosRegistrados = null
+    ): array {
+        $row = $this->observa($producto, $cliente, $fecha);
+        $precio = self::decimal($row['com_producto_precio']);
+        $conf = (int)$row['cat_sat_conf_imps_id'];
+        $totales = $this->totales($valorUnitario ?? $precio, $cantidad,
+            $impuestosRegistrados ?? $this->impuestos($conf, $producto), $descuento, $porcentaje);
+        if ($totales['excede_base']) {
+            throw new _cliente_error_api('El descuento excede el importe base.', 422, 'DESCUENTO_EXCEDE_BASE');
+        }
+        unset($totales['excede_base']);
+        return [
+            'precio_automatico' => $precio,
+            'valor_unitario' => $valorUnitario ?? $precio,
+            'origen_automatico' => match ($row['precio_origen']) {
+                'producto' => 'base',
+                'global_vigente' => 'general_vigencia',
+                default => $row['precio_origen'],
+            },
+            'vigencia_id' => isset($row['precio_vigencia']['id']) ? (int)$row['precio_vigencia']['id'] : null,
+            'cat_sat_conf_imps_id' => $conf,
             ...$totales,
         ];
     }
@@ -124,18 +158,29 @@ final class _producto_precio_calculo
         return [$traslados->registros, $retenciones->registros];
     }
 
-    private function totales(string $precio, string $cantidad, array $impuestos): array
+    private function totales(
+        string $precio,
+        string $cantidad,
+        array $impuestos,
+        string $descuento = '0',
+        ?string $porcentaje = null
+    ): array
     {
         [$exprTras,$paramsTras] = $this->tasas($impuestos[0]);
         [$exprRet,$paramsRet] = $this->tasas($impuestos[1]);
-        $q = $this->link->prepare("SELECT subtotal, impuestos_trasladados, impuestos_retenidos,
+        $exprDescuento = $porcentaje === null ? 'CAST(? AS DECIMAL(36,2))'
+            : 'CAST(ROUND(base * CAST(? AS DECIMAL(7,4)) / 100,2) AS DECIMAL(36,2))';
+        $q = $this->link->prepare("SELECT base, descuento, descuento > base AS excede_base,
+                subtotal, impuestos_trasladados, impuestos_retenidos,
                 subtotal+impuestos_trasladados-impuestos_retenidos AS total
-            FROM (SELECT subtotal,
+            FROM (SELECT base, descuento, subtotal,
                 CAST($exprTras AS DECIMAL(36,2)) AS impuestos_trasladados,
                 CAST($exprRet AS DECIMAL(36,2)) AS impuestos_retenidos
-                FROM (SELECT CAST(ROUND(ROUND(CAST(? AS DECIMAL(24,2))*CAST(? AS DECIMAL(16,4)),4),2)
-                    AS DECIMAL(36,2)) AS subtotal) base) importes");
-        $q->execute([...$paramsTras, ...$paramsRet, $precio, $cantidad]);
+                FROM (SELECT base, descuento, base-descuento AS subtotal
+                    FROM (SELECT base, $exprDescuento AS descuento
+                        FROM (SELECT CAST(ROUND(ROUND(CAST(? AS DECIMAL(24,4))*CAST(? AS DECIMAL(16,4)),4),2)
+                            AS DECIMAL(36,2)) AS base) base_importe) descuentos) neto) importes");
+        $q->execute([...$paramsTras, ...$paramsRet, $porcentaje ?? $descuento, $precio, $cantidad]);
         return $q->fetch(PDO::FETCH_ASSOC);
     }
 
