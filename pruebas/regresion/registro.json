@@ -4,6 +4,68 @@
   "regla": "Toda prueba registrada debe ejecutarse antes de commit. Fallo, omisión o imposibilidad bloquea commit; discutir expectativas con Martín.",
   "suites": [
     {
+      "id": "clientes_lectura_api",
+      "ejecutor": "ejecutar_phpunit.py",
+      "comprobaciones_esperadas": 7,
+      "fuentes": {
+        "orm/_cliente_lectura_api.php": "b298076aaa8e2f0210ec963ddb5f875555896f99e78c7f752a8564291d2f06e5",
+        "orm/_cliente_catalogos_api.php": "666bf5f777d92254ec8e46a9fec74f1bdcede702459dd3a99dd2543c1b8a8061"
+      },
+      "limites": "Alcance, predicados, paginación y catálogos con PDO simulado. HTTP y SQL real se ejercitan en el laboratorio.",
+      "clase_phpunit": "clientes_lectura_api/ClientesLecturaApiTest.php",
+      "casos": [
+        "testCombinaFiltrosParametrizadosYOrdenEstableSinDuplicarClientes",
+        "testBusquedaGeneralOmiteCorreoSinAutorizacionYConservaAlcanceRoot",
+        "testElFiltroDeCorreoRechazaConsultasSinPermisoEspecifico",
+        "testLecturaInternaConBloqueoOcultaRegistrosAjenos",
+        "testCatalogoAplicaRelacionRealDePersonaYNoInterpretaComodines",
+        "testCodigoPostalDevuelveTodasLasUbicacionesSinInventarUnPredeterminado",
+        "testRechazaTablaNoAutorizadaSinPrepararConsultaDinamica"
+      ]
+    },
+    {
+      "id": "clientes_validacion_api",
+      "ejecutor": "ejecutar_phpunit.py",
+      "comprobaciones_esperadas": 7,
+      "fuentes": {
+        "orm/_cliente_validacion_api.php": "974260c0b77934a15cbe3e104d4291a0995c8e4cb9b23c407d00ceee8d1ada8d",
+        "orm/_cliente_cif_api.php": "2b782fe253337183304b6f318b6d38c61601fcff7858f9b518b472c8c9ba7b71",
+        "orm/_permiso_accion_api.php": "a10aa96cc23fe157ad0931ea5a703157c5594330988739887192f83131be21df"
+      },
+      "limites": "Captura parcial, catálogos, RFC, duplicados y parsing con datos ficticios. Sin escritura ni consulta SAT.",
+      "clase_phpunit": "clientes_validacion/ClientesValidacionApiTest.php",
+      "casos": [
+        "testCapturaParcialEsDeSoloLecturaYConservaCeroInicial",
+        "testIdentificaErroresDeCampoYCombinacionNativa",
+        "testModificacionCombinaDatosYResuelveVersion",
+        "testDuplicadoOcultoSoloImpideGuardar",
+        "testRechazaValidacionSinPermiso",
+        "testQrSoloAceptaElValidadorSatPorHttps",
+        "testLecturaFiscalConservaDosRegimenesYOcultaCurp"
+      ]
+    },
+    {
+      "id": "clientes_escritura_api",
+      "ejecutor": "ejecutar_phpunit.py",
+      "comprobaciones_esperadas": 7,
+      "fuentes": {
+        "orm/_cliente_escritura_api.php": "9f2cf29a2003922a931bba1a01b0c468c2528d203984f5190fe084b577e05e8a",
+        "orm/_cliente_dependencias_api.php": "fc30d9b61d5ffc570a143cca012717b9ec1da2cbd9982ef12a241a3bd4af5346",
+        "orm/_cliente_correos_api.php": "39fee8469e588df27b8c0ba32392b836adaa60716e5966960e447c0461eab004"
+      },
+      "limites": "Permisos, mutaciones nativas dobladas, alcance, estado y dependencias. Sin datos reales.",
+      "clase_phpunit": "clientes_escritura_api/ClientesEscrituraApiTest.php",
+      "casos": [
+        "testRechazaEliminarSiExistenRegistrosRelacionados",
+        "testFallaCerradoSiNoPuedeVerificarLasRelaciones",
+        "testEliminaSoloClienteSinRelacionesConModeloNativo",
+        "testUnaBajaRepetidaNoInvocaDosVecesLaTransicion",
+        "testValidaElPermisoOtraVezAntesDeEscribir",
+        "testModificacionConservaCamposOmitidosYDistingueVacio",
+        "testCorreoDeOtroClienteNoSeModifica"
+      ]
+    },
+    {
       "id": "fc3_correo_interfaz",
       "ejecutor": "ejecutar_phpunit.py",
       "comprobaciones_esperadas": 3,
@@ -2099,6 +2161,14 @@
   ],
   "suites_complementarias": [
     {
+      "id": "clientes_http_api",
+      "tipo": "integracion_http_mysql_efimero",
+      "registro": "pruebas/clientes_api/registro.json",
+      "ejecutor": "pruebas/clientes_api/ejecutar.py",
+      "obligatoria_antes_commit": true,
+      "casos": 45
+    },
+    {
       "id": "documentos_factura_api",
       "tipo": "integracion_http_mysql_efimero_envio_simulado",
       "registro": "pruebas/documentos_factura_api/registro.json",
@@ -2426,7 +2496,7 @@
       "registro": "pruebas/js_base_satis/registro.json",
       "ejecutor": "pruebas/js_base_satis/ejecutar.py",
       "obligatoria_antes_commit": true,
-      "casos": 41
+      "casos": 42
     },
     {
       "id": "encripta_satis",
