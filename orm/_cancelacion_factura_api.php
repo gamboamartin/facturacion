@@ -201,27 +201,7 @@ final class _cancelacion_factura_api
 
     private function exige_sustituto(array $factura, string $sustituto): void
     {
-        $tabla = $this->tipo->value;
-        $llave = $tabla . '_id';
-        $sello = $this->tipo->sello();
-        $relacion = $this->tipo->relacion();
-        $relacionada = $this->tipo->relacionada();
-        $externo = $this->tipo->uuid_externo();
-        $llave_rel = $relacion . '_id';
-        $valido = $this->sql("SELECT 1 FROM $tabla f
-            JOIN fc_csd c ON c.id = f.fc_csd_id JOIN org_sucursal o ON o.id = c.org_sucursal_id
-            JOIN $sello sello ON sello.$llave = f.id AND sello.uuid = f.folio_fiscal
-            JOIN $relacion rel ON rel.$llave = f.id AND rel.status = 'activo'
-            JOIN cat_sat_tipo_relacion t ON t.id = rel.cat_sat_tipo_relacion_id AND t.codigo = '04'
-            WHERE f.folio_fiscal = ? AND o.org_empresa_id = ?
-              AND f.status = 'activo' AND f.etapa = 'TIMBRADO'
-              AND COALESCE(f.es_plantilla, 'inactivo') <> 'activo'
-              AND (EXISTS (SELECT 1 FROM $relacionada fr WHERE fr.$llave_rel = rel.id
-                    AND fr.status = 'activo' AND fr.$llave = ?)
-                OR EXISTS (SELECT 1 FROM $externo ext JOIN fc_uuid u ON u.id = ext.fc_uuid_id
-                    WHERE ext.$llave_rel = rel.id AND ext.status = 'activo' AND u.uuid = ?))
-              LIMIT 1", [$sustituto, $factura['emisor_id'], $factura['id'], $factura['uuid']])->fetchColumn();
-        if (!$valido) {
+        if (!(new _emision_sustitucion($this->link, $this->tipo))->timbrado_asociado($factura, $sustituto)) {
             throw new DomainException('El sustituto debe ser un CFDI timbrado del mismo emisor con relación 04 a esta factura', 422);
         }
     }
