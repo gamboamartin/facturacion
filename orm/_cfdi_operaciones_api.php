@@ -477,7 +477,7 @@ final class _cfdi_operaciones_api
         return new _descarga_documentos($entidad, $documento, static fn() => null, $this->raiz_archivos(), []);
     }
 
-    public function envio_correo(int $id): array
+    public function envio_correo(int $id, ?\Closure $revalida = null): array
     {
         $s = $this->tipo->value;
         $this->exige($s, 'envia_cfdi');
@@ -490,7 +490,8 @@ final class _cfdi_operaciones_api
         }
         $documento = $this->modelo($s.'_documento');
         $notificacion = $this->modelo('fc_notificacion'.$this->tipo->sufijo());
-        $operacion = function () use ($s,$id,$entidad,$documento,$notificacion,$es_factura): void {
+        $operacion = function () use ($s,$id,$entidad,$documento,$notificacion,$es_factura,$revalida): void {
+            $revalida?->__invoke();
             if ($es_factura) {
                 // Bajo la exclusión nativa del comprobante, un POST repetido reutiliza el envío confirmado.
                 if ($this->correo_factura_en_etapa($id, 'ENVIADO')) return;
@@ -516,6 +517,10 @@ final class _cfdi_operaciones_api
                 (new _email())->crear_notificaciones($documento, $this->modelo('fc_email'), $entidad,
                     $notificacion, $this->link, $id, archivos_fiscales: ['xml_sin_timbrar'=>$xml, 'CFDI PDF'=>$pdf]);
                 $this->verifica_modelo(409);
+                if ($revalida !== null) {
+                    $revalida();
+                    $this->exige($s,'envia_cfdi');
+                }
                 $entidad->envia_factura($notificacion, $id);
                 $this->verifica_modelo(409);
                 return;

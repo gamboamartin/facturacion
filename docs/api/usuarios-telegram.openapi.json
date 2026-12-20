@@ -1,0 +1,2183 @@
+{
+  "openapi": "3.0.3",
+  "info": {
+    "title": "Vínculos de Facturación con Telegram",
+    "version": "1.0.0",
+    "description": "Administración HTTPS mediante una sesión de integración obtenida con POST /api/sesion."
+  },
+  "servers": [
+    {
+      "url": "https://facturacion.ivitec.mx",
+      "description": "IVITEC"
+    },
+    {
+      "url": "https://facturacion3.konsulta.ivitec.mx",
+      "description": "Konsulta 3"
+    }
+  ],
+  "security": [
+    {
+      "SesionIntegracion": []
+    }
+  ],
+  "paths": {
+    "/api/v1/telegram/usuarios": {
+      "get": {
+        "operationId": "buscarUsuarios",
+        "summary": "Busca cuentas activas autorizadas",
+        "responses": {
+          "200": {
+            "description": "Resultado de la operación",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Usuarios"
+                },
+                "example": {
+                  "exito": true,
+                  "interfaz": "k3",
+                  "registros": [
+                    {
+                      "id": "42",
+                      "nombre": "Operador de prueba",
+                      "activo": true,
+                      "grupo": {
+                        "id": "7",
+                        "nombre": "Consulta"
+                      }
+                    }
+                  ],
+                  "pagina": 1,
+                  "limite": 5,
+                  "pagina_siguiente": null
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "La búsqueda contiene filtros no admitidos.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                },
+                "example": {
+                  "exito": false,
+                  "codigo": "FILTRO_INVALIDO",
+                  "mensaje": "La búsqueda contiene filtros no admitidos."
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Sesión inválida o vencida",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                },
+                "example": {
+                  "exito": false,
+                  "codigo": "SESION_INVALIDA",
+                  "mensaje": "Sesión inválida o vencida"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Sin permiso para administrar vínculos.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                },
+                "example": {
+                  "exito": false,
+                  "codigo": "SIN_PERMISO_DELEGACION",
+                  "mensaje": "Sin permiso para administrar vínculos."
+                }
+              }
+            }
+          },
+          "405": {
+            "description": "Método no permitido.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                },
+                "example": {
+                  "exito": false,
+                  "codigo": "METODO_NO_PERMITIDO",
+                  "mensaje": "Método no permitido."
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Servicio de vínculos no disponible.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                },
+                "example": {
+                  "exito": false,
+                  "codigo": "SERVICIO_NO_DISPONIBLE",
+                  "mensaje": "Servicio de vínculos no disponible."
+                }
+              }
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "q",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "maxLength": 256
+            },
+            "description": "Nombre parcial o ID exacto."
+          },
+          {
+            "name": "pagina",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "default": 1,
+              "maximum": 10000
+            }
+          },
+          {
+            "name": "limite",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "default": 5,
+              "maximum": 5
+            }
+          }
+        ]
+      }
+    },
+    "/api/v1/telegram/usuarios/{id}/permisos": {
+      "parameters": [
+        {
+          "name": "id",
+          "in": "path",
+          "required": true,
+          "schema": {
+            "type": "string",
+            "pattern": "^[1-9][0-9]{0,19}$"
+          },
+          "example": "42"
+        }
+      ],
+      "get": {
+        "operationId": "consultaPermisos",
+        "summary": "Consulta los permisos vigentes",
+        "responses": {
+          "200": {
+            "description": "Resultado de la operación",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Permisos"
+                },
+                "example": {
+                  "exito": true,
+                  "interfaz": "k3",
+                  "usuario": {
+                    "id": "42",
+                    "nombre": "Operador de prueba",
+                    "activo": true
+                  },
+                  "grupo": {
+                    "id": "7",
+                    "nombre": "Consulta"
+                  },
+                  "revision_permisos": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+                  "permisos": [
+                    "facturas.consultar",
+                    "facturas.descargar_pdf"
+                  ]
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "La búsqueda contiene filtros no admitidos.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                },
+                "example": {
+                  "exito": false,
+                  "codigo": "FILTRO_INVALIDO",
+                  "mensaje": "La búsqueda contiene filtros no admitidos."
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Sesión inválida o vencida",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                },
+                "example": {
+                  "exito": false,
+                  "codigo": "SESION_INVALIDA",
+                  "mensaje": "Sesión inválida o vencida"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Sin permiso para administrar vínculos.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                },
+                "example": {
+                  "exito": false,
+                  "codigo": "SIN_PERMISO_DELEGACION",
+                  "mensaje": "Sin permiso para administrar vínculos."
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "El vínculo no existe.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                },
+                "example": {
+                  "exito": false,
+                  "codigo": "VINCULO_NO_ENCONTRADO",
+                  "mensaje": "El vínculo no existe."
+                }
+              }
+            }
+          },
+          "405": {
+            "description": "Método no permitido.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                },
+                "example": {
+                  "exito": false,
+                  "codigo": "METODO_NO_PERMITIDO",
+                  "mensaje": "Método no permitido."
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Servicio de vínculos no disponible.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                },
+                "example": {
+                  "exito": false,
+                  "codigo": "SERVICIO_NO_DISPONIBLE",
+                  "mensaje": "Servicio de vínculos no disponible."
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/telegram/vinculos/{telegram_id}": {
+      "parameters": [
+        {
+          "name": "telegram_id",
+          "in": "path",
+          "required": true,
+          "schema": {
+            "type": "string",
+            "pattern": "^[1-9][0-9]{0,19}$"
+          },
+          "example": "900001"
+        }
+      ],
+      "get": {
+        "operationId": "consultaVinculo",
+        "summary": "Consulta y concilia el vínculo",
+        "responses": {
+          "200": {
+            "description": "Resultado de la operación",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Vinculo"
+                },
+                "example": {
+                  "exito": true,
+                  "interfaz": "k3",
+                  "vinculo_id": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+                  "telegram_id": "900001",
+                  "alta_id": "125",
+                  "estado": "activo",
+                  "revision": 1,
+                  "etag": "\"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\"",
+                  "usuario": {
+                    "id": "42",
+                    "nombre": "Operador de prueba",
+                    "activo": true
+                  },
+                  "grupo": {
+                    "id": "7",
+                    "nombre": "Consulta"
+                  },
+                  "revision_permisos": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+                  "permisos": [
+                    "facturas.consultar",
+                    "facturas.descargar_pdf"
+                  ]
+                }
+              }
+            },
+            "headers": {
+              "ETag": {
+                "schema": {
+                  "type": "string",
+                  "pattern": "^\"[a-f0-9]{64}\"$"
+                },
+                "example": "\"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\""
+              }
+            }
+          },
+          "400": {
+            "description": "La búsqueda contiene filtros no admitidos.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                },
+                "example": {
+                  "exito": false,
+                  "codigo": "FILTRO_INVALIDO",
+                  "mensaje": "La búsqueda contiene filtros no admitidos."
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Sesión inválida o vencida",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                },
+                "example": {
+                  "exito": false,
+                  "codigo": "SESION_INVALIDA",
+                  "mensaje": "Sesión inválida o vencida"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Sin permiso para administrar vínculos.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                },
+                "example": {
+                  "exito": false,
+                  "codigo": "SIN_PERMISO_DELEGACION",
+                  "mensaje": "Sin permiso para administrar vínculos."
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "El vínculo no existe.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                },
+                "example": {
+                  "exito": false,
+                  "codigo": "VINCULO_NO_ENCONTRADO",
+                  "mensaje": "El vínculo no existe."
+                }
+              }
+            }
+          },
+          "405": {
+            "description": "Método no permitido.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                },
+                "example": {
+                  "exito": false,
+                  "codigo": "METODO_NO_PERMITIDO",
+                  "mensaje": "Método no permitido."
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Servicio de vínculos no disponible.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                },
+                "example": {
+                  "exito": false,
+                  "codigo": "SERVICIO_NO_DISPONIBLE",
+                  "mensaje": "Servicio de vínculos no disponible."
+                }
+              }
+            }
+          }
+        }
+      },
+      "put": {
+        "operationId": "guardaVinculo",
+        "summary": "Vincula o reemplaza la cuenta seleccionada",
+        "responses": {
+          "200": {
+            "description": "Resultado de la operación",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/VinculoGuardado"
+                },
+                "example": {
+                  "exito": true,
+                  "interfaz": "k3",
+                  "vinculo_id": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+                  "telegram_id": "900001",
+                  "alta_id": "125",
+                  "estado": "activo",
+                  "revision": 1,
+                  "etag": "\"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\"",
+                  "usuario": {
+                    "id": "42",
+                    "nombre": "Operador de prueba",
+                    "activo": true
+                  },
+                  "grupo": {
+                    "id": "7",
+                    "nombre": "Consulta"
+                  },
+                  "revision_permisos": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+                  "auditoria_id": "cccccccccccccccccccccccccccccccc"
+                }
+              }
+            },
+            "headers": {
+              "ETag": {
+                "schema": {
+                  "type": "string",
+                  "pattern": "^\"[a-f0-9]{64}\"$"
+                },
+                "example": "\"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\""
+              }
+            }
+          },
+          "400": {
+            "description": "La búsqueda contiene filtros no admitidos.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                },
+                "example": {
+                  "exito": false,
+                  "codigo": "FILTRO_INVALIDO",
+                  "mensaje": "La búsqueda contiene filtros no admitidos."
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Sesión inválida o vencida",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                },
+                "example": {
+                  "exito": false,
+                  "codigo": "SESION_INVALIDA",
+                  "mensaje": "Sesión inválida o vencida"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Sin permiso para administrar vínculos.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                },
+                "example": {
+                  "exito": false,
+                  "codigo": "SIN_PERMISO_DELEGACION",
+                  "mensaje": "Sin permiso para administrar vínculos."
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "El vínculo no existe.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                },
+                "example": {
+                  "exito": false,
+                  "codigo": "VINCULO_NO_ENCONTRADO",
+                  "mensaje": "El vínculo no existe."
+                }
+              }
+            }
+          },
+          "405": {
+            "description": "Método no permitido.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                },
+                "example": {
+                  "exito": false,
+                  "codigo": "METODO_NO_PERMITIDO",
+                  "mensaje": "Método no permitido."
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "La clave pertenece a otra solicitud.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                },
+                "example": {
+                  "exito": false,
+                  "codigo": "IDEMPOTENCIA_CONFLICTO",
+                  "mensaje": "La clave pertenece a otra solicitud."
+                }
+              }
+            }
+          },
+          "412": {
+            "description": "El vínculo no corresponde a la revisión indicada.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                },
+                "example": {
+                  "exito": false,
+                  "codigo": "VINCULO_REVISION_OBSOLETA",
+                  "mensaje": "El vínculo no corresponde a la revisión indicada."
+                }
+              }
+            }
+          },
+          "413": {
+            "description": "Solicitud demasiado grande",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                },
+                "example": {
+                  "exito": false,
+                  "codigo": "ARCHIVO_DEMASIADO_GRANDE",
+                  "mensaje": "Solicitud demasiado grande"
+                }
+              }
+            }
+          },
+          "415": {
+            "description": "El contenido debe ser application/json",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                },
+                "example": {
+                  "exito": false,
+                  "codigo": "TIPO_NO_SOPORTADO",
+                  "mensaje": "El contenido debe ser application/json"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Servicio de vínculos no disponible.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                },
+                "example": {
+                  "exito": false,
+                  "codigo": "SERVICIO_NO_DISPONIBLE",
+                  "mensaje": "Servicio de vínculos no disponible."
+                }
+              }
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "pattern": "^[A-Za-z0-9_.:-]{1,120}$"
+            },
+            "example": "vinculo-ficticio-125"
+          },
+          {
+            "name": "If-Match",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "pattern": "^\"[a-f0-9]{64}\"$"
+            },
+            "description": "Obligatorio para reemplazar o desvincular.",
+            "example": "\"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\""
+          },
+          {
+            "name": "If-None-Match",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "enum": [
+                "*"
+              ]
+            },
+            "description": "Obligatorio para crear un vínculo."
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SolicitudVinculo"
+              },
+              "example": {
+                "alta_id": "125",
+                "usuario_id": "42",
+                "revision_permisos": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"
+              }
+            }
+          }
+        }
+      },
+      "delete": {
+        "operationId": "revocaVinculo",
+        "summary": "Revoca la revisión indicada",
+        "responses": {
+          "200": {
+            "description": "Resultado de la operación",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/VinculoRevocado"
+                },
+                "example": {
+                  "exito": true,
+                  "interfaz": "k3",
+                  "vinculo_id": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+                  "telegram_id": "900001",
+                  "alta_id": "125",
+                  "estado": "revocado",
+                  "revision": 2,
+                  "etag": "\"bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb\"",
+                  "usuario": null,
+                  "grupo": null,
+                  "revision_permisos": null,
+                  "permisos": [],
+                  "auditoria_id": "dddddddddddddddddddddddddddddddd"
+                }
+              }
+            },
+            "headers": {
+              "ETag": {
+                "schema": {
+                  "type": "string",
+                  "pattern": "^\"[a-f0-9]{64}\"$"
+                },
+                "example": "\"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\""
+              }
+            }
+          },
+          "400": {
+            "description": "La búsqueda contiene filtros no admitidos.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                },
+                "example": {
+                  "exito": false,
+                  "codigo": "FILTRO_INVALIDO",
+                  "mensaje": "La búsqueda contiene filtros no admitidos."
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Sesión inválida o vencida",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                },
+                "example": {
+                  "exito": false,
+                  "codigo": "SESION_INVALIDA",
+                  "mensaje": "Sesión inválida o vencida"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Sin permiso para administrar vínculos.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                },
+                "example": {
+                  "exito": false,
+                  "codigo": "SIN_PERMISO_DELEGACION",
+                  "mensaje": "Sin permiso para administrar vínculos."
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "El vínculo no existe.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                },
+                "example": {
+                  "exito": false,
+                  "codigo": "VINCULO_NO_ENCONTRADO",
+                  "mensaje": "El vínculo no existe."
+                }
+              }
+            }
+          },
+          "405": {
+            "description": "Método no permitido.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                },
+                "example": {
+                  "exito": false,
+                  "codigo": "METODO_NO_PERMITIDO",
+                  "mensaje": "Método no permitido."
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "La clave pertenece a otra solicitud.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                },
+                "example": {
+                  "exito": false,
+                  "codigo": "IDEMPOTENCIA_CONFLICTO",
+                  "mensaje": "La clave pertenece a otra solicitud."
+                }
+              }
+            }
+          },
+          "412": {
+            "description": "El vínculo no corresponde a la revisión indicada.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                },
+                "example": {
+                  "exito": false,
+                  "codigo": "VINCULO_REVISION_OBSOLETA",
+                  "mensaje": "El vínculo no corresponde a la revisión indicada."
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Servicio de vínculos no disponible.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                },
+                "example": {
+                  "exito": false,
+                  "codigo": "SERVICIO_NO_DISPONIBLE",
+                  "mensaje": "Servicio de vínculos no disponible."
+                }
+              }
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "pattern": "^[A-Za-z0-9_.:-]{1,120}$"
+            },
+            "example": "vinculo-ficticio-125"
+          },
+          {
+            "name": "If-Match",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "pattern": "^\"[a-f0-9]{64}\"$"
+            },
+            "description": "Obligatorio para reemplazar o desvincular.",
+            "example": "\"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\""
+          }
+        ]
+      }
+    },
+    "/api/v1/telegram/vinculos/{vinculo_id}/sesiones": {
+      "parameters": [
+        {
+          "name": "vinculo_id",
+          "in": "path",
+          "required": true,
+          "schema": {
+            "type": "string",
+            "pattern": "^[a-f0-9]{32}$"
+          },
+          "example": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+        }
+      ],
+      "post": {
+        "operationId": "emiteSesion",
+        "summary": "Emite una sesión de negocio de cinco minutos",
+        "responses": {
+          "201": {
+            "description": "Resultado de la operación",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Sesion"
+                },
+                "example": {
+                  "exito": true,
+                  "interfaz": "k3",
+                  "session_id": "dlg-0000000000000000000000000000000000000000000000000000000000000000",
+                  "expira_en": "2026-12-20T15:05:00Z",
+                  "vinculo_id": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+                  "usuario_id": "42",
+                  "revision": 1
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "La búsqueda contiene filtros no admitidos.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                },
+                "example": {
+                  "exito": false,
+                  "codigo": "FILTRO_INVALIDO",
+                  "mensaje": "La búsqueda contiene filtros no admitidos."
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Sesión inválida o vencida",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                },
+                "example": {
+                  "exito": false,
+                  "codigo": "SESION_INVALIDA",
+                  "mensaje": "Sesión inválida o vencida"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Sin permiso para administrar vínculos.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                },
+                "example": {
+                  "exito": false,
+                  "codigo": "SIN_PERMISO_DELEGACION",
+                  "mensaje": "Sin permiso para administrar vínculos."
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "El vínculo no existe.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                },
+                "example": {
+                  "exito": false,
+                  "codigo": "VINCULO_NO_ENCONTRADO",
+                  "mensaje": "El vínculo no existe."
+                }
+              }
+            }
+          },
+          "405": {
+            "description": "Método no permitido.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                },
+                "example": {
+                  "exito": false,
+                  "codigo": "METODO_NO_PERMITIDO",
+                  "mensaje": "Método no permitido."
+                }
+              }
+            }
+          },
+          "412": {
+            "description": "El vínculo no corresponde a la revisión indicada.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                },
+                "example": {
+                  "exito": false,
+                  "codigo": "VINCULO_REVISION_OBSOLETA",
+                  "mensaje": "El vínculo no corresponde a la revisión indicada."
+                }
+              }
+            }
+          },
+          "413": {
+            "description": "Solicitud demasiado grande",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                },
+                "example": {
+                  "exito": false,
+                  "codigo": "ARCHIVO_DEMASIADO_GRANDE",
+                  "mensaje": "Solicitud demasiado grande"
+                }
+              }
+            }
+          },
+          "415": {
+            "description": "El contenido debe ser application/json",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                },
+                "example": {
+                  "exito": false,
+                  "codigo": "TIPO_NO_SOPORTADO",
+                  "mensaje": "El contenido debe ser application/json"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Servicio de vínculos no disponible.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                },
+                "example": {
+                  "exito": false,
+                  "codigo": "SERVICIO_NO_DISPONIBLE",
+                  "mensaje": "Servicio de vínculos no disponible."
+                }
+              }
+            }
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SolicitudSesion"
+              },
+              "example": {
+                "telegram_id": "900001",
+                "alta_id": "125",
+                "revision": 1
+              }
+            }
+          }
+        }
+      }
+    }
+  },
+  "components": {
+    "securitySchemes": {
+      "SesionIntegracion": {
+        "type": "http",
+        "scheme": "bearer",
+        "description": "Sesión api- de la cuenta de integración con adm_usuario → telegram_delega."
+      }
+    },
+    "schemas": {
+      "Error": {
+        "type": "object",
+        "properties": {
+          "exito": {
+            "type": "boolean",
+            "enum": [
+              false
+            ]
+          },
+          "codigo": {
+            "type": "string"
+          },
+          "mensaje": {
+            "type": "string"
+          },
+          "auditoria_id": {
+            "type": "string",
+            "pattern": "^[a-f0-9]{32}$"
+          }
+        },
+        "required": [
+          "exito",
+          "codigo",
+          "mensaje"
+        ]
+      },
+      "Usuario": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "pattern": "^[1-9][0-9]{0,19}$"
+          },
+          "nombre": {
+            "type": "string"
+          },
+          "activo": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "id",
+          "nombre",
+          "activo"
+        ]
+      },
+      "Permisos": {
+        "type": "object",
+        "properties": {
+          "exito": {
+            "type": "boolean",
+            "enum": [
+              true
+            ]
+          },
+          "interfaz": {
+            "type": "string",
+            "enum": [
+              "ivitec",
+              "k3"
+            ]
+          },
+          "usuario": {
+            "type": "object",
+            "properties": {
+              "id": {
+                "type": "string",
+                "pattern": "^[1-9][0-9]{0,19}$"
+              },
+              "nombre": {
+                "type": "string"
+              },
+              "activo": {
+                "type": "boolean"
+              }
+            },
+            "required": [
+              "id",
+              "nombre",
+              "activo"
+            ]
+          },
+          "grupo": {
+            "type": "object",
+            "properties": {
+              "id": {
+                "type": "string",
+                "pattern": "^[1-9][0-9]{0,19}$"
+              },
+              "nombre": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "id",
+              "nombre"
+            ]
+          },
+          "revision_permisos": {
+            "type": "string",
+            "pattern": "^[a-f0-9]{64}$"
+          },
+          "permisos": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          }
+        },
+        "required": [
+          "exito",
+          "interfaz",
+          "usuario",
+          "grupo",
+          "revision_permisos",
+          "permisos"
+        ]
+      },
+      "Usuarios": {
+        "type": "object",
+        "properties": {
+          "exito": {
+            "type": "boolean",
+            "enum": [
+              true
+            ]
+          },
+          "interfaz": {
+            "type": "string",
+            "enum": [
+              "ivitec",
+              "k3"
+            ]
+          },
+          "registros": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string",
+                  "pattern": "^[1-9][0-9]{0,19}$"
+                },
+                "nombre": {
+                  "type": "string"
+                },
+                "activo": {
+                  "type": "boolean"
+                },
+                "grupo": {
+                  "type": "object",
+                  "properties": {
+                    "id": {
+                      "type": "string",
+                      "pattern": "^[1-9][0-9]{0,19}$"
+                    },
+                    "nombre": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "id",
+                    "nombre"
+                  ]
+                }
+              },
+              "required": [
+                "id",
+                "nombre",
+                "activo",
+                "grupo"
+              ]
+            }
+          },
+          "pagina": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "limite": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 5
+          },
+          "pagina_siguiente": {
+            "type": "integer",
+            "minimum": 1,
+            "nullable": true
+          }
+        },
+        "required": [
+          "exito",
+          "interfaz",
+          "registros",
+          "pagina",
+          "limite",
+          "pagina_siguiente"
+        ]
+      },
+      "Vinculo": {
+        "type": "object",
+        "properties": {
+          "exito": {
+            "type": "boolean",
+            "enum": [
+              true
+            ]
+          },
+          "interfaz": {
+            "type": "string",
+            "enum": [
+              "ivitec",
+              "k3"
+            ]
+          },
+          "vinculo_id": {
+            "type": "string",
+            "pattern": "^[a-f0-9]{32}$"
+          },
+          "telegram_id": {
+            "type": "string",
+            "pattern": "^[1-9][0-9]{0,19}$"
+          },
+          "alta_id": {
+            "type": "string",
+            "pattern": "^[1-9][0-9]{0,19}$"
+          },
+          "estado": {
+            "type": "string",
+            "enum": [
+              "activo",
+              "revocado",
+              "no_disponible"
+            ]
+          },
+          "revision": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "etag": {
+            "type": "string",
+            "pattern": "^\"[a-f0-9]{64}\"$"
+          },
+          "usuario": {
+            "type": "object",
+            "properties": {
+              "id": {
+                "type": "string",
+                "pattern": "^[1-9][0-9]{0,19}$"
+              },
+              "nombre": {
+                "type": "string"
+              },
+              "activo": {
+                "type": "boolean"
+              }
+            },
+            "required": [
+              "id",
+              "nombre",
+              "activo"
+            ],
+            "nullable": true
+          },
+          "grupo": {
+            "type": "object",
+            "properties": {
+              "id": {
+                "type": "string",
+                "pattern": "^[1-9][0-9]{0,19}$"
+              },
+              "nombre": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "id",
+              "nombre"
+            ],
+            "nullable": true
+          },
+          "revision_permisos": {
+            "type": "string",
+            "pattern": "^[a-f0-9]{64}$",
+            "nullable": true
+          },
+          "permisos": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          }
+        },
+        "required": [
+          "exito",
+          "interfaz",
+          "vinculo_id",
+          "telegram_id",
+          "alta_id",
+          "estado",
+          "revision",
+          "etag",
+          "usuario",
+          "grupo",
+          "revision_permisos",
+          "permisos"
+        ]
+      },
+      "VinculoGuardado": {
+        "type": "object",
+        "properties": {
+          "exito": {
+            "type": "boolean",
+            "enum": [
+              true
+            ]
+          },
+          "interfaz": {
+            "type": "string",
+            "enum": [
+              "ivitec",
+              "k3"
+            ]
+          },
+          "vinculo_id": {
+            "type": "string",
+            "pattern": "^[a-f0-9]{32}$"
+          },
+          "telegram_id": {
+            "type": "string",
+            "pattern": "^[1-9][0-9]{0,19}$"
+          },
+          "alta_id": {
+            "type": "string",
+            "pattern": "^[1-9][0-9]{0,19}$"
+          },
+          "estado": {
+            "type": "string",
+            "enum": [
+              "activo",
+              "revocado",
+              "no_disponible"
+            ]
+          },
+          "revision": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "etag": {
+            "type": "string",
+            "pattern": "^\"[a-f0-9]{64}\"$"
+          },
+          "usuario": {
+            "type": "object",
+            "properties": {
+              "id": {
+                "type": "string",
+                "pattern": "^[1-9][0-9]{0,19}$"
+              },
+              "nombre": {
+                "type": "string"
+              },
+              "activo": {
+                "type": "boolean"
+              }
+            },
+            "required": [
+              "id",
+              "nombre",
+              "activo"
+            ]
+          },
+          "grupo": {
+            "type": "object",
+            "properties": {
+              "id": {
+                "type": "string",
+                "pattern": "^[1-9][0-9]{0,19}$"
+              },
+              "nombre": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "id",
+              "nombre"
+            ]
+          },
+          "revision_permisos": {
+            "type": "string",
+            "pattern": "^[a-f0-9]{64}$"
+          },
+          "auditoria_id": {
+            "type": "string",
+            "pattern": "^[a-f0-9]{32}$"
+          }
+        },
+        "required": [
+          "exito",
+          "interfaz",
+          "vinculo_id",
+          "telegram_id",
+          "alta_id",
+          "estado",
+          "revision",
+          "etag",
+          "usuario",
+          "grupo",
+          "revision_permisos",
+          "auditoria_id"
+        ]
+      },
+      "VinculoRevocado": {
+        "type": "object",
+        "properties": {
+          "exito": {
+            "type": "boolean",
+            "enum": [
+              true
+            ]
+          },
+          "interfaz": {
+            "type": "string",
+            "enum": [
+              "ivitec",
+              "k3"
+            ]
+          },
+          "vinculo_id": {
+            "type": "string",
+            "pattern": "^[a-f0-9]{32}$"
+          },
+          "telegram_id": {
+            "type": "string",
+            "pattern": "^[1-9][0-9]{0,19}$"
+          },
+          "alta_id": {
+            "type": "string",
+            "pattern": "^[1-9][0-9]{0,19}$"
+          },
+          "estado": {
+            "type": "string",
+            "enum": [
+              "activo",
+              "revocado",
+              "no_disponible"
+            ]
+          },
+          "revision": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "etag": {
+            "type": "string",
+            "pattern": "^\"[a-f0-9]{64}\"$"
+          },
+          "usuario": {
+            "type": "object",
+            "properties": {
+              "id": {
+                "type": "string",
+                "pattern": "^[1-9][0-9]{0,19}$"
+              },
+              "nombre": {
+                "type": "string"
+              },
+              "activo": {
+                "type": "boolean"
+              }
+            },
+            "required": [
+              "id",
+              "nombre",
+              "activo"
+            ],
+            "nullable": true
+          },
+          "grupo": {
+            "type": "object",
+            "properties": {
+              "id": {
+                "type": "string",
+                "pattern": "^[1-9][0-9]{0,19}$"
+              },
+              "nombre": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "id",
+              "nombre"
+            ],
+            "nullable": true
+          },
+          "revision_permisos": {
+            "type": "string",
+            "pattern": "^[a-f0-9]{64}$",
+            "nullable": true
+          },
+          "permisos": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "auditoria_id": {
+            "type": "string",
+            "pattern": "^[a-f0-9]{32}$"
+          }
+        },
+        "required": [
+          "exito",
+          "interfaz",
+          "vinculo_id",
+          "telegram_id",
+          "alta_id",
+          "estado",
+          "revision",
+          "etag",
+          "usuario",
+          "grupo",
+          "revision_permisos",
+          "permisos",
+          "auditoria_id"
+        ]
+      },
+      "SolicitudVinculo": {
+        "type": "object",
+        "properties": {
+          "alta_id": {
+            "type": "string",
+            "pattern": "^[1-9][0-9]{0,19}$"
+          },
+          "usuario_id": {
+            "type": "string",
+            "pattern": "^[1-9][0-9]{0,19}$"
+          },
+          "revision_permisos": {
+            "type": "string",
+            "pattern": "^[a-f0-9]{64}$"
+          }
+        },
+        "required": [
+          "alta_id",
+          "usuario_id",
+          "revision_permisos"
+        ],
+        "additionalProperties": false
+      },
+      "SolicitudSesion": {
+        "type": "object",
+        "properties": {
+          "telegram_id": {
+            "type": "string",
+            "pattern": "^[1-9][0-9]{0,19}$"
+          },
+          "alta_id": {
+            "type": "string",
+            "pattern": "^[1-9][0-9]{0,19}$"
+          },
+          "revision": {
+            "type": "integer",
+            "minimum": 1
+          }
+        },
+        "required": [
+          "telegram_id",
+          "alta_id",
+          "revision"
+        ],
+        "additionalProperties": false
+      },
+      "Sesion": {
+        "type": "object",
+        "properties": {
+          "exito": {
+            "type": "boolean",
+            "enum": [
+              true
+            ]
+          },
+          "interfaz": {
+            "type": "string",
+            "enum": [
+              "ivitec",
+              "k3"
+            ]
+          },
+          "session_id": {
+            "type": "string",
+            "pattern": "^dlg-[a-f0-9]{64}$"
+          },
+          "expira_en": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "vinculo_id": {
+            "type": "string",
+            "pattern": "^[a-f0-9]{32}$"
+          },
+          "usuario_id": {
+            "type": "string",
+            "pattern": "^[1-9][0-9]{0,19}$"
+          },
+          "revision": {
+            "type": "integer",
+            "minimum": 1
+          }
+        },
+        "required": [
+          "exito",
+          "interfaz",
+          "session_id",
+          "expira_en",
+          "vinculo_id",
+          "usuario_id",
+          "revision"
+        ]
+      }
+    }
+  },
+  "x-catalogo-permisos": {
+    "facturas.consultar": {
+      "seccion": "fc_factura",
+      "acciones": [
+        "lista"
+      ],
+      "tablas": []
+    },
+    "facturas.descargar_pdf": {
+      "seccion": "fc_factura",
+      "acciones": [
+        "lista",
+        "genera_pdf"
+      ],
+      "tablas": []
+    },
+    "facturas.descargar_xml": {
+      "seccion": "fc_factura",
+      "acciones": [
+        "lista",
+        "descarga_xml"
+      ],
+      "tablas": []
+    },
+    "facturas.correo": {
+      "seccion": "fc_factura",
+      "acciones": [
+        "envia_cfdi"
+      ],
+      "tablas": []
+    },
+    "facturas.crear_borrador": {
+      "seccion": "fc_factura",
+      "acciones": [
+        "lista",
+        "alta_bd"
+      ],
+      "tablas": [
+        "fc_emision_operacion_api"
+      ]
+    },
+    "facturas.editar_borrador": {
+      "seccion": "fc_factura",
+      "acciones": [
+        "lista",
+        "modifica_bd"
+      ],
+      "tablas": [
+        "fc_emision_operacion_api"
+      ]
+    },
+    "facturas.descartar_borrador": {
+      "seccion": "fc_factura",
+      "acciones": [
+        "lista",
+        "elimina_bd"
+      ],
+      "tablas": [
+        "fc_emision_operacion_api"
+      ]
+    },
+    "facturas.agregar_partida": {
+      "seccion": "fc_factura",
+      "acciones": [
+        "lista",
+        "alta_partida_bd"
+      ],
+      "tablas": [
+        "fc_emision_operacion_api"
+      ]
+    },
+    "facturas.editar_partida": {
+      "seccion": "fc_factura",
+      "acciones": [
+        "lista",
+        "modifica_partida_bd"
+      ],
+      "tablas": [
+        "fc_emision_operacion_api"
+      ]
+    },
+    "facturas.retirar_partida": {
+      "seccion": "fc_factura",
+      "acciones": [
+        "lista",
+        "elimina_partida_api"
+      ],
+      "tablas": [
+        "fc_emision_operacion_api"
+      ]
+    },
+    "facturas.precio_manual": {
+      "seccion": "fc_factura",
+      "acciones": [
+        "lista",
+        "precio_manual_api",
+        [
+          "alta_partida_bd",
+          "modifica_partida_bd"
+        ]
+      ],
+      "tablas": [
+        "fc_emision_operacion_api"
+      ]
+    },
+    "facturas.descuento_partida": {
+      "seccion": "fc_factura",
+      "acciones": [
+        "lista",
+        "descuento_partida_api",
+        [
+          "alta_partida_bd",
+          "modifica_partida_bd"
+        ]
+      ],
+      "tablas": [
+        "fc_emision_operacion_api"
+      ]
+    },
+    "facturas.recalcular": {
+      "seccion": "fc_factura",
+      "acciones": [
+        "lista",
+        "modifica_partida_bd"
+      ],
+      "tablas": [
+        "fc_emision_operacion_api"
+      ]
+    },
+    "facturas.consultar_relaciones": {
+      "seccion": "fc_factura",
+      "acciones": [
+        "relaciones"
+      ],
+      "tablas": []
+    },
+    "facturas.agregar_relacion": {
+      "seccion": "fc_factura",
+      "acciones": [
+        "lista",
+        "fc_relacion_alta_bd",
+        "fc_factura_relacionada_alta_bd"
+      ],
+      "tablas": [
+        "fc_emision_operacion_api"
+      ]
+    },
+    "facturas.retirar_relacion": {
+      "seccion": "fc_factura",
+      "acciones": [
+        "lista",
+        "elimina_relacion_api"
+      ],
+      "tablas": [
+        "fc_emision_operacion_api"
+      ]
+    },
+    "facturas.duplicar": {
+      "seccion": "fc_factura",
+      "acciones": [
+        "lista",
+        "alta_bd",
+        "alta_partida_bd"
+      ],
+      "tablas": [
+        "fc_emision_operacion_api"
+      ]
+    },
+    "facturas.timbrar": {
+      "seccion": "fc_factura",
+      "acciones": [
+        "lista",
+        "timbra_xml"
+      ],
+      "tablas": [
+        "fc_emision_operacion_api",
+        "fc_timbrado_intento"
+      ]
+    },
+    "facturas.consultar_timbrado": {
+      "seccion": "fc_factura",
+      "acciones": [
+        "lista"
+      ],
+      "tablas": [
+        "fc_timbrado_intento"
+      ]
+    },
+    "facturas.cancelar": {
+      "seccion": "fc_factura",
+      "acciones": [
+        "lista",
+        "cancela_bd"
+      ],
+      "tablas": [
+        "fc_emision_operacion_api",
+        "fc_cancelacion_api"
+      ]
+    },
+    "facturas.consultar_cancelacion": {
+      "seccion": "fc_factura",
+      "acciones": [
+        "lista",
+        "verifica_cancelacion"
+      ],
+      "tablas": [
+        "fc_cancelacion_api"
+      ]
+    },
+    "facturas.historial": {
+      "seccion": "fc_factura",
+      "acciones": [
+        "lista",
+        "historial_emision_api"
+      ],
+      "tablas": [
+        "fc_emision_operacion_api"
+      ]
+    },
+    "clientes.consultar": {
+      "seccion": "com_cliente",
+      "acciones": [
+        "lista"
+      ],
+      "tablas": []
+    },
+    "clientes.alta": {
+      "seccion": "com_cliente",
+      "acciones": [
+        "alta_bd"
+      ],
+      "tablas": [
+        "com_cliente_operacion_api"
+      ]
+    },
+    "clientes.modificar": {
+      "seccion": "com_cliente",
+      "acciones": [
+        "modifica_bd"
+      ],
+      "tablas": [
+        "com_cliente_operacion_api"
+      ]
+    },
+    "clientes.baja": {
+      "seccion": "com_cliente",
+      "acciones": [
+        [
+          "desactiva_bd",
+          "status"
+        ]
+      ],
+      "tablas": [
+        "com_cliente_operacion_api"
+      ]
+    },
+    "clientes.reactivar": {
+      "seccion": "com_cliente",
+      "acciones": [
+        [
+          "activa_bd",
+          "status"
+        ]
+      ],
+      "tablas": [
+        "com_cliente_operacion_api"
+      ]
+    },
+    "clientes.eliminar": {
+      "seccion": "com_cliente",
+      "acciones": [
+        "elimina_bd"
+      ],
+      "tablas": [
+        "com_cliente_operacion_api"
+      ]
+    },
+    "clientes.leer_cif": {
+      "seccion": "com_cliente",
+      "acciones": [
+        "alta_bd"
+      ],
+      "tablas": []
+    },
+    "clientes.consultar_correos": {
+      "seccion": "com_cliente",
+      "acciones": [
+        [
+          "correo",
+          "com_email_cte.lista"
+        ]
+      ],
+      "tablas": []
+    },
+    "clientes.agregar_correo": {
+      "seccion": "com_cliente",
+      "acciones": [
+        [
+          "correo",
+          "com_email_cte.lista"
+        ],
+        [
+          "com_email_cte.alta_bd",
+          [
+            "correo",
+            "guarda_correo_bd"
+          ]
+        ]
+      ],
+      "tablas": [
+        "com_cliente_operacion_api"
+      ]
+    },
+    "clientes.modificar_correo": {
+      "seccion": "com_cliente",
+      "acciones": [
+        [
+          "correo",
+          "com_email_cte.lista"
+        ],
+        [
+          "com_email_cte.modifica_bd",
+          [
+            "correo",
+            "guarda_correo_bd"
+          ]
+        ]
+      ],
+      "tablas": [
+        "com_cliente_operacion_api"
+      ]
+    },
+    "clientes.eliminar_correo": {
+      "seccion": "com_cliente",
+      "acciones": [
+        [
+          "correo",
+          "com_email_cte.lista"
+        ],
+        [
+          "elimina_correo_api",
+          "com_email_cte.elimina_bd"
+        ]
+      ],
+      "tablas": [
+        "com_cliente_operacion_api"
+      ]
+    },
+    "productos.consultar": {
+      "seccion": "com_producto",
+      "acciones": [
+        "lista"
+      ],
+      "tablas": []
+    },
+    "productos.alta": {
+      "seccion": "com_producto",
+      "acciones": [
+        "alta_bd"
+      ],
+      "tablas": [
+        "com_producto_operacion_api"
+      ]
+    },
+    "productos.modificar": {
+      "seccion": "com_producto",
+      "acciones": [
+        "modifica_bd"
+      ],
+      "tablas": [
+        "com_producto_operacion_api"
+      ]
+    },
+    "productos.baja": {
+      "seccion": "com_producto",
+      "acciones": [
+        [
+          "estado_producto_api",
+          "status"
+        ]
+      ],
+      "tablas": [
+        "com_producto_operacion_api"
+      ]
+    },
+    "productos.reactivar": {
+      "seccion": "com_producto",
+      "acciones": [
+        [
+          "estado_producto_api",
+          "status"
+        ]
+      ],
+      "tablas": [
+        "com_producto_operacion_api"
+      ]
+    },
+    "productos.eliminar": {
+      "seccion": "com_producto",
+      "acciones": [
+        "elimina_bd"
+      ],
+      "tablas": [
+        "com_producto_operacion_api"
+      ]
+    },
+    "productos.consultar_precios": {
+      "seccion": "com_producto",
+      "acciones": [
+        "lista",
+        "aplicar_precio"
+      ],
+      "tablas": []
+    },
+    "productos.administrar_precios": {
+      "seccion": "com_producto",
+      "acciones": [
+        "lista",
+        "aplicar_precio",
+        "aplicar_precio_bd"
+      ],
+      "tablas": [
+        "com_producto_operacion_api"
+      ]
+    },
+    "productos.programar_precios": {
+      "seccion": "com_producto",
+      "acciones": [
+        "lista",
+        "aplicar_precio",
+        "aplicar_precio_bd"
+      ],
+      "tablas": [
+        "com_producto_operacion_api",
+        "com_precio_producto_vigencia"
+      ]
+    },
+    "productos.desactivar_precio": {
+      "seccion": "com_producto",
+      "acciones": [
+        "lista",
+        "aplicar_precio",
+        "desactivar_precio_bd"
+      ],
+      "tablas": [
+        "com_producto_operacion_api"
+      ]
+    },
+    "productos.consultar_impuestos": {
+      "seccion": "com_producto",
+      "acciones": [
+        "lista"
+      ],
+      "tablas": []
+    },
+    "productos.administrar_impuestos": {
+      "seccion": "com_producto",
+      "acciones": [
+        "modifica_bd"
+      ],
+      "tablas": [
+        "com_producto_operacion_api"
+      ]
+    },
+    "productos.historial": {
+      "seccion": "com_producto",
+      "acciones": [
+        "lista",
+        "historial_producto_api"
+      ],
+      "tablas": [
+        "com_producto_operacion_api"
+      ]
+    }
+  }
+}
