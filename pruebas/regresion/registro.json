@@ -2259,6 +2259,27 @@
         "testElAcuseConUuidIncorrectoNoSeExpone",
         "testElAcuseValidoConservaLosBytesDelXml"
       ]
+    },
+    {
+      "id": "telegram_usuarios",
+      "ejecutor": "ejecutar_phpunit.py",
+      "comprobaciones_esperadas": 8,
+      "fuentes": {
+        "orm/_telegram_usuarios_api.php": "75d71de9a69f0d61687d857df0933525f6c8298f8046cf9fb698ce1a0e8b84ad",
+        "orm/_permiso_accion_api.php": "66f8a9e0950e46486b4b82adbe5b49342c6c4ab26e0ae462400ec85f137ba936"
+      },
+      "limites": "Directorio, ACL activa, capacidades instaladas, revisión y alcance con PDO simulado.",
+      "clase_phpunit": "telegram_usuarios/TelegramUsuariosApiTest.php",
+      "casos": [
+        "testPaginaCincoCuentasYEscapaBusquedaLiteralConAlcance",
+        "testBuscaIdentificadorExactoSinPerderPrecisionNiDevolverOtrosDatos",
+        "testDeniegaIntegradorSinAccionNativaAntesDeLeerElAlcance",
+        "testOcultaIdFueraDeAlcanceConElMismoErrorQueInexistente",
+        "testSoloEnumeraAccionesVigentesYConSoporteDeInstalacion",
+        "testRevisionCambiaConPermisosGrupoEInstalacion",
+        "testLeeConBloqueoEnLaTransaccionDelVinculo",
+        "testSigueOcultandoLaCuentaSiRecibePermisoParaDelegarDuranteLaConsulta"
+      ]
     }
   ],
   "suites_complementarias": [
@@ -2677,6 +2698,20 @@
       "ejecutor": "pruebas/emision_descarte/ejecutar.py",
       "obligatoria": true,
       "limites": "Descarte, baja lógica, folio ocupado, reintento y exclusión de intento fiscal previo."
+    },
+    {
+      "id": "telegram_api",
+      "tipo": "http_mysql_aislados",
+      "ejecutor": "pruebas/telegram_api/ejecutar.py",
+      "obligatoria": true,
+      "limites": "Dos instalaciones de laboratorio. Sesiones, aislamiento, revocaciones, permisos, concurrencia, reintentos y auditoría. Sin PAC ni SMTP."
+    },
+    {
+      "id": "telegram_vinculos",
+      "tipo": "sql_aislado",
+      "ejecutor": "pruebas/telegram_vinculos/ejecutar.py",
+      "obligatoria": true,
+      "limites": "Vigencia, ETag, idempotencia, reemplazo y control de alcance con MySQL efímero."
     }
   ]
 }

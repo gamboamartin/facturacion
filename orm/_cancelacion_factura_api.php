@@ -161,19 +161,46 @@ final class _cancelacion_factura_api
         return [self::http_post($guardada), self::resultado($guardada, $confirmacion !== null)];
     }
 
-    public function consulta(string $id, int $grupo_id, bool $confirmada = false): array
+    public function consulta(string $id, int $grupo_id, bool $confirmada = false, ?\Closure $revalida = null): array
     {
-        if ($confirmada) {
-            $this->exige_permiso($grupo_id, 'lista');
-        }
-        $this->exige_permiso($grupo_id, 'verifica_cancelacion');
+        $autoriza = function () use ($grupo_id,$confirmada,$revalida): void {
+            if ($revalida !== null) {
+                $revalida();
+                if ($this->link->inTransaction()) {
+                    $acciones = (new _permiso_accion_api($this->link))->efectivos($grupo_id,true)[$this->tipo->value] ?? [];
+                    if (!isset($acciones['verifica_cancelacion']) || ($confirmada && !isset($acciones['lista']))) {
+                        throw new DomainException('Sin permiso para esta acción de cancelación',403);
+                    }
+                    return;
+                }
+            }
+            if ($confirmada) {
+                $this->exige_permiso($grupo_id, 'lista');
+            }
+            $this->exige_permiso($grupo_id, 'verifica_cancelacion');
+        };
+        $autoriza();
         $operacion = $this->operacion($id);
         $tabla = $this->tabla_operaciones();
-        $claim = $this->sql("UPDATE $tabla SET consultada_en = NOW(),
-            estado = IF(estado = 'ENVIANDO', 'POR_VERIFICAR', estado) WHERE id = ?
-            AND (estado IN ('PENDIENTE', 'POR_VERIFICAR')
-                OR (estado = 'ENVIANDO' AND fecha_alta < NOW() - INTERVAL 2 MINUTE))
-            AND (consultada_en IS NULL OR consultada_en < NOW() - INTERVAL 10 SECOND)", [$id]);
+        if ($revalida !== null) {
+            $this->link->beginTransaction();
+        }
+        try {
+            if ($revalida !== null) {
+                $autoriza();
+            }
+            $claim = $this->sql("UPDATE $tabla SET consultada_en = NOW(),
+                estado = IF(estado = 'ENVIANDO', 'POR_VERIFICAR', estado) WHERE id = ?
+                AND (estado IN ('PENDIENTE', 'POR_VERIFICAR')
+                    OR (estado = 'ENVIANDO' AND fecha_alta < NOW() - INTERVAL 2 MINUTE))
+                AND (consultada_en IS NULL OR consultada_en < NOW() - INTERVAL 10 SECOND)", [$id]);
+            if ($revalida !== null) {
+                $this->link->commit();
+            }
+        } catch (Throwable $error) {
+            $this->revierte();
+            throw $error;
+        }
         if ($claim->rowCount() === 0) {
             return [200, self::resultado($operacion, $confirmada)];
         }
@@ -183,6 +210,9 @@ final class _cancelacion_factura_api
             throw new DomainException('La factura ya no tiene el UUID de esta operación', 409);
         }
 
+        if ($revalida !== null) {
+            $autoriza();
+        }
         try {
             $estado = $this->pac->estado_sat($operacion, $factura);
         } catch (Throwable) {
@@ -191,7 +221,7 @@ final class _cancelacion_factura_api
         }
 
         if ($estado !== null) {
-            $this->confirma_estado($operacion, $estado);
+            $this->confirma_estado($operacion, $estado, $revalida === null ? null : $autoriza);
         }
         return [200, self::resultado($this->operacion($id), $confirmada)];
     }
@@ -225,10 +255,13 @@ final class _cancelacion_factura_api
         }
     }
 
-    private function confirma_estado(array $operacion, string $estado): void
+    private function confirma_estado(array $operacion, string $estado, ?\Closure $autoriza = null): void
     {
         $this->link->beginTransaction();
         try {
+            if ($autoriza !== null) {
+                $autoriza();
+            }
             $factura = $this->factura((int)$operacion['fc_factura_id'], true);
             if ($factura === false || strtolower((string)$factura['uuid']) !== $operacion['uuid']) {
                 throw new DomainException('La factura ya no tiene el UUID de esta operación', 409);

@@ -13,6 +13,7 @@ use gamboamartin\facturacion\models\_cancelacion_factura_api;
 use gamboamartin\facturacion\models\_pac_cancelacion_factura_api;
 use gamboamartin\facturacion\models\_permiso_accion_api;
 use gamboamartin\facturacion\models\_tipo_cfdi_api;
+use gamboamartin\facturacion\models\_telegram_sesion_api;
 use gamboamartin\facturacion\models\_catalogo_facturacion_api;
 use gamboamartin\facturacion\models\_cliente_error_api;
 use gamboamartin\facturacion\models\_cfdi_operaciones_api;
@@ -33,20 +34,28 @@ final class _sesion_http
     private const RUTA_MOTIVOS = '/api/v1/motivos-cancelacion';
     private const MAX_BYTES = 8192;
     private const TOKEN = 'api-[a-f0-9]{64}';
+    private const TOKEN_REST = '(?:api-|dlg-)[a-f0-9]{64}';
+    private static ?string $recursoDelegado = null;
+    private static ?string $referenciaDelegada = null;
+    private static ?_telegram_sesion_api $auditoriaDelegada = null;
     private const SESION_INVALIDA = 'Sesión inválida o vencida';
 
     public static function procesa_peticion(): void
     {
         $ruta = explode('?', $_SERVER['REQUEST_URI'] ?? '', 2)[0];
+        $metodo = $_SERVER['REQUEST_METHOD'] ?? '';
+        self::protege_delegacion($ruta,$metodo);
         if ($ruta === self::RUTA) {
             unset($_GET['session_id']);
             self::loguea();
+        }
+        if ($ruta === '/api/v1/telegram' || str_starts_with($ruta,'/api/v1/telegram/')) {
+            self::telegram($ruta,$metodo);
         }
         if ($ruta === self::RUTA_FACTURAS || $ruta === self::RUTA_MOTIVOS) {
             self::consulta_get($ruta);
         }
 
-        $metodo = $_SERVER['REQUEST_METHOD'] ?? '';
         $emision = str_starts_with($ruta, '/api/v1/')
             ? _emision_http_api::ruta($ruta, $metodo, self::contrato_emision()) : null;
         if ($emision !== null) {
@@ -100,7 +109,7 @@ final class _sesion_http
 
         // La sesión de integración solo se recibe en cabecera para evitar que viaje en URLs.
         $session_id = $_GET['session_id'] ?? '';
-        if (is_string($session_id) && str_starts_with(strtolower(ltrim($session_id)), 'api-')) {
+        if (is_string($session_id) && preg_match('/\A(?:api-|dlg-)/i',ltrim($session_id))) {
             self::responde(401, self::SESION_INVALIDA);
         }
 
@@ -143,6 +152,89 @@ final class _sesion_http
         $_GET['session_id'] = $partes[1];
     }
 
+    private static function protege_delegacion(string $ruta,string $metodo): void
+    {
+        $cabecera = $_SERVER['HTTP_AUTHORIZATION'] ?? '';
+        if (!preg_match('/\ABearer\s+dlg-/i',$cabecera)) {
+            return;
+        }
+        if (!preg_match('/\A(?i:Bearer) (dlg-[a-f0-9]{64})\z/D',$cabecera) || array_key_exists('session_id',$_GET)) {
+            self::envia_json(401,['exito'=>false,'codigo'=>'SESION_INVALIDA','mensaje'=>self::SESION_INVALIDA]);
+        }
+        self::$recursoDelegado = _telegram_http_api::negocio($ruta,$metodo,self::contrato_emision());
+        if (self::$recursoDelegado === null) {
+            self::envia_json(403,['exito'=>false,'codigo'=>'ALCANCE_SESION_DELEGADA',
+                'mensaje'=>'La sesión delegada solo admite operaciones de negocio habilitadas.']);
+        }
+    }
+
+    private static function telegram(string $ruta,string $metodo): never
+    {
+        if (!self::es_https()) {
+            self::envia_json(403,['exito'=>false,'codigo'=>'HTTPS_REQUERIDO','mensaje'=>'Se requiere HTTPS.']);
+        }
+        if (array_key_exists('session_id',$_GET) || !preg_match('/\A(?i:Bearer) (' . self::TOKEN . ')\z/D',
+            $_SERVER['HTTP_AUTHORIZATION'] ?? '',$token)) {
+            self::envia_json(401,['exito'=>false,'codigo'=>'SESION_INVALIDA','mensaje'=>self::SESION_INVALIDA]);
+        }
+        ini_set('display_errors','0');
+        try {
+            $link = self::conexion();
+            $sesion = self::sesion_bearer($link,$token[1]);
+            if ($sesion === null) {
+                throw new _cliente_error_api(self::SESION_INVALIDA,401,'SESION_INVALIDA');
+            }
+            (new _telegram_sesion_api($link))->exigeIntegrador((int)$sesion['adm_grupo_id']);
+            $partes = _telegram_http_api::ruta($ruta);
+            if ($partes === null) {
+                throw new _cliente_error_api('Recurso de vínculos no encontrado.',404,'RECURSO_NO_ENCONTRADO');
+            }
+            [$recurso,$id,$permitidos] = $partes;
+            if (!in_array($metodo,$permitidos,true)) {
+                header('Allow: ' . implode(', ',$permitidos));
+                throw new _cliente_error_api('Método no permitido.',405,'METODO_NO_PERMITIDO');
+            }
+            if (($metodo !== 'GET' && $_GET !== []) || ($recurso === 'vinculos' && $metodo === 'GET' && $_GET !== [])) {
+                throw new _cliente_error_api('La operación no admite filtros.',400,'FILTRO_INVALIDO');
+            }
+            [$estado,$respuesta] = (new _telegram_http_api($link,(int)$sesion['adm_usuario_id'],(int)$sesion['adm_grupo_id']))
+                ->atiende($metodo,$recurso,$id,in_array($metodo,['PUT','POST'],true) ? self::datos_json() : $_GET,$_SERVER);
+            if (isset($respuesta['etag']) && preg_match('/\A"[a-f0-9]{64}"\z/D',$respuesta['etag'])) {
+                header('ETag: ' . $respuesta['etag']);
+            }
+            self::envia_json($estado,$respuesta);
+        } catch (DomainException $error) {
+            $estado = $error->getCode();
+            self::envia_json($estado,['exito'=>false,
+                'codigo'=>$error instanceof _cliente_error_api ? $error->codigo : self::error_clientes($estado),
+                'mensaje'=>$error->getMessage()] + ($error instanceof _cliente_error_api ? $error->detalle : []));
+        } catch (Throwable) {
+            error_log('Facturación: error interno del servicio de vínculos');
+            self::envia_json(503,['exito'=>false,'codigo'=>'SERVICIO_NO_DISPONIBLE','mensaje'=>'Servicio de vínculos no disponible.']);
+        }
+    }
+
+    private static function contexto_api(array $sesion): array
+    {
+        $datos = ['usuario_id'=>(int)$sesion['adm_usuario_id'],'grupo_id'=>(int)$sesion['adm_grupo_id']];
+        if (isset($sesion['integrador_id'])) {
+            $datos['integrador_id'] = (int)$sesion['integrador_id'];
+        }
+        return $datos;
+    }
+
+    private static function cierra_delegacion(int $estado): void
+    {
+        if (self::$referenciaDelegada === null) {
+            return;
+        }
+        try {
+            self::$auditoriaDelegada->cierra(self::$referenciaDelegada,$estado);
+        } catch (Throwable) {
+            error_log('Facturación: el resultado de una solicitud delegada requiere conciliarse.');
+        }
+    }
+
     private static function consulta_get(string $ruta): never
     {
         $es_catalogo = $ruta === self::RUTA_MOTIVOS;
@@ -158,7 +250,7 @@ final class _sesion_http
 
         $autorizacion = $_SERVER['HTTP_AUTHORIZATION'] ?? '';
         if (array_key_exists('session_id', $_GET) ||
-            !preg_match('/\A(?i:Bearer) (' . self::TOKEN . ')\z/', $autorizacion, $partes)) {
+            !preg_match('/\A(?i:Bearer) (' . self::TOKEN_REST . ')\z/', $autorizacion, $partes)) {
             self::envia_json(401, $error + ['mensaje' => self::SESION_INVALIDA]);
         }
 
@@ -206,7 +298,7 @@ final class _sesion_http
         if (!self::es_https()) {
             self::envia_json(403, $error + ['mensaje' => 'Se requiere HTTPS']);
         }
-        if (array_key_exists('session_id', $_GET) || !preg_match('/\A(?i:Bearer) (' . self::TOKEN . ')\z/',
+        if (array_key_exists('session_id', $_GET) || !preg_match('/\A(?i:Bearer) (' . self::TOKEN_REST . ')\z/',
             $_SERVER['HTTP_AUTHORIZATION'] ?? '', $token)) {
             if ($esCatalogo) $error['codigo'] = 'SESION_INVALIDA';
             self::envia_json(401, $error + ['mensaje' => self::SESION_INVALIDA]);
@@ -237,7 +329,7 @@ final class _sesion_http
             }
             $grupo = (int)$sesion['adm_grupo_id'];
             $usuario = (int)$sesion['adm_usuario_id'];
-            $_SESSION = ['usuario_id' => $usuario, 'grupo_id' => $grupo];
+            $_SESSION = self::contexto_api($sesion);
             $tipo = _tipo_cfdi_api::de_recurso($ruta[1]);
             $id = self::id_en_ruta($ruta[2] ?? '');
             $subrecurso = $ruta[3] ?? '';
@@ -329,6 +421,7 @@ final class _sesion_http
         }
         if ($estado === 200 && isset($respuesta['archivo'])) {
             $respondida = true;
+            self::cierra_delegacion(200);
             $formato = $respuesta['formato'];
             http_response_code(200);
             header('Content-Type: ' . ($formato === 'pdf' ? 'application/pdf' : 'application/xml'));
@@ -396,7 +489,8 @@ final class _sesion_http
         return match ($recurso) {
             'partidas' => $servicio->partidas($id,$metodo,$parte,$datos),
             'relaciones' => $servicio->relaciones($id,$metodo,$parte,$datos),
-            'correos' => $metodo === 'GET' ? $servicio->destinatarios_correo($id) : $servicio->envio_correo($id),
+            'correos' => $metodo === 'GET' ? $servicio->destinatarios_correo($id)
+                : $servicio->envio_correo($id,self::$recursoDelegado !== null ? $sesion : null),
             'xml','pdf' => $servicio->descarga($id,$recurso),
             default => self::factura_ampliada_lectura($link,$grupo,$usuario,$id,$datos,$servicio),
         };
@@ -472,7 +566,7 @@ final class _sesion_http
             header('Allow: ' . $metodo);
             self::envia_json(405, $error + ['mensaje' => 'Método no permitido']);
         }
-        if (array_key_exists('session_id', $_GET) || !preg_match('/\A(?i:Bearer) (' . self::TOKEN . ')\z/',
+        if (array_key_exists('session_id', $_GET) || !preg_match('/\A(?i:Bearer) (' . self::TOKEN_REST . ')\z/',
             $_SERVER['HTTP_AUTHORIZATION'] ?? '', $partes)) {
             self::envia_json(401, $error + ['mensaje' => self::SESION_INVALIDA]);
         }
@@ -488,7 +582,7 @@ final class _sesion_http
             }
             $usuario_id = (int)$sesion['adm_usuario_id'];
             $grupo_id = (int)$sesion['adm_grupo_id'];
-            $_SESSION = ['usuario_id' => $usuario_id, 'grupo_id' => $grupo_id];
+            $_SESSION = self::contexto_api($sesion);
             $servicio = new _cancelacion_factura_api($link, new _pac_cancelacion_factura_api($link, $tipo), $tipo);
             if ($metodo === 'POST') {
                 $id = filter_var($referencia, FILTER_VALIDATE_INT, ['options' => ['min_range' => 1]]);
@@ -497,7 +591,10 @@ final class _sesion_http
                 }
                 [$estado, $respuesta] = $servicio->solicita($id, self::datos_json(), $usuario_id, $grupo_id);
             } else {
-                [$estado, $respuesta] = $servicio->consulta($referencia, $grupo_id, $tipo === _tipo_cfdi_api::Factura && self::contrato_emision());
+                $revalida = self::$recursoDelegado === null ? null
+                    : self::revalida_sesion($link,$partes[1],$grupo_id,$usuario_id);
+                [$estado, $respuesta] = $servicio->consulta($referencia,$grupo_id,
+                    $tipo === _tipo_cfdi_api::Factura && (self::contrato_emision() || $revalida !== null),$revalida);
             }
         } catch (DomainException $rechazo) {
             $estado = $rechazo->getCode();
@@ -538,6 +635,27 @@ final class _sesion_http
 
     private static function sesion_bearer(PDO $link, string $token): ?array
     {
+        if (str_starts_with($token,'dlg-')) {
+            if (self::$recursoDelegado === null) {
+                return null;
+            }
+            $servicio = new _telegram_sesion_api($link);
+            try {
+                $sesion = $servicio->resuelve($token);
+            } catch (\PDOException $error) {
+                if ((int)($error->errorInfo[1] ?? 0) === 1146) {
+                    return null;
+                }
+                throw $error;
+            }
+            if ($sesion !== null && self::$referenciaDelegada === null) {
+                self::$referenciaDelegada = $servicio->audita($sesion,$_SERVER['REQUEST_METHOD'],self::$recursoDelegado);
+                self::$auditoriaDelegada = $servicio;
+                $_SERVER['HTTP_X_CORRELATION_ID'] = self::$referenciaDelegada;
+                header('X-Audit-Id: ' . self::$referenciaDelegada);
+            }
+            return $sesion;
+        }
         $consulta = $link->prepare("SELECT u.id AS adm_usuario_id, u.adm_grupo_id
             FROM adm_session s
             JOIN adm_usuario u ON u.id = s.adm_usuario_id AND u.status = 'activo'
@@ -673,6 +791,7 @@ final class _sesion_http
 
     private static function envia_json(int $estado, array $respuesta): never
     {
+        self::cierra_delegacion($estado);
         http_response_code($estado);
         header('Content-Type: application/json; charset=utf-8');
         header('Cache-Control: no-store');
