@@ -23,6 +23,7 @@ use gamboamartin\facturacion\models\_emision_borrador_api;
 use gamboamartin\facturacion\models\_emision_resumen_api;
 use gamboamartin\facturacion\models\_emision_timbrado_api;
 use gamboamartin\facturacion\models\_motivos_cancelacion_api;
+use gamboamartin\facturacion\models\_aguaban_medicion;
 use PDO;
 use RuntimeException;
 use Throwable;
@@ -55,6 +56,9 @@ final class _sesion_http
         }
         if ($ruta === self::RUTA_FACTURAS || $ruta === self::RUTA_MOTIVOS) {
             self::consulta_get($ruta);
+        }
+        if ($ruta === '/api/v1/aguaban' || str_starts_with($ruta, '/api/v1/aguaban/')) {
+            self::medicion_aguaban($ruta, $metodo);
         }
 
         $emision = str_starts_with($ruta, '/api/v1/')
@@ -293,6 +297,36 @@ final class _sesion_http
     private static function contrato_emision(): bool
     {
         return ($_SERVER['HTTP_X_CONTRATO_EMISION'] ?? '') === '1';
+    }
+
+    private static function medicion_aguaban(string $ruta, string $metodo): never
+    {
+        ini_set('display_errors', '0');
+        if (!self::es_https()) {
+            self::envia_json(403, ['exito' => false, 'mensaje' => 'Se requiere HTTPS.']);
+        }
+        if (isset($_GET['session_id']) || !preg_match('/\A(?i:Bearer) ('.self::TOKEN.')\z/D',
+            $_SERVER['HTTP_AUTHORIZATION'] ?? '', $token)) {
+            self::envia_json(401, ['exito' => false, 'mensaje' => self::SESION_INVALIDA]);
+        }
+        try {
+            $link = self::conexion();
+            $sesion = self::sesion_bearer($link, $token[1]);
+            if ($sesion === null) {
+                self::envia_json(401, ['exito' => false, 'mensaje' => self::SESION_INVALIDA]);
+            }
+            $_SESSION = self::contexto_api($sesion);
+            [$estado, $respuesta] = _aguaban_medicion_http::atender(
+                new _aguaban_medicion($link, (int)$sesion['adm_usuario_id']), $ruta, $metodo
+            );
+            self::envia_json($estado, ['exito' => true] + $respuesta);
+        } catch (Throwable $error) {
+            [$estado, $mensaje] = _aguaban_medicion::error($error);
+            if ($estado >= 500) {
+                error_log('Facturación: no se pudo atender el recurso de medición de Aguabán');
+            }
+            self::envia_json($estado, ['exito' => false, 'mensaje' => $mensaje]);
+        }
     }
 
     private static function recursos_v1(array $ruta): never

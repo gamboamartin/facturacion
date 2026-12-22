@@ -18,6 +18,8 @@ final class AutorizacionSyncTest extends TestCase
     {
         require_once __DIR__ . '/soporte.php';
         require_once RAIZ_REPOSITORIO_PRUEBAS . '/orm/_aguaban_ruta_acceso.php';
+        require_once RAIZ_REPOSITORIO_PRUEBAS . '/orm/_aguaban_consumo.php';
+        require_once RAIZ_REPOSITORIO_PRUEBAS . '/orm/_aguaban_cierre.php';
         require_once RAIZ_REPOSITORIO_PRUEBAS . '/api/base_movil/proyectos/aguaban/sincronizacion.php';
 
         $this->pdo = new SyncPDO();
@@ -337,6 +339,15 @@ final class AutorizacionSyncTest extends TestCase
         self::assertSame([20, 21], array_column(aguaban_lectura::$altas, 'aguaban_medidor_id'));
         self::assertSame(['manana', 'manana'], array_column(aguaban_lectura::$altas, 'turno'));
         self::assertSame(1, $this->pdo->commits);
+    }
+
+    public function testSincronizacionAnteriorNoInsertaDespuesDelCierre(): void
+    {
+        $this->pdo->cierresInstalados = $this->pdo->periodoCerrado = true;
+        $resultado = $this->lote([$this->lectura()]);
+        self::assertSame(409, $resultado['http_code']);
+        self::assertSame([], aguaban_lectura::$altas);
+        self::assertSame(1, $this->pdo->rollbacks);
     }
 
     public function testUuidOtroMedidorFechaOTurnoGeneraConflictoInclusoParaAdmin(): void

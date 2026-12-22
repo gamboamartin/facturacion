@@ -1134,9 +1134,9 @@
     {
       "id": "aguaban_sync_autorizacion",
       "ejecutor": "ejecutar_phpunit.py",
-      "comprobaciones_esperadas": 29,
+      "comprobaciones_esperadas": 30,
       "fuentes": {
-        "api/base_movil/proyectos/aguaban/sincronizacion.php": "d655bf12cfbb93251bcc959b3f261e6b84a062e4ff71f3f1c8d1019ae862b524",
+        "api/base_movil/proyectos/aguaban/sincronizacion.php": "5c5b694820c83e525eb110ac31fd89ffe59cca692fa4ab410a3b6c59a30ef3e9",
         "orm/_aguaban_ruta_acceso.php": "56002353f4de160721984b5f9050aad8765c84d6bef111b38f4be124f7411338"
       },
       "limites": "Lecturas por punto y medidor con PDO y modelos simulados. Comprueba acceso, autor, referencias, transacciones, idempotencia y conflictos. Sin SQL real ni operaciones fiscales.",
@@ -1167,10 +1167,28 @@
         "testMedidorExplicitoDelPuntoSeConservaYElOmitidoNoSeInfiere",
         "testMedidorDeOtroPuntoOInactivoGeneraConflictoAntesDeConsultarUuid",
         "testConservaAmbosMedidoresDelMismoPuntoFechaYTurno",
+        "testSincronizacionAnteriorNoInsertaDespuesDelCierre",
         "testUuidOtroMedidorFechaOTurnoGeneraConflictoInclusoParaAdmin",
         "testJwtInvalidoNoIniciaLoteNiUsaSesionPhpAnterior",
         "testLoteConConflictoRevierteLaTransaccionSinConfirmarla",
         "testReferenciasYDatosInvalidosSeRechazanAntesDeConsultarDuplicados"
+      ]
+    },
+    {
+      "id": "aguaban_operacion_reportes",
+      "ejecutor": "ejecutar_phpunit.py",
+      "comprobaciones_esperadas": 4,
+      "fuentes": {
+        "orm/_aguaban_consumo.php": "b0321908bf0ed622485306fd240255a9e5e2b3b2bad40944c40d846863096c44",
+        "controllers/_aguaban_medicion_http.php": "7e07a42bc271b8a306dd4ae1d04479920a9784ec5fdca9d99ec97121bd937648"
+      },
+      "limites": "Cortes de los ejemplos de Aguabán con acumulados sintéticos y despacho HTTP sin base real.",
+      "clase_phpunit": "aguaban_medicion/OperacionMedicionTest.php",
+      "casos": [
+        "testMismoAcumuladoDistingueDiurnoYCierreDiario",
+        "testConcentradoConservaCorteBaseYCoberturaParcial",
+        "testContratoSeparaConsultaCapturaYDescarga",
+        "testOperacionDeEscrituraRechazaGet"
       ]
     },
     {
@@ -2716,6 +2734,31 @@
       "obligatoria_antes_commit": true,
       "casos": 12,
       "limites": "Unicidad por rol activo, conservación de lecturas por medidor, concurrencia y reversión focal en MySQL aislado."
+    },
+    {
+      "id": "aguaban_captura",
+      "tipo": "integracion_mysql_efimero",
+      "ejecutor": "pruebas/aguaban_captura/ejecutar.py",
+      "registro": "pruebas/aguaban_captura/registro.json",
+      "obligatoria": true,
+      "casos": 11
+    },
+    {
+      "id": "aguaban_cierre",
+      "tipo": "integracion_mysql_efimero",
+      "ejecutor": "pruebas/aguaban_cierre/ejecutar.py",
+      "registro": "pruebas/aguaban_cierre/registro.json",
+      "obligatoria": true,
+      "casos": 10
+    },
+    {
+      "id": "aguaban_operacion",
+      "tipo": "http_mysql_aislados",
+      "ejecutor": "pruebas/aguaban_operacion/ejecutar.py",
+      "registro": "pruebas/aguaban_operacion/registro.json",
+      "obligatoria": true,
+      "casos": 9,
+      "limites": "Bearer, alcance por ruta, cargas reales, cierres y entrega de fotos y videos al expediente RF-04 con PHP y MySQL aislados."
     },
     {
       "id": "telegram_api",

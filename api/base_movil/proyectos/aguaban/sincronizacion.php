@@ -5,6 +5,7 @@ use base_movil\v1\src\app_sesion;
 use gamboamartin\errores\errores;
 use gamboamartin\facturacion\models\aguaban_lectura;
 use gamboamartin\facturacion\models\aguaban_lectura_evidencia;
+use gamboamartin\facturacion\models\_aguaban_cierre;
 use PDO;
 use RuntimeException;
 use gamboamartin\facturacion\models\_aguaban_ruta_acceso;
@@ -226,6 +227,7 @@ class sincronizacion
 
         // Registrar la lectura únicamente cuando no existe.
         if (!$duplicada) {
+            $this->exige_periodo_abierto($punto_id, $validacion['fecha_programada']);
             $modelo_lectura->registro =
                 $this->construye_registro_lectura(
                     item: $item,
@@ -268,7 +270,8 @@ class sincronizacion
             item: $item,
             lectura_id: $lectura_id,
             lectura_uuid: $uuid,
-            modelo_evidencia: $modelo_evidencia
+            modelo_evidencia: $modelo_evidencia,
+            antes_de_guardar: fn() => $this->exige_periodo_abierto($punto_id, $validacion['fecha_programada'])
         );
 
         if (isset($evidencias_procesadas['error'])) {
@@ -719,11 +722,23 @@ class sincronizacion
     }
 
 
+    private ?bool $cierres_instalados = null;
+
+    private function exige_periodo_abierto(int $punto_id, string $fecha): void
+    {
+        $this->cierres_instalados ??= (bool)$this->link->query("SELECT COUNT(*) FROM information_schema.TABLES
+            WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'aguaban_medicion_cierre'")->fetchColumn();
+        if ($this->cierres_instalados) {
+            _aguaban_cierre::exigir_periodo_abierto($this->link, $punto_id, $fecha);
+        }
+    }
+
     private function procesa_evidencias_lectura(
         array $item,
         int $lectura_id,
         string $lectura_uuid,
-        aguaban_lectura_evidencia $modelo_evidencia
+        aguaban_lectura_evidencia $modelo_evidencia,
+        ?\Closure $antes_de_guardar = null
     ): array {
         if (!isset($item['evidencias'])) {
             return array();
@@ -743,7 +758,8 @@ class sincronizacion
                 evidencia: $evidencia,
                 lectura_id: $lectura_id,
                 lectura_uuid: $lectura_uuid,
-                modelo_evidencia: $modelo_evidencia
+                modelo_evidencia: $modelo_evidencia,
+                antes_de_guardar: $antes_de_guardar
             );
             if (isset($resultado['error'])) {
                 return $resultado;
@@ -759,7 +775,8 @@ class sincronizacion
         array $evidencia,
         int $lectura_id,
         string $lectura_uuid,
-        aguaban_lectura_evidencia $modelo_evidencia
+        aguaban_lectura_evidencia $modelo_evidencia,
+        ?\Closure $antes_de_guardar = null
     ): array {
         $validacion = $this->valida_evidencia($evidencia);
         if (isset($validacion['error'])) {
@@ -780,6 +797,7 @@ class sincronizacion
         }
 
         if (!$duplicada) {
+            $antes_de_guardar?->__invoke();
             $registro = array(
                 'uuid' => $uuid,
                 'aguaban_lectura_id' => $lectura_id,

@@ -100,6 +100,8 @@ namespace {
         public bool $tx = true;
         public int $commits = 0;
         public int $rollbacks = 0;
+        public bool $cierresInstalados = false;
+        public bool $periodoCerrado = false;
 
         public function __construct() {}
 
@@ -108,6 +110,14 @@ namespace {
             $sql = preg_replace('/\s+/', ' ', trim($query));
             $this->sql[] = $sql;
             return new SyncStatement($this, $sql);
+        }
+
+        public function query(string $query, ?int $fetchMode = null, mixed ...$fetchModeArgs): PDOStatement|false
+        {
+            if (!str_contains($query, 'information_schema.TABLES')) {
+                throw new RuntimeException('Consulta directa no prevista.');
+            }
+            return new SyncStatement($this, 'CATALOGO_DE_CIERRES');
         }
 
         public function inTransaction(): bool
@@ -137,6 +147,12 @@ namespace {
 
         public function filas(string $sql, array $parametros): array
         {
+            if ($sql === 'CATALOGO_DE_CIERRES') {
+                return [['cantidad' => (int)$this->cierresInstalados]];
+            }
+            if (str_contains($sql, 'FROM aguaban_medicion_cierre')) {
+                return $this->periodoCerrado ? [['id' => 81]] : [];
+            }
             if (str_contains($sql, 'SELECT DISTINCT a.descripcion')) {
                 return $this->guardAdmin ? [['descripcion' => 'modifica_bd']] : [];
             }
@@ -188,6 +204,12 @@ namespace {
             $this->parametros = $params ?? [];
             $this->pdo->parametros[] = $this->parametros;
             return true;
+        }
+
+        public function fetchColumn(int $column = 0): mixed
+        {
+            $fila = $this->pdo->filas($this->sql, $this->parametros)[0] ?? [];
+            return array_values($fila)[$column] ?? false;
         }
 
         public function fetchAll(int $mode = PDO::FETCH_DEFAULT, mixed ...$args): array

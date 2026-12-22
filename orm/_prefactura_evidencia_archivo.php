@@ -14,7 +14,8 @@ final class _prefactura_evidencia_archivo
     public const MAX_BYTES_LOTE = 52428800;
     public const EXTENSIONES = ['jpg','jpeg','png','webp','pdf','doc','docx','xls','xlsx','eml','msg'];
     private readonly string $root;
-    public function __construct(string $root, private readonly ?Closure $comprobarUpload = null, private readonly ?Closure $moverUpload = null)
+    public function __construct(string $root, private readonly ?Closure $comprobarUpload = null, private readonly ?Closure $moverUpload = null,
+        private readonly bool $aceptaVideoPrivado = false)
     {
         $real=realpath($root);
         if($real===false || !is_dir($real) || is_link($root) || $real!==rtrim($root,'/') || !is_writable($real)) {
@@ -39,6 +40,9 @@ final class _prefactura_evidencia_archivo
         $tamano=filesize($ruta);
         if($tamano===false||$tamano<1||$tamano>self::MAX_BYTES||(int)($archivo['size']??-1)!==$tamano)throw new InvalidArgumentException('Cada evidencia debe pesar entre 1 byte y 20 MB.',422);
         $ext=strtolower(pathinfo($nombre,PATHINFO_EXTENSION));
+        if ($ext === 'mp4' && $this->aceptaVideoPrivado && $this->comprobarUpload !== null && $this->moverUpload !== null) {
+            return $this->validar_video_privado($ruta, $nombre, $tamano);
+        }
         if(!in_array($ext,self::EXTENSIONES,true))throw new InvalidArgumentException('Usa fotos JPG, PNG o WebP, PDF, Word, Excel o correos EML/MSG.',422);
         $mime=(new \finfo(FILEINFO_MIME_TYPE))->file($ruta);
         $head=file_get_contents($ruta,false,null,0,32);
@@ -67,6 +71,16 @@ final class _prefactura_evidencia_archivo
         }
         if(!$valido)throw new InvalidArgumentException('El contenido del archivo no corresponde a su extensión. Revisa el documento.',422);
         return ['nombre_original'=>$nombre,'extension'=>$ext,'mime'=>$tipo,'tamano'=>$tamano,'sha256'=>hash_file('sha256',$ruta),'tmp_name'=>$ruta];
+    }
+    private function validar_video_privado(string $ruta, string $nombre, int $tamano): array
+    {
+        $mime = (new \finfo(FILEINFO_MIME_TYPE))->file($ruta);
+        $cabecera = file_get_contents($ruta, false, null, 0, 12);
+        if ($mime !== 'video/mp4' || !is_string($cabecera) || substr($cabecera, 4, 4) !== 'ftyp') {
+            throw new InvalidArgumentException('El respaldo de Medición no contiene un video MP4 válido.', 422);
+        }
+        return ['nombre_original' => $nombre, 'extension' => 'mp4', 'mime' => $mime,
+            'tamano' => $tamano, 'sha256' => hash_file('sha256', $ruta), 'tmp_name' => $ruta];
     }
     private function office(string $ruta,string $ext): void
     {

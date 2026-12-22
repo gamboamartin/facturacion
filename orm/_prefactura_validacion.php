@@ -289,12 +289,16 @@ final class _prefactura_validacion
             }
         }
     }
-    public function enviar(int $pfId,int $revision,string $motivoFactura='',?array $ajuste=null,array $evidencias=[],string $storageRoot=''):array
+    public function enviar(int $pfId,int $revision,string $motivoFactura='',?array $ajuste=null,array $evidencias=[],string $storageRoot='',
+        ?callable $registrarOrigen=null):array
     {
-        return $this->tx_evidencias(function(?_prefactura_evidencia_archivo &$almacen,array &$creados)use($pfId,$revision,$motivoFactura,$ajuste,$evidencias,$storageRoot){
+        return $this->tx_evidencias(function(?_prefactura_evidencia_archivo &$almacen,array &$creados)use($pfId,$revision,$motivoFactura,$ajuste,$evidencias,$storageRoot,$registrarOrigen){
             $this->acceso()->exigir('enviar_validacion');
             $politica=$this->politica(true);
             $p=$this->datos_pf($pfId);
+            if ($registrarOrigen === null && $p['vinculo'] === null && _aguaban_prefactura::asociada($this->link, $pfId)) {
+                throw new RuntimeException('Envía esta prefactura desde el cierre de Medición para incluir sus evidencias.', 409);
+            }
             $r=$p['registro'];
             $this->exigir((int)$r['revision']===$revision&&$r['estado']!=='anulada','La prefactura cambió o está anulada.');
             $d=new _prefactura_validacion_documento($this->link);
@@ -355,6 +359,9 @@ final class _prefactura_validacion
                     $this->evento($id,'propuesta_sin_revisor',['etapas'=>array_map('strval',array_keys($faltantes))]);
                 }
                 $this->avisar_asignacion($id,$snapshot,$habilitados);
+            }
+            if ($registrarOrigen !== null) {
+                $registrarOrigen($id, (int)$r['revision']);
             }
             return $this->detalle_interno($this->solicitud($id));
         });

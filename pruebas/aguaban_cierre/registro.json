@@ -1,0 +1,14 @@
+{
+  "casos": [
+    "cortes_diurnos_y_diarios_precision",
+    "contraste_tolerancia_y_huella",
+    "faltante_no_es_cero",
+    "correccion_y_rechazo_con_auditoria",
+    "sustitucion_por_series_y_cortes",
+    "cierre_snapshot_y_reintento",
+    "cierre_congela_periodo_y_corte_base",
+    "alcance_actual_y_accion_especifica",
+    "cisterna_conserva_altura",
+    "transversal_acotado_por_puntos_y_alcance"
+  ]
+}

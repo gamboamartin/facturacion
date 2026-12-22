@@ -1,0 +1,206 @@
+#aguaban-medicion {
+    --am-ink: #142d35;
+    --am-muted: #4b646b;
+    --am-line: #d5e2e2;
+    --am-surface: #f3f8f8;
+    --am-paper: #fff;
+    --am-primary: #075c58;
+    --am-primary-hover: #054b48;
+    --am-dark: #14383e;
+    --am-radius: 14px;
+    width: min(100%, 88rem);
+    min-width: 0;
+    margin: 0 auto;
+    color: var(--am-ink);
+    line-height: 1.55;
+}
+
+#aguaban-medicion *, #aguaban-medicion *::before, #aguaban-medicion *::after { box-sizing: border-box; }
+#aguaban-medicion :is(h1, h2, h3, p, ul, dl) { margin-top: 0; }
+#aguaban-medicion h1, #aguaban-medicion h2, #aguaban-medicion h3 { color: inherit; letter-spacing: -.025em; line-height: 1.18; text-transform: none; overflow-wrap: anywhere; }
+#aguaban-medicion h1 { margin-bottom: .55rem; font-size: clamp(2rem, 4vw, 3.15rem); }
+#aguaban-medicion h2 { margin-bottom: .35rem; font-size: clamp(1.55rem, 2vw, 1.9rem); }
+#aguaban-medicion h3 { margin-bottom: .85rem; font-size: 1.22rem; }
+#aguaban-medicion p { margin-bottom: .8rem; }
+#aguaban-medicion small { font-size: .86rem; line-height: 1.45; }
+#aguaban-medicion [hidden] { display: none !important; }
+#aguaban-medicion :is(a, button, input, select, textarea, summary, section, [tabindex]):focus-visible { outline: 3px solid #187b73; outline-offset: 3px; }
+#aguaban-medicion :is(section, form, [id]) { scroll-margin-top: 1.5rem; }
+#aguaban-medicion .am-tenue, #aguaban-medicion .am-campo small, #aguaban-medicion .am-nota { color: var(--am-muted); }
+
+#aguaban-medicion .am-migas { margin: 0 0 .8rem; font-size: .91rem; }
+#aguaban-medicion .am-migas a { color: var(--am-primary); text-decoration: none; font-weight: 700; }
+#aguaban-medicion .am-migas a:hover { text-decoration: underline; }
+#aguaban-medicion .am-migas span { margin-right: .25rem; }
+#aguaban-medicion .am-hero {
+    background: linear-gradient(112deg, #15363e 18%, #07534e 100%);
+    color: #fff;
+    border-radius: calc(var(--am-radius) + 4px);
+    padding: clamp(1.35rem, 4vw, 2.75rem);
+    margin-bottom: 1.2rem;
+    display: flex;
+    flex-wrap: wrap;
+    align-items: flex-end;
+    justify-content: space-between;
+    gap: 1.2rem;
+}
+#aguaban-medicion .am-hero > div { min-width: 0; }
+#aguaban-medicion .am-ruta { color: #c2e6e0; font-weight: 700; font-size: .86rem; margin: 0 0 .6rem; overflow-wrap: anywhere; }
+#aguaban-medicion .am-hero-texto { margin: 0; max-width: 52rem; color: #e0efed; font-size: clamp(.94rem, 1.35vw, 1.05rem); }
+#aguaban-medicion .am-accion-hero { color: #103d39; background: #fff; white-space: nowrap; }
+#aguaban-medicion .am-accion-hero:hover { background: #e6f5f1; color: #103d39; }
+#aguaban-medicion .am-nav { display: flex; gap: .55rem; flex-wrap: wrap; border-bottom: 1px solid var(--am-line); padding: 0 0 .8rem; margin: 0 0 1.6rem; }
+#aguaban-medicion .am-nav a { color: var(--am-primary); text-decoration: none; border-radius: 7px; background: var(--am-surface); padding: .55rem .82rem; font-weight: 700; font-size: .91rem; min-height: 42px; display: inline-flex; align-items: center; }
+#aguaban-medicion .am-nav a:hover { background: #e2f1ed; text-decoration: underline; }
+#aguaban-medicion .am-seccion { margin: 0 0 2.6rem; }
+#aguaban-medicion .am-seccion-titulo { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: .45rem 1.25rem; margin-bottom: .9rem; }
+#aguaban-medicion .am-seccion-titulo p { margin: 0; color: var(--am-muted); }
+#aguaban-medicion .am-panel {
+    background: var(--am-paper);
+    border: 1px solid var(--am-line);
+    border-radius: var(--am-radius);
+    padding: clamp(.95rem, 2.75vw, 1.45rem);
+    margin-bottom: .9rem;
+    min-width: 0;
+}
+#aguaban-medicion .am-panel-cabecera { display: flex; align-items: baseline; justify-content: space-between; flex-wrap: wrap; gap: .65rem 1.1rem; margin-bottom: .8rem; }
+#aguaban-medicion .am-panel-cabecera :is(h2, h3, p) { margin: 0; }
+#aguaban-medicion .am-panel-cabecera h3 + p { margin-top: .35rem; }
+#aguaban-medicion .am-panel-acento { border-top: 3px solid #27877b; }
+#aguaban-medicion .am-vacio { padding: 1.1rem 1.25rem; border-radius: 9px; border: 1px dashed #b5cecc; background: var(--am-surface); }
+#aguaban-medicion .am-vacio p { color: var(--am-muted); margin: .45rem 0 0; }
+
+#aguaban-medicion .am-busqueda { display: flex; flex-wrap: wrap; align-items: flex-end; gap: .6rem; }
+#aguaban-medicion .am-busqueda > .am-campo { min-width: min(100%, 13rem); flex: 1; }
+#aguaban-medicion .am-puntos { padding: 0; margin: 0; list-style: none; border: 1px solid var(--am-line); border-radius: 10px; }
+#aguaban-medicion .am-puntos li + li { border-top: 1px solid var(--am-line); }
+#aguaban-medicion .am-punto { display: flex; gap: .8rem; align-items: center; padding: .85rem 1rem; color: var(--am-ink); text-decoration: none; min-height: 58px; }
+#aguaban-medicion .am-puntos li:first-child a { border-radius: 9px 9px 0 0; }
+#aguaban-medicion .am-puntos li:last-child a { border-radius: 0 0 9px 9px; }
+#aguaban-medicion .am-punto:hover { background: #f0f8f6; }
+#aguaban-medicion .am-punto-identidad { flex: 1; min-width: 0; display: grid; overflow-wrap: anywhere; }
+#aguaban-medicion .am-punto-identidad strong { font-size: 1.05rem; }
+#aguaban-medicion .am-punto-identidad > span { color: var(--am-muted); font-size: .88rem; }
+#aguaban-medicion .am-punto-marca { display: grid; place-items: center; flex: 0 0 2.45rem; width: 2.45rem; height: 2.45rem; background: #e6f4f0; color: #146f62; border-radius: 9px; }
+#aguaban-medicion .am-punto-marca::before { content: ""; display: block; width: 13px; height: 16px; border: 2px solid; border-radius: 72% 38% 70% 58%; transform: rotate(34deg); }
+#aguaban-medicion .am-punto-accion { flex-shrink: 0; color: var(--am-primary); font-size: .92rem; font-weight: 700; }
+#aguaban-medicion .am-paginas { display: flex; flex-wrap: wrap; gap: .55rem; justify-content: flex-end; padding-top: .85rem; }
+
+#aguaban-medicion .am-rejilla-captura { display: grid; grid-template-columns: minmax(13rem, .75fr) minmax(0, 2fr); gap: .85rem; align-items: start; }
+#aguaban-medicion .am-equipos { background: var(--am-surface); }
+#aguaban-medicion .am-lista-equipos { list-style: none; padding: 0; margin-bottom: 0; }
+#aguaban-medicion .am-lista-equipos li { display: flex; align-items: baseline; gap: .65rem; padding: .65rem 0; }
+#aguaban-medicion .am-lista-equipos li + li { border-top: 1px solid var(--am-line); }
+#aguaban-medicion .am-lista-equipos small { display: block; color: var(--am-muted); overflow-wrap: anywhere; }
+#aguaban-medicion .am-indicador-equipo { width: 9px; height: 9px; border: 2px solid #637979; border-radius: 50%; flex-shrink: 0; }
+#aguaban-medicion .am-indicador-control { border-color: #107566; background: #107566; }
+#aguaban-medicion .am-formulario { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .9rem; align-items: end; margin-bottom: 0; }
+#aguaban-medicion .am-campo-ancho { grid-column: 1 / -1; }
+#aguaban-medicion .am-campo { min-width: 0; }
+#aguaban-medicion .am-campo label, #aguaban-medicion legend { display: block; margin: 0 0 .38rem; font-weight: 700; color: var(--am-ink); font-size: .92rem; }
+#aguaban-medicion .am-campo input:not([type=hidden]), #aguaban-medicion .am-campo select, #aguaban-medicion .am-campo textarea {
+    display: block; min-height: 44px; width: 100%; min-width: 0;
+    padding: .56rem .7rem; border: 1px solid #86a19e; border-radius: 7px; background: #fff;
+    color: var(--am-ink); font: inherit; line-height: 1.4;
+}
+#aguaban-medicion .am-campo textarea { resize: vertical; }
+#aguaban-medicion .am-campo small { display: block; margin-top: .33rem; font-weight: 400; }
+#aguaban-medicion .am-campo .am-opcional { display: inline; margin-left: .32rem; }
+#aguaban-medicion .am-turno { padding: 0; margin: 0; border: 0; min-width: 0; }
+#aguaban-medicion .am-turno legend { width: auto; padding: 0; border: 0; }
+#aguaban-medicion .am-opciones { display: flex; flex-wrap: wrap; gap: .55rem; }
+#aguaban-medicion .am-opciones label { min-height: 44px; display: inline-flex; align-items: center; gap: .4rem; margin: 0; padding: .42rem .7rem; border: 1px solid #abc5c3; border-radius: 7px; cursor: pointer; }
+#aguaban-medicion .am-opciones label:has(input:checked) { background: #ecf8f4; border-color: #21887b; }
+#aguaban-medicion .am-opciones input { accent-color: var(--am-primary); margin: 0; }
+#aguaban-medicion .am-filtros { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 12rem), 1fr)); gap: .75rem; align-items: end; background: var(--am-surface); }
+#aguaban-medicion .am-filtros button { justify-self: start; }
+#aguaban-medicion .am-periodos { display: flex; flex-wrap: wrap; gap: .3rem 1rem; font-size: .88rem; }
+#aguaban-medicion .am-periodos a { min-height: 36px; display: inline-flex; align-items: center; }
+#aguaban-medicion .am-boton {
+    display: inline-flex; justify-content: center; align-items: center; padding: .6rem .85rem;
+    min-height: 44px; border: 1px solid transparent; border-radius: 7px; font: inherit;
+    line-height: 1.25; font-weight: 700; text-decoration: none; cursor: pointer; text-align: center;
+}
+#aguaban-medicion .am-primario { background: var(--am-primary); color: #fff; }
+#aguaban-medicion .am-primario:hover { background: var(--am-primary-hover); color: #fff; }
+#aguaban-medicion .am-secundario { background: #fff; border-color: #8ba9a5; color: var(--am-primary); }
+#aguaban-medicion .am-secundario:hover { background: #f0f9f7; color: var(--am-primary-hover); }
+#aguaban-medicion .am-boton:disabled { opacity: .62; cursor: wait; }
+#aguaban-medicion .am-acciones { display: flex; align-items: center; flex-wrap: wrap; gap: .55rem .9rem; }
+#aguaban-medicion .am-enlace { color: var(--am-primary); font-weight: 700; text-decoration: underline; text-underline-offset: .19em; }
+#aguaban-medicion .am-enlace:hover { color: var(--am-primary-hover); }
+
+#aguaban-medicion .am-tabla { overflow-x: auto; border: 1px solid var(--am-line); border-radius: 9px; }
+#aguaban-medicion .am-etiqueta-movil { display: none; }
+#aguaban-medicion table { width: 100%; min-width: 36rem; border-collapse: collapse; text-align: left; font-size: .94rem; }
+#aguaban-medicion table :is(th, td) { padding: .72rem .85rem; vertical-align: top; }
+#aguaban-medicion thead th { background: var(--am-surface); font-weight: 700; color: #274e52; }
+#aguaban-medicion tbody :is(th, td) { border-top: 1px solid var(--am-line); }
+#aguaban-medicion tbody .am-fila-activa { background: #eef8f5; }
+#aguaban-medicion tbody small { color: var(--am-muted); display: block; font-weight: 400; margin-top: .21rem; }
+#aguaban-medicion .am-numero { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
+#aguaban-medicion .am-estado { display: inline-block; border-radius: 5px; padding: .2rem .48rem; line-height: 1.3; font-weight: 700; font-size: .83rem; }
+#aguaban-medicion .am-estado-ok { background: #e5f4ed; color: #1a563c; }
+#aguaban-medicion .am-estado-alerta { background: #fff1db; color: #713f12; }
+#aguaban-medicion .am-estado-error { background: #fae9e9; color: #89262c; }
+#aguaban-medicion .am-estado-neutro { background: #eaf0f0; color: #364f54; }
+#aguaban-medicion .am-nota { margin: .7rem 0 0; font-size: .91rem; }
+
+#aguaban-medicion .am-aviso { margin: 0 0 .8rem; padding: .8rem .95rem; border-radius: 6px; border-left: 4px solid; overflow-wrap: anywhere; }
+#aguaban-medicion .am-aviso ul { margin: .35rem 0 0; padding-left: 1.2rem; }
+#aguaban-medicion .am-aviso-error { background: #fceeee; color: #7f2329; border-color: #9e353a; }
+#aguaban-medicion .am-aviso-exito { background: #eaf7ef; color: #205c40; border-color: #367658; }
+#aguaban-medicion .am-aviso-neutro { background: #eef6f5; color: #234c4e; border-color: #448b84; }
+#aguaban-medicion .am-archivos { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 13.5rem), 1fr)); gap: .75rem; list-style: none; padding: 0; margin-bottom: 0; }
+#aguaban-medicion .am-archivos li { border: 1px solid var(--am-line); border-radius: 8px; overflow: hidden; min-width: 0; align-self: start; }
+#aguaban-medicion .am-vista-evidencia { display: block; width: 100%; aspect-ratio: 4 / 3; object-fit: contain; background: #e9f2f1; }
+#aguaban-medicion .am-dato-archivo { padding: .75rem; overflow-wrap: anywhere; }
+#aguaban-medicion .am-dato-archivo small { display: block; color: var(--am-muted); margin: .15rem 0 .4rem; }
+#aguaban-medicion .am-carga { background: var(--am-surface); border-radius: 8px; padding: .8rem; display: flex; align-items: flex-start; flex-wrap: wrap; gap: .65rem; margin: .8rem 0 0; }
+#aguaban-medicion .am-carga > .am-campo { flex: 1 1 15rem; }
+#aguaban-medicion .am-carga button { margin-top: 1.75rem; }
+#aguaban-medicion .am-campo input[type=file] { padding: .42rem .65rem; }
+#aguaban-medicion .am-campo input[type=file]::file-selector-button { border: 0; padding: .35rem .55rem; background: #e9f3f1; color: var(--am-primary); font: inherit; font-weight: 700; border-radius: 4px; margin-right: .5rem; cursor: pointer; }
+#aguaban-medicion .am-detalles { border-top: 1px solid var(--am-line); padding: .75rem 0; margin-top: .4rem; }
+#aguaban-medicion .am-detalles summary { cursor: pointer; min-height: 38px; color: var(--am-primary); font-weight: 700; }
+#aguaban-medicion .am-detalles form { margin-top: .55rem; }
+#aguaban-medicion .am-aclaracion { min-width: 12rem; padding: .35rem 0 0; }
+#aguaban-medicion .am-aclaracion summary { min-height: 30px; }
+#aguaban-medicion .am-aclaracion button { margin-top: .5rem; }
+
+#aguaban-medicion .am-balance { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: .7rem; margin-bottom: .9rem; }
+#aguaban-medicion .am-metrica { background: #fff; border: 1px solid var(--am-line); border-radius: 10px; padding: .95rem; margin: 0; }
+#aguaban-medicion .am-metrica-control { background: #eaf6f2; border-color: #b8d7cd; }
+#aguaban-medicion .am-metrica dt { font-weight: 700; font-size: .88rem; }
+#aguaban-medicion .am-metrica dd { margin: .22rem 0 0; font-weight: 800; color: #163e40; font-size: clamp(1.25rem, 2.5vw, 1.9rem); font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
+#aguaban-medicion .am-metrica dd span { font-size: .92rem; font-weight: 600; }
+#aguaban-medicion .am-metrica .am-metrica-ayuda { font-size: .83rem; font-weight: 400; color: var(--am-muted); }
+#aguaban-medicion .am-enlace-prefactura { margin-top: .75rem; }
+#aguaban-medicion .am-clasificar { border: 1px solid var(--am-line); padding: .65rem .8rem .8rem; border-radius: 8px; margin: 0 0 .65rem; min-width: 0; }
+#aguaban-medicion .am-clasificar legend { float: initial; padding: 0 .3rem; width: auto; max-width: 100%; overflow-wrap: anywhere; }
+#aguaban-medicion .am-envio-rf { margin-top: .65rem; }
+
+@media (max-width: 730px) {
+    #aguaban-medicion .am-rejilla-captura { grid-template-columns: 1fr; gap: 0; }
+    #aguaban-medicion .am-balance { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    #aguaban-medicion .am-metrica-control { grid-column: 1 / -1; }
+}
+@media (max-width: 620px) {
+    #aguaban-medicion .am-tabla { overflow: visible; border: 0; }
+    #aguaban-medicion .am-tabla table, #aguaban-medicion .am-tabla tbody { display: block; min-width: 0; }
+    #aguaban-medicion .am-tabla thead { position: absolute; width: 1px; height: 1px; padding: 0; clip-path: inset(50%); overflow: hidden; white-space: nowrap; }
+    #aguaban-medicion .am-tabla tbody tr { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .55rem .85rem; border: 1px solid var(--am-line); border-radius: 8px; padding: .75rem; margin-bottom: .52rem; }
+    #aguaban-medicion .am-tabla tbody :is(th, td) { display: block; border: 0; padding: 0; text-align: left; overflow-wrap: anywhere; white-space: normal; }
+    #aguaban-medicion .am-tabla tbody :is(th, .am-celda-accion) { grid-column: 1 / -1; }
+    #aguaban-medicion .am-tabla tbody th { margin-bottom: .2rem; }
+    #aguaban-medicion .am-tabla .am-celda-accion { border-top: 1px solid var(--am-line); padding-top: .45rem; }
+    #aguaban-medicion .am-tabla .am-celda-accion > a { display: inline-flex; min-height: 42px; align-items: center; gap: .3rem; }
+    #aguaban-medicion .am-etiqueta-movil { display: block; font-size: .8rem; color: var(--am-muted); }
+}
+@media (max-width: 450px) {
+    #aguaban-medicion .am-formulario { grid-template-columns: 1fr; }
+    #aguaban-medicion .am-punto { padding: .7rem; gap: .45rem; }
+    #aguaban-medicion .am-punto-accion { font-size: .81rem; white-space: nowrap; }
+    #aguaban-medicion .am-carga button { margin-top: 0; }
+    #aguaban-medicion .am-busqueda { width: 100%; }
+}

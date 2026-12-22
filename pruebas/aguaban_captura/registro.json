@@ -1,0 +1,13 @@
+[
+  "catalogo_con_alcance_series_y_comodines_literales",
+  "conserva_capturas_control_y_cliente_por_turno",
+  "reintento_normalizado_rechaza_datos_distintos",
+  "permite_idempotencia_despues_de_correccion",
+  "respeta_scope_y_permiso_de_escritura",
+  "valida_fecha_medidor_turno_decimal_y_punto_inactivo",
+  "acepta_altura_cisterna_sin_medidor",
+  "conserva_foto_y_video_y_limita_descarga_al_expediente",
+  "no_lee_una_ruta_historica_ni_admite_archivos_incompletos",
+  "comprueba_integridad_y_compensa_rollback",
+  "cierre_protege_capturas_y_evidencias_y_conserva_reintentos"
+]

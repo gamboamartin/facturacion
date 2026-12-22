@@ -1,0 +1,13 @@
+{
+  "casos": [
+    "ruta_bearer_lista_y_alcance",
+    "lectura_idempotente_y_evidencias_multipart",
+    "concentrado_cierre_y_congelacion_de_lectura",
+    "asociacion_valida_receptor_y_volumen",
+    "borrador_nativo_impone_cantidad_y_revierte_receptor_ajeno",
+    "envio_nativo_dirige_la_evidencia_al_expediente",
+    "reversion_completa_si_falla_el_registro_del_origen",
+    "rechazo_de_evidencia_ajena_y_reenvio_idempotente",
+    "devolucion_reenvio_y_aprobacion_por_orden"
+  ]
+}

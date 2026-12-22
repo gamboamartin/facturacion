@@ -1,0 +1,16 @@
+{
+  "casos": [
+    "lista_nativa_busqueda_paginacion_y_sin_desborde",
+    "captura_control_contraste_fecha_turno_y_csrf",
+    "consumo_reconoce_cero_ausencia_y_aclaracion_acotada",
+    "cisterna_captura_altura_sin_cierre_en_metros_cubicos",
+    "evidencia_por_lectura_con_tamano_vista_y_revision",
+    "interfaz_oculta_mutaciones_y_descarga_sin_permiso",
+    "lectura_de_periodo_cerrado_conserva_consulta_sin_escritura",
+    "error_recupera_entrada_escapada_y_mueve_el_foco",
+    "cierre_conciliado_confirma_el_rango_con_csrf",
+    "cierre_elige_borrador_y_partida_del_mismo_borrador",
+    "rf04_clasifica_evidencias_por_etapa_autorizada",
+    "rf04_permite_reenviar_una_prefactura_devuelta"
+  ]
+}

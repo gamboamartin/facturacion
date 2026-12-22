@@ -88,10 +88,10 @@ final class fc_prefactura
         return $this->registro($id);
     }
 
-    public function crear(array $datos): array
+    public function crear(array $datos, ?callable $registrarOrigen = null): array
     {
         $this->acceso->exigir('alta_bd');
-        return $this->transaccion(function () use ($datos): array {
+        return $this->transaccion(function () use ($datos, $registrarOrigen): array {
             $this->acceso->exigir('alta_bd');
             $captura = (new _prefactura())->normalizar($datos, $this->catalogos_captura($datos));
             $codigo = (new _prefactura_folios($this->link, $this->usuarioId))->reservar();
@@ -100,7 +100,11 @@ final class fc_prefactura
                 subtotal,descuento,traslados,retenciones,total,captura,huella,usuario_alta_id,usuario_update_id)
                 VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?)', [$codigo,$h['fc_csd_id'],$h['com_sucursal_id'],$h['cat_sat_moneda_id'],$h['fecha'],
                 $t['subtotal'],$t['descuento'],$t['traslados'],$t['retenciones'],$t['total'],$this->json($captura),_prefactura::huella($captura),$this->usuarioId,$this->usuarioId]);
-            return $this->registro((int)$this->link->lastInsertId());
+            $registro = $this->registro((int)$this->link->lastInsertId());
+            if ($registrarOrigen !== null) {
+                $registrarOrigen($registro);
+            }
+            return $registro;
         });
     }
 
@@ -149,6 +153,7 @@ final class fc_prefactura
                 $this->acceso->exigir('crear_factura');$this->acceso->exigir_factura('alta_bd');
                 if ($actual['fc_factura_id'] !== null) { return ['fc_factura_id'=>$actual['fc_factura_id'],'reutilizado'=>true]; }
                 $this->editable($actual, $revision);
+                _aguaban_prefactura::exigir_envio_vigente($this->link, $id, $revision);
                 if ($actual['cabecera']['fc_csd_id'] !== $csdId) { throw new RuntimeException('El CSD de la prefactura cambió. Actualiza la pantalla.', 409); }
                 if ($actual['partidas'] === []) { throw new InvalidArgumentException('Agrega al menos un concepto antes de crear la factura.'); }
                 if (_prefactura_validacion::disponible($this->link)) {
@@ -174,6 +179,7 @@ final class fc_prefactura
                 return ['fc_factura_id'=>$facturaId,'reutilizado'=>true];
             }
             $this->editable($actual, $revision);
+            _aguaban_prefactura::exigir_envio_vigente($this->link, $id, $revision);
             if (_prefactura_validacion::disponible($this->link)) {
                 (new _prefactura_validacion($this->link, $this->usuarioId))->exigir_creacion($actual);
             }
