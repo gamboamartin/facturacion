@@ -6,6 +6,7 @@ namespace gamboamartin\facturacion\controllers;
 use base\controller\controler;
 use gamboamartin\administrador\models\adm_menu;
 use gamboamartin\administrador\models\adm_seccion;
+use gamboamartin\facturacion\models\_aguaban_configuracion_medicion;
 use gamboamartin\facturacion\models\_aguaban_medicion;
 use gamboamartin\facturacion\models\_aguaban_ocr;
 use gamboamartin\facturacion\models\_aguaban_medicion_acceso;
@@ -135,6 +136,8 @@ final class controlador_aguaban_medicion extends controler
             'uuid_captura' => \gamboamartin\facturacion\models\_aguaban_captura::generar_uuid(),
             'max_evidencia_bytes' => _aguaban_medicion_http::limite_evidencia(),
             'url_prefacturas' => $this->url('fc_prefactura', 'lista'),
+            'url_configuracion_punto' => (new _aguaban_configuracion_medicion($this->link))
+                ->enlace('aguaban_punto_medicion', 'modifica', $puntoId),
             'ocr' => _aguaban_ocr::opciones(),
         ];
         $this->cargar_concentrado($puntoId, $filtros);

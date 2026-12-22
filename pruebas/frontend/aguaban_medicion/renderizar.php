@@ -67,6 +67,9 @@ $controlador->medicion = [
     'max_evidencia_bytes' => str_starts_with($modo, 'ocr') ? 20 * 1024 * 1024 : 1024,
 ];
 $am = &$controlador->medicion;
+if ($modo === 'consulta') {
+    $am['url_configuracion_punto'] = 'index.php?seccion=aguaban_punto_medicion&accion=modifica&registro_id=7';
+}
 if (in_array($modo, ['ocr', 'ocr_solo_lectura', 'cisterna', 'sin_permiso'], true)) {
     $am['ocr'] = ['habilitado' => true, 'max_bytes' => 2 * 1024 * 1024];
 }

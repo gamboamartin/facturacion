@@ -72,6 +72,12 @@ async function pruebaCaptura(contexto) {
     assert.equal(datosPost.fecha_programada, '2026-11-28');
     casos.push('captura_control_contraste_fecha_turno_y_csrf');
 
+    const configuracion = pagina.getByRole('link', { name: 'Configurar cliente y equipos' });
+    const destino = new URL(await configuracion.getAttribute('href'), base);
+    assert.equal(destino.searchParams.get('seccion'), 'aguaban_punto_medicion');
+    assert.equal(destino.searchParams.get('registro_id'), '7');
+    casos.push('consulta_autorizada_abre_configuracion_del_mismo_punto');
+
     await pagina.setViewportSize({ width: 390, height: 950 });
     await comprobarDesborde(pagina, 'consulta');
     const historial = pagina.getByRole('region', { name: 'Historial de lecturas' });
@@ -128,6 +134,7 @@ async function pruebaEvidencia(contexto) {
 
     const sinPermiso = await abrir(contexto, 'sin_permiso');
     assert.equal(await sinPermiso.getByRole('link', { name: 'Capturar lectura' }).count(), 0);
+    assert.equal(await sinPermiso.getByRole('link', { name: 'Configurar cliente y equipos' }).count(), 0);
     assert.equal(await sinPermiso.getByRole('link', { name: /Descargar/ }).count(), 0);
     assert.equal(await sinPermiso.locator('form[method=post]').count(), 0);
     assert.equal(await sinPermiso.locator('img').count(), 0);

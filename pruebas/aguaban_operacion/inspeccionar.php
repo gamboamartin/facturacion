@@ -2,6 +2,7 @@
 declare(strict_types=1);
 
 use gamboamartin\facturacion\models\_prefactura_validacion;
+use gamboamartin\facturacion\models\aguaban_punto_medicion;
 
 require dirname(__DIR__, 2).'/vendor/autoload.php';
 $pdo = new PDO('mysql:unix_socket='.$argv[1].';dbname=aguaban_qa;charset=utf8mb4', 'root', '', [
@@ -13,6 +14,27 @@ if ((int)$pdo->query('SELECT @@skip_networking')->fetchColumn() !== 1) {
 }
 
 switch ($argv[2]) {
+    case 'configuracion_del_punto':
+        // Este diagnóstico prueba las consultas del modelo con el PDO aislado.
+        $estructura = new ReflectionClass(aguaban_punto_medicion::class);
+        $modelo = $estructura->newInstanceWithoutConstructor();
+        $estructura->getProperty('link')->setValue($modelo, $pdo);
+        $pdo->beginTransaction();
+        try {
+            $pdo->exec("INSERT INTO aguaban_medidor (numero_serie, marca, propietario, aguaban_punto_medicion_id)
+                VALUES ('QA-CONTRASTE', 'Ficticia', 'cliente', 901)");
+            $inicial = $modelo->medidores_asignados(901);
+            $pdo->exec("UPDATE aguaban_medidor SET status='inactivo' WHERE numero_serie='QA-CONTRASTE'");
+            $pdo->exec("UPDATE aguaban_punto_medicion SET status='inactivo' WHERE id=901");
+            $resultado = ['inicial' => array_column($inicial, 'numero_serie', 'rol'),
+                'activos' => array_keys($modelo->medidores_asignados(901)),
+                'punto_para_alta' => $modelo->punto_activo(901),
+                'punto_actual' => array_column($modelo->puntos_disponibles(901), 'status', 'codigo'),
+                'otros_puntos' => array_column($modelo->puntos_disponibles(), 'status', 'codigo')];
+        } finally {
+            $pdo->rollBack();
+        }
+        break;
     case 'lecturas_y_evidencias':
         $resultado = ['lecturas' => (int)$pdo->query('SELECT COUNT(*) FROM aguaban_lectura')->fetchColumn(),
             'evidencias' => (int)$pdo->query('SELECT COUNT(*) FROM aguaban_lectura_evidencia')->fetchColumn()];

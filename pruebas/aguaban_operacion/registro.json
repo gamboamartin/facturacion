@@ -1,5 +1,6 @@
 {
   "casos": [
+    "configuracion_conserva_el_punto_inactivo_y_distingue_roles_activos",
     "ruta_bearer_lista_y_alcance",
     "lectura_idempotente_y_evidencias_multipart",
     "concentrado_cierre_y_congelacion_de_lectura",

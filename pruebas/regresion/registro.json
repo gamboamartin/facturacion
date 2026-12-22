@@ -1192,6 +1192,21 @@
       ]
     },
     {
+      "id": "aguaban_configuracion_medicion",
+      "ejecutor": "ejecutar_phpunit.py",
+      "comprobaciones_esperadas": 2,
+      "fuentes": {
+        "orm/_aguaban_configuracion_medicion.php": "bd84692d9b856215fda2784619b53b2bd78cef46848cb86294dc3a6e343ff341",
+        "orm/aguaban_punto_medicion.php": "70f91e06eb76b936935480aa86b4d9bf28489f31dd18d8fc8d8030ade067bbf3"
+      },
+      "limites": "Preselección segura de punto y rol y enlaces sujetos a la ACL nativa con dobles aislados.",
+      "clase_phpunit": "aguaban_configuracion/ConfiguracionMedicionTest.php",
+      "casos": [
+        "testPreseleccionAdmiteSolamentePuntoPositivoYRolConocido",
+        "testEnlaceConsultaPermisosNativosYConservaLosParametrosEnFormaSegura"
+      ]
+    },
+    {
       "id": "aguaban_ocr_medidores",
       "ejecutor": "ejecutar_phpunit.py",
       "comprobaciones_esperadas": 9,
@@ -2779,8 +2794,8 @@
       "ejecutor": "pruebas/aguaban_operacion/ejecutar.py",
       "registro": "pruebas/aguaban_operacion/registro.json",
       "obligatoria": true,
-      "casos": 10,
-      "limites": "Bearer, alcance por ruta, cargas reales, OCR por socket con motor ficticio, cierres y expediente RF-04 con PHP y MySQL aislados."
+      "casos": 11,
+      "limites": "Bearer, alcance por ruta, cargas reales, OCR por socket con motor ficticio, configuración de equipos por rol, cierres y expediente RF-04 con PHP y MySQL aislados."
     },
     {
       "id": "aguaban_ocr_socket",

@@ -2,7 +2,9 @@
 namespace gamboamartin\facturacion\controllers;
 
 use gamboamartin\errores\errores;
+use gamboamartin\facturacion\models\_aguaban_configuracion_medicion;
 use gamboamartin\facturacion\models\aguaban_medidor;
+use gamboamartin\facturacion\models\com_cliente;
 use gamboamartin\facturacion\models\aguaban_punto_medicion;
 use gamboamartin\system\html_controler;
 use gamboamartin\system\html_controler\validacion_html;
@@ -15,6 +17,8 @@ use stdClass;
 class controlador_aguaban_medidor extends system
 {
     public string $url_submit = '#';
+    public string $url_punto_configuracion = '';
+    public string $contexto_configuracion = '';
 
     public function __construct(
         PDO $link,
@@ -111,6 +115,7 @@ class controlador_aguaban_medidor extends system
         $row_upd->lectura_acumulada_actual = '';
         $row_upd->aguaban_punto_medicion_id = null;
 
+        $this->preselecciona_punto($row_upd);
         $this->init_inputs_medidor(row_upd: $row_upd);
 
         if (errores::$error) {
@@ -158,9 +163,7 @@ class controlador_aguaban_medidor extends system
             );
         }
 
-        $this->init_inputs_medidor(
-            row_upd: $this->row_upd
-        );
+        $this->init_inputs_medidor(row_upd: $this->row_upd);
 
         if (errores::$error) {
             return $this->retorno_error(
@@ -171,7 +174,36 @@ class controlador_aguaban_medidor extends system
             );
         }
 
+        $punto = (int)($this->row_upd->aguaban_punto_medicion_id ?? 0);
+        if ($punto > 0) {
+            $this->url_punto_configuracion = (new _aguaban_configuracion_medicion($this->link))
+                ->enlace('aguaban_punto_medicion', 'modifica', $punto);
+        }
+
         return $resultado;
+    }
+
+    private function preselecciona_punto(stdClass $fila): void
+    {
+        $seleccion = _aguaban_configuracion_medicion::preseleccion($_GET);
+        if ($seleccion === []) {
+            return;
+        }
+        $flujo = new _aguaban_configuracion_medicion($this->link);
+        if (!$flujo->puede('aguaban_punto_medicion', 'modifica') && !$flujo->puede('aguaban_punto_medicion', 'lista')) {
+            return;
+        }
+
+        $modelo = new aguaban_punto_medicion($this->link);
+        $punto = $modelo->punto_activo($seleccion['punto']);
+        if ($punto === [] || isset($modelo->medidores_asignados($seleccion['punto'])[$seleccion['rol']])) {
+            return;
+        }
+
+        $fila->aguaban_punto_medicion_id = $seleccion['punto'];
+        $fila->propietario = $seleccion['rol'];
+        $this->contexto_configuracion = $punto['codigo'] . ' · ' . $punto['descripcion'];
+        $this->url_punto_configuracion = $flujo->enlace('aguaban_punto_medicion', 'modifica', $seleccion['punto']);
     }
 
     /**
@@ -305,12 +337,12 @@ class controlador_aguaban_medidor extends system
         // Campos numéricos enteros
         $campos_enteros = array(
             'digitos' => array(
-                'label' => 'Dígitos',
-                'placeholder' => 'Ej. 5'
+                'label' => 'Dígitos totales del visor',
+                'placeholder' => 'Ej. 8'
             ),
             'decimales' => array(
-                'label' => 'Decimales',
-                'placeholder' => 'Ej. 2'
+                'label' => 'Dígitos decimales',
+                'placeholder' => 'Ej. 0 o 2'
             )
         );
 
@@ -324,7 +356,7 @@ class controlador_aguaban_medidor extends system
                 placeholder: $config['placeholder'],
                 row_upd: $row_upd,
                 required: true,
-                regex: $validacion->patterns['entero_positivo_html']
+                regex: $name === 'decimales' ? '[0-9]+' : $validacion->patterns['entero_positivo_html']
             );
 
             if (errores::$error) {
@@ -361,16 +393,16 @@ class controlador_aguaban_medidor extends system
     {
         $modelo_punto = new aguaban_punto_medicion(link: $this->link);
         $puntos = $modelo_punto->puntos_disponibles(punto_actual: $punto_actual);
+        $clientes = $this->nombres_clientes($puntos);
+        if (errores::$error) {
+            return $clientes;
+        }
         foreach ($puntos as &$punto) {
-            $nombre = $punto['codigo'] . ' - ' . $punto['descripcion'];
-            if ($punto['status'] !== 'activo') {
-                $nombre .= ' (inactivo)';
-            }
-            $punto['descripcion'] = htmlspecialchars(
-                $nombre,
-                ENT_QUOTES | ENT_SUBSTITUTE,
-                'UTF-8'
-            );
+            $cliente = $clientes[$punto['com_cliente_id'] ?? 0] ?? '';
+            $etiqueta = $punto['codigo'] . ' · ' . $punto['descripcion'];
+            $etiqueta .= $cliente !== '' ? ' · ' . $cliente : '';
+            $etiqueta .= $punto['status'] !== 'activo' ? ' (inactivo)' : '';
+            $punto['descripcion'] = htmlspecialchars($etiqueta, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8');
         }
 
         unset($punto);
@@ -386,4 +418,27 @@ class controlador_aguaban_medidor extends system
             required: false
         );
     }
+    private function nombres_clientes(array $puntos): array
+    {
+        if (!(new _aguaban_configuracion_medicion($this->link))->puede('com_cliente', 'lista')) {
+            return [];
+        }
+        $ids = array_values(array_unique(array_filter(array_map('intval', array_column($puntos, 'com_cliente_id')))));
+        if ($ids === []) {
+            return [];
+        }
+        $resultado = (new com_cliente($this->link))->filtro_and(
+            columnas: ['com_cliente_id', 'com_cliente_razon_social', 'com_cliente_descripcion'],
+            in: ['llave' => 'com_cliente.id', 'values' => $ids]
+        );
+        if (errores::$error) {
+            return $resultado;
+        }
+        $nombres = [];
+        foreach ($resultado->registros as $cliente) {
+            $nombres[(int)$cliente['com_cliente_id']] = ($cliente['com_cliente_razon_social'] ?? '') ?: $cliente['com_cliente_descripcion'];
+        }
+        return $nombres;
+    }
+
 }

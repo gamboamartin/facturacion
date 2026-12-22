@@ -41,22 +41,24 @@ class aguaban_punto_medicion extends modelo
         $this->etiqueta = 'Punto de Medición';
     }
 
-    public function rutas_disponibles(): array
+    public function rutas_disponibles(int $rutaActual = 0): array
     {
         $sql = "
             SELECT
                 id,
                 codigo,
-                descripcion
+                descripcion,
+                status
             FROM aguaban_ruta
-            WHERE status = :status
+            WHERE status = :status OR id = :ruta_actual
             ORDER BY codigo ASC
         ";
 
         $stmt = $this->link->prepare($sql);
 
         $stmt->execute(array(
-            'status' => 'activo'
+            'status' => 'activo',
+            'ruta_actual' => $rutaActual
         ));
 
         return $stmt->fetchAll(PDO::FETCH_ASSOC);
@@ -69,7 +71,8 @@ class aguaban_punto_medicion extends modelo
                 id,
                 codigo,
                 descripcion,
-                status
+                status,
+                com_cliente_id
             FROM aguaban_punto_medicion
             WHERE status = :status OR id = :punto_actual
             ORDER BY codigo ASC
@@ -83,6 +86,24 @@ class aguaban_punto_medicion extends modelo
         ));
 
         return $stmt->fetchAll(PDO::FETCH_ASSOC);
+    }
+
+    /** Medidores activos actualmente asignados, indexados por su función. */
+    public function medidores_asignados(int $punto): array
+    {
+        $consulta = $this->link->prepare("SELECT id, numero_serie, LOWER(TRIM(propietario)) AS rol
+            FROM aguaban_medidor WHERE aguaban_punto_medicion_id = ? AND status = 'activo'
+            AND LOWER(TRIM(propietario)) IN ('aguaban', 'cliente') ORDER BY id");
+        $consulta->execute([$punto]);
+        return array_column($consulta->fetchAll(PDO::FETCH_ASSOC), null, 'rol');
+    }
+
+    public function punto_activo(int $id): array
+    {
+        $consulta = $this->link->prepare("SELECT id, codigo, descripcion, tipo_punto
+            FROM aguaban_punto_medicion WHERE id = ? AND status = 'activo'");
+        $consulta->execute([$id]);
+        return $consulta->fetch(PDO::FETCH_ASSOC) ?: [];
     }
 
 }

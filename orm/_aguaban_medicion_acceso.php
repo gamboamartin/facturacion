@@ -23,21 +23,28 @@ final class _aguaban_medicion_acceso
     public function permisos(): array
     {
         $permisos = array_fill_keys(self::ACCIONES, false);
-        $bloqueo = $this->link->inTransaction() ? ' FOR SHARE' : '';
-        $consulta = $this->link->prepare("SELECT a.descripcion
+        $acciones = self::acciones_activas($this->link, $this->usuarioId, self::SECCION, $this->link->inTransaction());
+        foreach ($acciones as $accion) {
+            if (isset($permisos[$accion])) {
+                $permisos[$accion] = true;
+            }
+        }
+        return $permisos;
+    }
+
+    /** Consulta los permisos activos de una sección mediante la ACL de usuarios y grupos. */
+    public static function acciones_activas(PDO $link, int $usuario, string $seccion, bool $bloquear = false): array
+    {
+        $bloqueo = $bloquear ? ' FOR SHARE' : '';
+        $consulta = $link->prepare("SELECT a.descripcion
             FROM adm_usuario u
             JOIN adm_grupo g ON g.id = u.adm_grupo_id AND g.status = 'activo'
             JOIN adm_accion_grupo ag ON ag.adm_grupo_id = g.id AND ag.status = 'activo'
             JOIN adm_accion a ON a.id = ag.adm_accion_id AND a.status = 'activo' AND a.seguridad = 'activo'
             JOIN adm_seccion s ON s.id = a.adm_seccion_id AND s.status = 'activo'
             WHERE u.id = ? AND u.status = 'activo' AND s.descripcion = ?$bloqueo");
-        $consulta->execute([$this->usuarioId, self::SECCION]);
-        foreach ($consulta->fetchAll(PDO::FETCH_COLUMN) as $accion) {
-            if (isset($permisos[$accion])) {
-                $permisos[$accion] = true;
-            }
-        }
-        return $permisos;
+        $consulta->execute([$usuario, $seccion]);
+        return $consulta->fetchAll(PDO::FETCH_COLUMN);
     }
 
     public function puede(string $accion): bool

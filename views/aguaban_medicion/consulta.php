@@ -43,6 +43,9 @@ $am_rol = static fn(mixed $propietario): string => match ($propietario) {
                 <a href="#am-consumo">Consumo</a>
                 <a href="#am-cierres">Cierres y prefacturas</a>
             <?php endif; ?>
+            <?php if (!empty($am['url_configuracion_punto'])): ?>
+                <a href="<?= $am_e($am['url_configuracion_punto']) ?>">Configurar cliente y equipos</a>
+            <?php endif; ?>
         </nav>
 
         <section id="am-lecturas" aria-labelledby="am-lecturas-titulo" class="am-seccion" tabindex="-1">

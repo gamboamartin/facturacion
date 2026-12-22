@@ -188,7 +188,12 @@ def captura_borrador(sucursal):
 def prueba(socket_mysql, privado):
     tokens = php('preparar.php', socket_mysql)
     operador = tokens['operador']
-    casos = []
+    configuracion = php('inspeccionar.php', socket_mysql, 'configuracion_del_punto')
+    assert configuracion['inicial'] == {'aguaban': 'QA-CONTROL', 'cliente': 'QA-CONTRASTE'}
+    assert configuracion['activos'] == ['aguaban'] and configuracion['punto_para_alta'] == []
+    assert configuracion['punto_actual']['QA-OP'] == 'inactivo'
+    assert 'QA-OP' not in configuracion['otros_puntos'] and configuracion['otros_puntos']['T-021'] == 'activo'
+    casos = ['configuracion_conserva_el_punto_inactivo_y_distingue_roles_activos']
     with motor_ficticio(privado / 'motor.sock') as recibidas, servidor(socket_mysql, privado) as (base, expediente):
         assert peticion(base + '/puntos?limite=1&q=QA-OP', 200, operador)['registros'][0]['id'] == 901
         assert peticion(base + '/puntos', 200, tokens['sin_ruta'])['registros'] == []

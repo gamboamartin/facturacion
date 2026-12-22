@@ -1,6 +1,8 @@
 <?php
 namespace gamboamartin\facturacion\controllers;
 
+use gamboamartin\facturacion\models\_aguaban_configuracion_medicion;
+use gamboamartin\facturacion\models\aguaban_medidor;
 use gamboamartin\facturacion\models\aguaban_punto_medicion;
 use gamboamartin\system\html_controler;
 use gamboamartin\system\links_menu;
@@ -14,6 +16,9 @@ use stdClass;
 class controlador_aguaban_punto_medicion extends system
 {
     public string $url_submit = '#';
+    public array $configuracion_equipos = [
+        'guardado' => false, 'cliente_id' => 0, 'tipo_punto' => '', 'roles' => [], 'sustitucion' => '', 'inventario' => '',
+    ];
 
     public function __construct(
         PDO $link,
@@ -144,13 +149,71 @@ class controlador_aguaban_punto_medicion extends system
             );
         }
 
-        $this->init_inputs_punto_medicion(
-            row_upd: $this->row_upd
-        );
+        $this->init_inputs_punto_medicion(row_upd: $this->row_upd);
+        if (!errores::$error) {
+            $this->configuracion_equipos = $this->equipos_configuracion($this->row_upd);
+        }
 
         return $resultado;
     }
 
+    private function equipos_configuracion(stdClass $punto): array
+    {
+        $flujo = new _aguaban_configuracion_medicion($this->link);
+        $id = $this->registro_id;
+        $mostrarSerie = $flujo->puede('aguaban_medidor', 'lista') || $flujo->puede('aguaban_medidor', 'modifica');
+        $alta = $flujo->puede('aguaban_medidor', 'alta') && $flujo->puede('aguaban_medidor', 'alta_bd');
+        $roles = [];
+        $medidores = $this->modelo->medidores_asignados($id);
+        foreach (array_keys(aguaban_medidor::PROPIETARIOS) as $rol) {
+            $equipo = $medidores[$rol] ?? null;
+            $roles[$rol] = [
+                'ocupado' => $equipo !== null,
+                'serie' => $mostrarSerie ? (string)($equipo['numero_serie'] ?? '') : '',
+                'editar' => $equipo === null ? '' : $flujo->enlace('aguaban_medidor', 'modifica', (int)$equipo['id']),
+                'alta' => $equipo === null && $alta && ($punto->status ?? '') === 'activo'
+                    ? $flujo->enlace('aguaban_medidor', 'alta', -1, ['punto_configurar' => $id, 'rol' => $rol])
+                    : '',
+            ];
+        }
+        return [
+            'guardado' => true, 'cliente_id' => (int)($punto->com_cliente_id ?? 0), 'tipo_punto' => (string)$punto->tipo_punto,
+            'roles' => $roles, 'sustitucion' => $medidores === [] ? '' : $flujo->enlace_sustitucion($id),
+            'inventario' => $flujo->enlace('aguaban_medidor', 'lista', -1),
+        ];
+    }
+
+    private function selector_cliente(int $clienteActual): array|string
+    {
+        $modelo = new com_cliente(link: $this->link);
+        $identificar = (new _aguaban_configuracion_medicion($this->link))->puede('com_cliente', 'lista');
+        $columnas = ['com_cliente_id', 'com_cliente_descripcion'];
+        if ($identificar) {
+            array_push($columnas, 'com_cliente_razon_social', 'com_cliente_codigo', 'com_cliente_rfc');
+        }
+        $resultado = $modelo->filtro_and(columnas: $columnas, filtro: ['com_cliente.status' => 'activo']);
+        if (errores::$error) {
+            return $resultado;
+        }
+        $clientes = [];
+        foreach ($resultado->registros as $fila) {
+            $id = (int)$fila['com_cliente_id'];
+            $clientes[$id] = ['id' => $id, 'nombre' => self::etiqueta_cliente($fila, $identificar)];
+        }
+        if ($clienteActual > 0 && !isset($clientes[$clienteActual])) {
+            $clientes[$clienteActual] = ['id' => $clienteActual, 'nombre' => "Cliente actual #$clienteActual (fuera del catálogo activo)"];
+        }
+        return $this->html_base->select(cols: 12, id_selected: $clienteActual > 0 ? $clienteActual : -1,
+            label: 'Cliente', name: 'com_cliente_id', values: array_values($clientes),
+            columns_ds: ['nombre'], key_value_custom: 'id', required: $clienteActual > 0);
+    }
+
+    private static function etiqueta_cliente(array $fila, bool $identificar): string
+    {
+        $nombre = ($fila['com_cliente_razon_social'] ?? '') ?: $fila['com_cliente_descripcion'];
+        $partes = $identificar ? [$nombre, $fila['com_cliente_codigo'] ?? '', $fila['com_cliente_rfc'] ?? ''] : [$nombre];
+        return htmlspecialchars(implode(' · ', array_filter($partes)), ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8');
+    }
 
     private function init_inputs_punto_medicion(
         stdClass $row_upd
@@ -205,19 +268,10 @@ class controlador_aguaban_punto_medicion extends system
             title: 'Secuencia de ruta'
         );
 
-        // Selector de clientes
-        $this->inputs->com_cliente_id = $this->html->select_catalogo(
-            cols: 12,
-            con_registros: true,
-            id_selected: $row_upd->com_cliente_id ?? -1,
-            modelo: new com_cliente(link: $this->link),
-            aplica_default: false,
-            columns_ds: ['com_cliente_descripcion'],
-            filtro: ['com_cliente.status' => 'activo'],
-            label: 'Cliente',
-            name: 'com_cliente_id',
-            required: false
-        );
+        $this->inputs->com_cliente_id = $this->selector_cliente((int)($row_upd->com_cliente_id ?? 0));
+        if (errores::$error) {
+            return;
+        }
 
         // Tipos de punto de medición
         $tipos_punto = array(
@@ -282,11 +336,11 @@ class controlador_aguaban_punto_medicion extends system
             );
         }
 
-        $rutas = $modelo->rutas_disponibles();
+        $rutas = $modelo->rutas_disponibles((int)($row_upd->aguaban_ruta_id ?? 0));
 
         foreach ($rutas as &$ruta) {
             $ruta['descripcion'] = htmlspecialchars(
-                $ruta['codigo'] . ' - ' . $ruta['descripcion'],
+                $ruta['codigo'] . ' - ' . $ruta['descripcion'] . ($ruta['status'] === 'activo' ? '' : ' (inactiva)'),
                 ENT_QUOTES | ENT_SUBSTITUTE,
                 'UTF-8'
             );
@@ -302,7 +356,7 @@ class controlador_aguaban_punto_medicion extends system
             values: $rutas,
             columns_ds: ['descripcion'],
             key_value_custom: 'id',
-            required: false
+            required: (int)($row_upd->aguaban_ruta_id ?? 0) > 0
         );
     }
 

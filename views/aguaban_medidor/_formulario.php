@@ -5,107 +5,81 @@
 use config\views;
 
 $ruta_templates = (new views())->ruta_templates;
-
+$urlPunto = (string)($controlador->url_punto_configuracion ?? '');
+$contexto = (string)($controlador->contexto_configuracion ?? '');
+$escapar = static fn(string $texto): string => htmlspecialchars($texto, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8');
 ?>
+
+<link rel="stylesheet" href="css/aguaban_punto_medicion/configuracion.css?v=<?= (int) filemtime(__DIR__ . '/../../css/aguaban_punto_medicion/configuracion.css') ?>">
+<script defer src="js/aguaban_punto_medicion/configuracion.js?v=<?= (int) filemtime(__DIR__ . '/../../js/aguaban_punto_medicion/configuracion.js') ?>"></script>
 
 <main class="main section-color-primary">
     <div class="container">
-        <div class="row">
-            <div class="col-lg-12">
+        <?php include $ruta_templates . 'head/title.php'; ?>
+        <?php include $ruta_templates . 'mensajes.php'; ?>
 
-                <?php include $ruta_templates . 'head/title.php'; ?>
-                <?php include $ruta_templates . 'mensajes.php'; ?>
+        <div class="ac-configuracion ac-form-medidor">
+            <header class="ac-encabezado">
+                <?php if ($urlPunto !== ''): ?>
+                    <a class="ac-enlace" href="<?= $escapar($urlPunto) ?>">Volver al punto de medición</a>
+                <?php endif; ?>
+                <h2><?= $texto_boton === 'Alta' ? 'Registrar medidor' : 'Configuración del medidor' ?></h2>
+                <?php if ($contexto !== ''): ?>
+                    <p>Punto de origen <strong><?= $escapar($contexto) ?></strong></p>
+                <?php endif; ?>
+            </header>
 
-                <div class="widget widget-box box-container form-main widget-form-cart"
-                     id="form">
-
-                    <?php include $ruta_templates . 'head/subtitulo.php'; ?>
-
-                    <form method="post"
-                          action="<?= htmlspecialchars(
-                              $controlador->url_submit,
-                              ENT_QUOTES | ENT_SUBSTITUTE,
-                              'UTF-8'
-                          ) ?>"
-                          class="form-additional">
-
-                        <div class="row">
-
-                            <div class="col-md-12">
-                                <h4>Identificación del medidor</h4>
-                                <hr>
-                            </div>
-
-                            <div class="control-group col-md-6">
-                                <?= $controlador->inputs->numero_serie ?>
-                            </div>
-
-                            <div class="control-group col-md-6">
-                                <?= $controlador->inputs->propietario ?>
-                                <p class="help-block">Aguabán es la fuente del consumo del punto. El medidor del cliente es opcional y su lectura se conserva para compararla.</p>
-                            </div>
-
-                            <div class="control-group col-md-12">
-                                <?= $controlador->inputs->codigo_qr ?>
-                            </div>
-
-                            <div class="col-md-12">
-                                <h4>Características técnicas</h4>
-                                <hr>
-                            </div>
-
-                            <div class="control-group col-md-6">
-                                <?= $controlador->inputs->marca ?>
-                            </div>
-
-                            <div class="control-group col-md-6">
-                                <?= $controlador->inputs->modelo ?>
-                            </div>
-
-                            <div class="control-group col-md-12">
-                                <?= $controlador->inputs->diametro_pulgadas ?>
-                            </div>
-
-                            <div class="control-group col-md-6">
-                                <?= $controlador->inputs->digitos ?>
-                            </div>
-
-                            <div class="control-group col-md-6">
-                                <?= $controlador->inputs->decimales ?>
-                            </div>
-
-                            <div class="control-group col-md-12">
-                                <?= $controlador->inputs->lectura_acumulada_actual ?>
-                            </div>
-
-                            <div class="col-md-12">
-                                <h4>Asignación operativa</h4>
-                                <hr>
-                            </div>
-
-                            <div class="control-group col-md-12">
-                                <?= $controlador->inputs->aguaban_punto_medicion_id ?>
-                                <p class="help-block">Cada punto admite un medidor activo de Aguabán y uno del cliente. Para sustituir un medidor, desactive primero el anterior.</p>
-                            </div>
-
+            <form method="post" action="<?= $escapar($controlador->url_submit) ?>" class="form-additional" id="ac-formulario-medidor">
+                <section class="ac-panel" aria-labelledby="ac-asignacion">
+                    <h3 id="ac-asignacion">Punto y función del medidor</h3>
+                    <div class="ac-campos">
+                        <div class="ac-campo" data-ac-busqueda="Buscar por código, nombre de punto o cliente" data-ac-ayuda="ac-ayuda-punto">
+                            <?= $controlador->inputs->aguaban_punto_medicion_id ?>
+                            <p id="ac-ayuda-punto" class="ac-ayuda">Puedes registrar un equipo sin punto y asignarlo más tarde.</p>
                         </div>
-
-                        <div class="control-group btn-alta">
-                            <div class="controls">
-                                <button class="btn btn-success"
-                                        type="submit">
-                                    <?= htmlspecialchars(
-                                        $texto_boton,
-                                        ENT_QUOTES,
-                                        'UTF-8'
-                                    ) ?>
-                                </button>
-                            </div>
+                        <div class="ac-campo">
+                            <?= $controlador->inputs->propietario ?>
+                            <p class="ac-ayuda">Aguabán mide el consumo. El medidor del cliente permite comparar las lecturas.</p>
                         </div>
+                    </div>
+                </section>
 
-                    </form>
+                <section class="ac-panel" aria-labelledby="ac-equipo">
+                    <h3 id="ac-equipo">Identificación del equipo</h3>
+                    <div class="ac-campos">
+                        <div class="ac-campo"><?= $controlador->inputs->numero_serie ?></div>
+                        <div class="ac-campo"><?= $controlador->inputs->marca ?></div>
+                        <div class="ac-campo"><?= $controlador->inputs->diametro_pulgadas ?></div>
+                    </div>
+                    <details class="ac-detalles">
+                        <summary>Modelo y código QR opcionales</summary>
+                        <div class="ac-campos">
+                            <div class="ac-campo"><?= $controlador->inputs->modelo ?></div>
+                            <div class="ac-campo"><?= $controlador->inputs->codigo_qr ?></div>
+                        </div>
+                    </details>
+                </section>
+
+                <section class="ac-panel" aria-labelledby="ac-visor">
+                    <h3 id="ac-visor">Visor y lectura acumulada</h3>
+                    <p id="ac-ayuda-visor" class="ac-ayuda">Cuenta todos los dígitos del visor, incluidos los ceros iniciales y los decimales. El punto decimal no cuenta como dígito.</p>
+                    <div class="ac-campos">
+                        <div class="ac-campo"><?= $controlador->inputs->digitos ?></div>
+                        <div class="ac-campo"><?= $controlador->inputs->decimales ?></div>
+                        <div class="ac-campo"><?= $controlador->inputs->lectura_acumulada_actual ?></div>
+
+                        <div class="ac-visor" data-ac-visor>
+                            <span class="ac-visor-etiqueta">Vista previa del visor</span>
+                            <output aria-live="polite" aria-atomic="true" for="digitos decimales lectura_acumulada_actual" data-ac-visor-valor>0012.34</output>
+                            <p class="ac-ayuda" data-ac-visor-ayuda>Ejemplo con 6 dígitos y 2 decimales.</p>
+                        </div>
+                    </div>
+                </section>
+
+                <div class="ac-pie">
+                    <button class="btn btn-success ac-primario" type="submit">Guardar medidor</button>
                 </div>
-            </div>
+            </form>
         </div>
     </div>
 </main>
