@@ -375,121 +375,210 @@ class pantallas extends proyecto
     {
         $usuario = $this->usuario_autenticado($usuario_activo);
 
+        // Paleta visual del Home.
+        $azul_oscuro = '#082D61';
+        $azul_primario = '#087CCA';
+        $blanco = '#FFFFFF';
+        $gris_texto = '#64748B';
+        $color_separador = '#6684A7';
+
+        // Estilo compartido por los accesos rápidos del Home.
+        $estilo_acceso = array(
+            'backgroundColor' => $azul_primario,
+            'color' => $blanco,
+            'borderRadius' => 28,
+            'minHeight' => 52,
+            'paddingHorizontal' => 12,
+            'paddingVertical' => 12,
+            'fontSize' => 12,
+            'fontWeight' => '700',
+            'textAlign' => 'center',
+            'justifyContent' => 'center',
+            'alignItems' => 'center',
+            'flex' => 1,
+            'dark' => array(
+                'backgroundColor' => '#146DA5',
+                'color' => $blanco,
+            ),
+        );
+
+        // Estilos compartidos por las opciones del menú.
+        $estilo_menu_texto = array(
+            'color' => $azul_oscuro,
+            'fontSize' => 15,
+            'fontWeight' => '600',
+            'dark' => array('color' => '#F4F7FA'),
+        );
+        $estilo_menu_icono = array(
+            'color' => $azul_oscuro,
+            'fontSize' => 22,
+            'dark' => array('color' => '#5AAEC8'),
+        );
+
         return array(
             'screenId' => 'home',
-            'title' => 'Bienvenida',
+            'title' => '',
             'ttl' => 60,
+            'header' => array(
+                'visible' => true,
+                'style' => array(
+                    'paddingHorizontal' => 16,
+                    'paddingVertical' => 8,
+                    'minHeight' => 76,
+                ),
+                'logo' => array(
+                    'source' => 'logo',
+                    'width' => 110,
+                    'height' => 60,
+                    'resizeMode' => 'contain',
+                    'accessibilityLabel' => 'Logotipo de Aguaban',
+                ),
+                'menu' => array(
+                    'icon' => 'menu-outline',
+                    'iconSize' => 30,
+                    'accessibilityLabel' => 'Abrir menú de operaciones',
+                    'iconStyle' => $estilo_menu_icono,
+                    'panelStyle' => array(
+                        'backgroundColor' => $blanco,
+                        'dark' => array('backgroundColor' => '#1E293B'),
+                    ),
+                    'items' => array(
+                        array(
+                            'id' => 'menu-home-inicio',
+                            'label' => 'Inicio',
+                            'icon' => 'home-outline',
+                            'labelStyle' => $estilo_menu_texto,
+                            'iconStyle' => $estilo_menu_icono,
+                            'action' => array('type' => 'NAVIGATE', 'screenId' => 'home', 'reset' => true),
+                        ),
+                        array(
+                            'id' => 'menu-home-operaciones',
+                            'label' => 'Operaciones',
+                            'icon' => 'briefcase-outline',
+                            'labelStyle' => $estilo_menu_texto,
+                            'iconStyle' => $estilo_menu_icono,
+                            'children' => array(
+                                array(
+                                    'id' => 'menu-home-puntos-medicion',
+                                    'label' => 'Puntos de medición',
+                                    'icon' => 'location-outline',
+                                    'labelStyle' => $estilo_menu_texto,
+                                    'iconStyle' => $estilo_menu_icono,
+                                    'disabled' => true,
+                                ),
+                                array(
+                                    'id' => 'menu-home-medidores',
+                                    'label' => 'Medidores',
+                                    'icon' => 'speedometer-outline',
+                                    'labelStyle' => $estilo_menu_texto,
+                                    'iconStyle' => $estilo_menu_icono,
+                                    'disabled' => true,
+                                ),
+                                array(
+                                    'id' => 'menu-home-lectura',
+                                    'label' => 'Capturar lectura',
+                                    'icon' => 'reader-outline',
+                                    'labelStyle' => $estilo_menu_texto,
+                                    'iconStyle' => $estilo_menu_icono,
+                                    'action' => array('type' => 'NAVIGATE', 'screenId' => 'captura_lectura'),
+                                ),
+                                array(
+                                    'id' => 'menu-home-cisterna-pozo',
+                                    'label' => 'Cisterna / Pozo',
+                                    'icon' => 'water-outline',
+                                    'labelStyle' => $estilo_menu_texto,
+                                    'iconStyle' => $estilo_menu_icono,
+                                    'action' => array('type' => 'NAVIGATE', 'screenId' => 'captura_cisterna_pozo'),
+                                ),
+                            ),
+                        ),
+                        array(
+                            'id' => 'menu-home-reportes',
+                            'label' => 'Reportes',
+                            'icon' => 'bar-chart-outline',
+                            'labelStyle' => $estilo_menu_texto,
+                            'iconStyle' => $estilo_menu_icono,
+                            'disabled' => true,
+                        ),
+                        array(
+                            'id' => 'menu-home-sincronizacion',
+                            'label' => 'Sincronización',
+                            'icon' => 'sync-outline',
+                            'labelStyle' => $estilo_menu_texto,
+                            'iconStyle' => $estilo_menu_icono,
+                            'action' => array('type' => 'NAVIGATE', 'screenId' => 'sincronizacion'),
+                        ),
+                        array(
+                            'id' => 'menu-home-logout',
+                            'label' => 'Cerrar sesión',
+                            'icon' => 'log-out-outline',
+                            'labelStyle' => array('color' => '#B42318', 'fontSize' => 15, 'fontWeight' => '600', 'dark' => array('color' => '#FCA5A5')),
+                            'iconStyle' => array('color' => '#B42318', 'fontSize' => 22, 'dark' => array('color' => '#FCA5A5')),
+                            'action' => array('type' => 'LOGOUT'),
+                        ),
+                    ),
+                ),
+            ),
             'components' => array(
-                array(
-                    'type' => 'Text',
-                    'id' => 'txt-home-subtitulo',
-                    'content' => 'OPERACIÓN EN CAMPO · AGUABAN',
-                    'style' => array(
-                        'fontSize' => 11,
-                        'fontWeight' => '800',
-                        'letterSpacing' => 1.5,
-                        'textAlign' => 'center',
-                        'color' => '#1679B8',
-                        'marginTop' => 12,
-                        'marginBottom' => 8,
-                        'dark' => array('color' => '#5AAEC8'),
-                    ),
-                ),
-                array(
-                    'type' => 'Text',
-                    'id' => 'txt-home-titulo',
-                    'content' => '¡Bienvenidos!',
-                    'style' => array(
-                        'fontSize' => 30,
-                        'fontWeight' => '800',
-                        'textAlign' => 'center',
-                        'color' => '#0A3156',
-                        'marginBottom' => 8,
-                        'dark' => array('color' => '#F4F7FA'),
-                    ),
-                ),
-                array(
-                    'type' => 'Text',
-                    'id' => 'txt-home-descripcion',
-                    'content' => 'Selecciona una operación para capturar lecturas de campo o revisar reportes.',
-                    'style' => array(
-                        'fontSize' => 14,
-                        'lineHeight' => 20,
-                        'color' => '#708391',
-                        'textAlign' => 'center',
-                        'marginBottom' => 20,
-                        'dark' => array('color' => '#A2B2BB'),
-                    ),
-                ),
+
+                // 1. Saludo y operador autenticado.
                 array(
                     'type' => 'Container',
                     'id' => 'card-sesion-usuario',
                     'style' => array(
-                        'backgroundColor' => '#F1F7FA',
-                        'borderRadius' => 14,
-                        'padding' => 14,
-                        'marginBottom' => 16,
-                        'dark' => array('backgroundColor' => '#1A2634'),
+                        'gap' => 4,
+                        'marginBottom' => 24,
                     ),
                     'children' => array(
+                        array(
+                            'type' => 'Text',
+                            'id' => 'txt-home-titulo',
+                            'content' => 'HOLA, ' . mb_strtoupper($usuario, 'UTF-8'),
+                            'style' => array(
+                                'fontSize' => 26,
+                                'fontWeight' => '800',
+                                'color' => $azul_oscuro,
+                                'letterSpacing' => -0.5,
+                                'dark' => array(
+                                    'color' => '#F4F7FA',
+                                ),
+                            ),
+                        ),
                         array(
                             'type' => 'Text',
                             'id' => 'lbl-sesion-usuario',
                             'content' => 'OPERADOR ACTIVO',
                             'style' => array(
                                 'fontSize' => 11,
-                                'fontWeight' => '700',
-                                'color' => '#708391',
-                                'marginBottom' => 4,
-                                'dark' => array('color' => '#94A3B8'),
-                            ),
-                        ),
-                        array(
-                            'type' => 'Text',
-                            'id' => 'val-sesion-usuario',
-                            'content' => $usuario,
-                            'style' => array(
-                                'fontSize' => 16,
-                                'fontWeight' => 'bold',
-                                'color' => '#0A3156',
-                                'dark' => array('color' => '#F4F7FA'),
+                                'fontWeight' => '600',
+                                'letterSpacing' => 1,
+                                'color' => $gris_texto,
+                                'dark' => array(
+                                    'color' => '#94A3B8',
+                                ),
                             ),
                         ),
                     ),
                 ),
-                array(
-                    'type' => 'AguabanResumenDia',
-                    'id' => 'resumen-avance-dia',
-                    'props' => array(
-                        'titulo' => 'AVANCE DEL DÍA',
-                        'origen' => 'sqlite',
-                        'metricas' => array(
-                            array('key' => 'tomas_leidas', 'label' => 'Tomas leídas'),
-                            array('key' => 'cisternas', 'label' => 'Cisternas'),
-                            array('key' => 'pozos', 'label' => 'Pozos'),
-                            array('key' => 'pendientes_envio', 'label' => 'Pendientes de envío'),
-                        ),
-                    ),
-                    'style' => array(
-                        'backgroundColor' => '#FFFFFF',
-                        'borderWidth' => 1,
-                        'borderColor' => '#E0E9EE',
-                        'borderRadius' => 16,
-                        'padding' => 16,
-                        'marginBottom' => 20,
-                        'dark' => array('backgroundColor' => '#1E1E1E', 'borderColor' => '#2E3A44'),
-                    ),
-                ),
+
+                // 2. Accesos rápidos.
                 array(
                     'type' => 'Container',
                     'id' => 'cnt-home-acciones',
-                    'style' => array('gap' => 12),
+                    'style' => array(
+                        'flexDirection' => 'row',
+                        'alignItems' => 'center',
+                        'justifyContent' => 'center',
+                        'width' => '100%',
+                        'gap' => 10,
+                        'marginBottom' => 24,
+                    ),
                     'children' => array(
                         array(
                             'type' => 'Button',
                             'id' => 'btn-home-captura-ocr',
-                            'label' => 'Capturar Lectura (OCR)',
-                            'style' => $this->estilo_boton(),
+                            'label' => 'LECTURA',
+                            'style' => $estilo_acceso,
                             'action' => array(
                                 'type' => 'NAVIGATE',
                                 'screenId' => 'captura_lectura',
@@ -498,23 +587,155 @@ class pantallas extends proyecto
                         array(
                             'type' => 'Button',
                             'id' => 'btn-home-cisterna-pozo',
-                            'label' => 'Capturar Cisterna / Pozo',
-                            'style' => $this->estilo_boton_secundario(),
+                            'label' => 'CISTERNA / POZO',
+                            'style' => $estilo_acceso,
                             'action' => array(
                                 'type' => 'NAVIGATE',
                                 'screenId' => 'captura_cisterna_pozo',
                             ),
                         ),
-                        array(
-                            'type' => 'Button',
-                            'id' => 'btn-home-sincronizacion',
-                            'label' => 'Sincronización de Datos',
-                            'style' => $this->estilo_boton_secundario(),
-                            'action' => array(
-                                'type' => 'NAVIGATE',
-                                'screenId' => 'sincronizacion',
+                    ),
+                ),
+
+                // 3. Tarjeta dinámica de avance diario.
+                array(
+                    'type' => 'AguabanResumenDia',
+                    'id' => 'resumen-avance-dia',
+                    'props' => array(
+                        'version' => 1,
+                        'titulo' => 'AVANCE DEL DÍA',
+                        'mostrarFecha' => true,
+                        'origen' => 'sqlite',
+
+                        // El backend define los indicadores,
+                        // sus etiquetas y su orden.
+                        'metricas' => array(
+                            array(
+                                'key' => 'lecturas_hoy',
+                                'label' => 'Lecturas realizadas:',
+                            ),
+                            array(
+                                'key' => 'cisternas_hoy',
+                                'label' => 'Cisternas visitadas:',
+                            ),
+                            array(
+                                'key' => 'pozos_hoy',
+                                'label' => 'Pozos visitados:',
+                            ),
+                            array(
+                                'key' => 'pendientes_sync',
+                                'label' => 'Lecturas pendientes:',
+                            ),
+                            array(
+                                'key' => 'evidencias_pendientes_sync',
+                                'label' => 'Evidencias pendientes:',
                             ),
                         ),
+
+                        // Información complementaria.
+                        'nota' => 'Pendientes de envío de todas las jornadas.',
+
+                        // Estilos internos de la tarjeta.
+                        'estilos' => array(
+                            'titulo' => array(
+                                'color' => $blanco,
+                                'fontSize' => 13,
+                                'fontWeight' => '700',
+                                'textAlign' => 'center',
+                                'letterSpacing' => 0.5,
+                                'marginBottom' => 6,
+                            ),
+                            'lista' => array(
+                                'gap' => 8,
+                            ),
+                            'fila' => array(
+                                'flexDirection' => 'row',
+                                'alignItems' => 'center',
+                                'justifyContent' => 'space-between',
+                                'paddingVertical' => 8,
+                                'gap' => 10,
+                                'borderBottomWidth' => 0,
+                            ),
+                            'etiqueta' => array(
+                                'color' => $blanco,
+                                'fontSize' => 14,
+                                'fontWeight' => '500',
+                            ),
+                            'valor' => array(
+                                'color' => $blanco,
+                                'fontSize' => 16,
+                                'fontWeight' => '700',
+                            ),
+                            'valorPendiente' => array(
+                                'color' => '#FFCC80',
+                            ),
+                            'valorOk' => array(
+                                'color' => $blanco,
+                            ),
+                            'separador' => array(
+                                'height' => 1,
+                                'backgroundColor' => $color_separador,
+                            ),
+                            'estado' => array(
+                                'color' => $blanco,
+                                'fontSize' => 13,
+                                'textAlign' => 'center',
+                                'paddingVertical' => 16,
+                            ),
+                            'nota' => array(
+                                'color' => '#D5E2F2',
+                                'fontSize' => 11,
+                                'lineHeight' => 16,
+                                'textAlign' => 'center',
+                                'marginTop' => 6,
+                            ),
+                        ),
+                    ),
+
+                    // Estilo exterior de la tarjeta.
+                    'style' => array(
+                        'backgroundColor' => $azul_oscuro,
+                        'borderWidth' => 0,
+                        'borderRadius' => 28,
+                        'padding' => 20,
+                        'gap' => 16,
+                        'width' => '100%',
+                        'maxWidth' => 360,
+                        'alignSelf' => 'center',
+                        'marginBottom' => 24,
+                        'dark' => array(
+                            'backgroundColor' => '#102D50',
+                        ),
+                    ),
+                ),
+
+                // 4. Acceso a sincronización.
+                array(
+                    'type' => 'Button',
+                    'id' => 'btn-home-sincronizacion',
+                    'label' => 'SINCRONIZACIÓN',
+                    'style' => array(
+                        'backgroundColor' => $azul_oscuro,
+                        'color' => $blanco,
+                        'borderRadius' => 28,
+                        'minHeight' => 48,
+                        'paddingHorizontal' => 24,
+                        'paddingVertical' => 12,
+                        'fontSize' => 12,
+                        'fontWeight' => '700',
+                        'textAlign' => 'center',
+                        'justifyContent' => 'center',
+                        'alignItems' => 'center',
+                        'alignSelf' => 'center',
+                        'marginBottom' => 20,
+                        'dark' => array(
+                            'backgroundColor' => '#146DA5',
+                            'color' => $blanco,
+                        ),
+                    ),
+                    'action' => array(
+                        'type' => 'NAVIGATE',
+                        'screenId' => 'sincronizacion',
                     ),
                 ),
             ),

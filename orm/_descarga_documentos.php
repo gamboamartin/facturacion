@@ -116,6 +116,30 @@ final class _descarga_documentos
         return $base!==false && str_starts_with($real,rtrim($base,'/').'/');
     }
 
+    /** Guarda un PDF privado en el mismo formato que valida resolver(). */
+    public static function guardar_pdf_temporal(string $directorio, string $contenido): string
+    {
+        $ruta = $directorio . '/.render-' . bin2hex(random_bytes(16)) . '.pdf';
+        $archivo = fopen($ruta, 'x+b');
+        if ($archivo === false) throw new RuntimeException('No se pudo reservar el PDF.');
+        try {
+            if (!chmod($ruta, 0600)) throw new RuntimeException('No se pudo proteger el PDF.');
+            for ($offset = 0, $total = strlen($contenido); $offset < $total; $offset += $escritos) {
+                $escritos = fwrite($archivo, substr($contenido, $offset, 1048576));
+                if ($escritos === false || $escritos === 0) {
+                    throw new RuntimeException('No se pudo guardar el PDF completo.');
+                }
+            }
+            if (!fflush($archivo)) throw new RuntimeException('No se pudo guardar el PDF completo.');
+        } catch (Throwable $error) {
+            fclose($archivo);
+            unlink($ruta);
+            throw $error;
+        }
+        fclose($archivo);
+        return $ruta;
+    }
+
     public static function xml_valido(string $contenido, string $uuid): string
     {
         if (stripos($contenido, '<!DOCTYPE') !== false || stripos($contenido, '<!ENTITY') !== false) return 'XML_NO_VALIDO';
@@ -150,6 +174,22 @@ final class _descarga_documentos
             if ($error === '') return ['ruta'=>$ruta];
         }
         return ['error'=>$error];
+    }
+
+    /** Busca la representación registrada para no reemplazar adjuntos de notificaciones pendientes. */
+    public function pdf_registrado(int $id): ?string
+    {
+        $r = $this->documentos->filtro_and(columnas: ['doc_documento_ruta_absoluta'], con_sq: false,
+            filtro: [$this->modelo->tabla.'.id'=>$id, 'doc_tipo_documento.descripcion'=>'CFDI PDF'],
+            order: [$this->documentos->tabla.'.id'=>'DESC']);
+        if (errores::$error) throw new RuntimeException('No se pudo consultar el PDF registrado.');
+        foreach ($r->registros as $fila) {
+            $ruta = $fila['doc_documento_ruta_absoluta'] ?? null;
+            if (is_string($ruta) && $this->archivo($ruta) && file_get_contents($ruta, false, null, 0, 5) === '%PDF-') {
+                return $ruta;
+            }
+        }
+        return null;
     }
 
     public function resolver(int $id, string $modo, ?string $directorioTemporal=null): array

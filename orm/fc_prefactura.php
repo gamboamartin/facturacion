@@ -295,8 +295,14 @@ final class fc_prefactura
             }
             unset($config);
         }
-        $out['precios_cliente'] = $this->sql("SELECT com_producto_id,com_cliente_id,cat_sat_conf_imps_id,CAST(precio AS CHAR) AS precio FROM com_precio_cliente WHERE status='activo'")->fetchAll(PDO::FETCH_ASSOC);
-        $out['precios_tipo_cliente'] = $this->sql("SELECT com_producto_id,com_tipo_cliente_id,CAST(precio AS CHAR) AS precio FROM com_conf_precio WHERE status='activo'")->fetchAll(PDO::FETCH_ASSOC);
+        $estado_precio = new _producto_precio_estado($this->link);
+        $precios_cliente = $this->sql("SELECT id,com_producto_id,com_cliente_id,cat_sat_conf_imps_id,
+            CAST(precio AS CHAR) AS precio FROM com_precio_cliente WHERE status='activo'")->fetchAll(PDO::FETCH_ASSOC);
+        $precios_tipo_cliente = $this->sql("SELECT id,com_producto_id,com_tipo_cliente_id,
+            CAST(precio AS CHAR) AS precio FROM com_conf_precio WHERE status='activo'")->fetchAll(PDO::FETCH_ASSOC);
+        $sin_id = static fn(array $fila): array => array_diff_key($fila, ['id'=>true]);
+        $out['precios_cliente'] = array_values(array_map($sin_id,$estado_precio->aplicables($precios_cliente,'cliente','id')));
+        $out['precios_tipo_cliente'] = array_values(array_map($sin_id,$estado_precio->aplicables($precios_tipo_cliente,'tipo_cliente','id')));
         $out['precios_vigentes'] = [];
         $existe = $this->sql("SELECT COUNT(*) FROM information_schema.tables WHERE table_schema=DATABASE() AND table_name='com_precio_producto_vigencia'")->fetchColumn();
         if ((int)$existe > 0) { $out['precios_vigentes'] = $this->sql("SELECT com_producto_id,com_cliente_id,CAST(precio AS CHAR) AS precio,vigente_desde,vigente_hasta FROM com_precio_producto_vigencia WHERE status='activo'")->fetchAll(PDO::FETCH_ASSOC); }

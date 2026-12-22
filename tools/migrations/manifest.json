@@ -2,6 +2,21 @@
   "format_version": 1,
   "migrations": [
     {
+      "id": "fc_timbrado_documento_api",
+      "path": "sql/fc_timbrado_documento_api.sql",
+      "sha256": "86f8f54a6cea688da795a46c2aff12c812521ed47d0b5f9943691c1d9bec859e"
+    },
+    {
+      "id": "fc_cancelacion_documento_api",
+      "path": "sql/fc_cancelacion_documento_api.sql",
+      "sha256": "da8b8087ad79a4ecf765d832e9f44428d357d01d0cbdebddedf313bdbcc005c5"
+    },
+    {
+      "id": "fc_cancelacion_api",
+      "path": "sql/fc_cancelacion_api.sql",
+      "sha256": "66ecefdfb90aab7d4506fe52fff80ef7dba916b98f452bbf95863d3b14ebc2df"
+    },
+    {
       "id": "org_logo_es_principal",
       "path": "sql/org_logo_es_principal.sql",
       "sha256": "e63c95decfa0da6b78631171c5862e81502099ffc224dd6c2e12a6ed24d899b8"
@@ -35,6 +50,26 @@
       "id": "adm_usuario_password",
       "path": "sql/adm_usuario_password.sql",
       "sha256": "09bacf0c600c8a6d8c622fa3e97632a7091cdc42055f16bac97e3dacbf87976e"
+    },
+    {
+      "id": "com_cliente_operacion_api",
+      "path": "sql/com_cliente_operacion_api.sql",
+      "sha256": "aa3ded046e8a03c0c5b86c97b1e3784ebd231e0b7ad7a2c21caa1a2a07b8dd0a"
+    },
+    {
+      "id": "precios_producto_vigencia",
+      "path": "sql/precios_producto_vigencia.sql",
+      "sha256": "f58a4453fa55d2551bd1f0131d113bb75269862f03a9b41a8d589a70410dcc36"
+    },
+    {
+      "id": "com_producto_precio_estado",
+      "path": "sql/com_producto_precio_estado.sql",
+      "sha256": "b554aa24b56148819bd19aeae41809c71bd0b25653a8c371eed904427932e007"
+    },
+    {
+      "id": "com_producto_operacion_api",
+      "path": "sql/com_producto_operacion_api.sql",
+      "sha256": "2a4ccf55fc4c4cc891850b20d27ce1d5772b87c633c4d9bda638c65930644ce3"
     }
   ],
   "requirements": [

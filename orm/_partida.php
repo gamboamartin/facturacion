@@ -302,8 +302,18 @@ class _partida extends  _base{
                     return $this->error->error(mensaje: 'Error obtener configuracion',
                         data: $r_com_precio_cliente);
                 }
-                $cat_sat_conf_imps_id = $r_com_precio_cliente->registros[0]['cat_sat_conf_imps_id'];
-                $aplica_cat_sat_conf_imps = true;
+                $precios = $r_com_precio_cliente->registros;
+                if (array_column($precios, 'com_precio_cliente_id')) {
+                    try {
+                        $precios = (new _producto_precio_estado($this->link))->aplicables($precios, 'cliente', 'com_precio_cliente_id');
+                    } catch (\PDOException) {
+                        return $this->error->error(mensaje: 'No se pudo verificar la configuración fiscal acordada.', data: []);
+                    }
+                }
+                if ($precios) {
+                    $cat_sat_conf_imps_id = reset($precios)['cat_sat_conf_imps_id'];
+                    $aplica_cat_sat_conf_imps = true;
+                }
             }
 
         }

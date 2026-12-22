@@ -1,0 +1,5 @@
+{
+  "id": "clientes_api",
+  "peticiones_esperadas": 52,
+  "limites": "HTTP y MySQL locales con registros ficticios. Cambios de estado y eliminaciones usan dobles en la frontera del ORM."
+}

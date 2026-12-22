@@ -1,0 +1,20 @@
+{
+  "id": "aguaban_punto_migracion",
+  "estado_esperado": "PASS_AGUABAN_PUNTO_MIGRACION",
+  "casos": [
+    "planSoloLectura",
+    "medidorCompartido",
+    "lecturaHuerfana",
+    "auditoriaLegadaIncompleta",
+    "lecturaConMedidorHuerfano",
+    "evidenciaConUuidDiscordante",
+    "incorporaPuntos",
+    "asignaMedidores",
+    "conservaLecturasYEvidencias",
+    "insertaCapturasModernas",
+    "reejecutaSinDuplicar",
+    "conflictoCodigo",
+    "conflictoAsignacion"
+  ],
+  "limites": "Esquema legado con datos sintéticos reproducibles. Ejecución en instancia MySQL sin red por socket privado. No usa configuración de la aplicación ni datos reales."
+}

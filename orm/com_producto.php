@@ -22,7 +22,7 @@ class com_producto extends \gamboamartin\comercial\models\com_producto {
     }
 
     /** Precio e impuestos observados juntos, para no mezclar lecturas de configuraciones diferentes. */
-    final public function precio_aplicable_row(int $com_cliente_id, int $com_producto_id): array
+    final public function precio_aplicable_row(int $com_cliente_id, int $com_producto_id, ?string $fecha = null): array
     {
         $producto = $this->registro(registro_id: $com_producto_id, columnas_en_bruto: true, retorno_obj: true);
         if (errores::$error) return $this->error->error(mensaje: 'Error al obtener producto', data: $producto);
@@ -30,32 +30,44 @@ class com_producto extends \gamboamartin\comercial\models\com_producto {
             'com_producto_id' => $com_producto_id,
             'com_producto_precio' => $producto->precio,
             'cat_sat_conf_imps_id' => $producto->cat_sat_conf_imps_id,
-        ]], com_cliente_id: $com_cliente_id, detalle: true);
+        ]], com_cliente_id: $com_cliente_id, detalle: true, fecha: $fecha);
         if (errores::$error) return $productos;
         return $productos[0];
     }
 
-    private function resolver_catalogo(array $productos, int $com_cliente_id, bool $detalle = false): array
+    private function resolver_catalogo(array $productos, int $com_cliente_id, bool $detalle = false, ?string $fecha = null): array
     {
         if (count($productos) === 0) return [];
-        $cliente = (new \gamboamartin\comercial\models\com_cliente(link: $this->link))->registro(
+        $cliente = $com_cliente_id === 0 ? null : (new \gamboamartin\comercial\models\com_cliente(link: $this->link))->registro(
             registro_id: $com_cliente_id, columnas_en_bruto: true, retorno_obj: true);
         if (errores::$error) return $this->error->error(mensaje: 'Error al obtener cliente', data: $cliente);
         $primero = reset($productos);
         $this->precio_base_catalogo($primero['com_producto_precio']);
         $ids_catalogo = array_values(array_unique(array_map('intval', array_column($productos, 'com_producto_id'))));
         $in_catalogo = ['llave' => 'com_producto.id', 'values' => $ids_catalogo];
-        $tipos = (new \gamboamartin\comercial\models\com_conf_precio(link: $this->link))->filtro_and(
+        $tipos = $cliente === null ? (object)['registros' => []] : (new \gamboamartin\comercial\models\com_conf_precio(link: $this->link))->filtro_and(
             filtro: ['com_tipo_cliente.id' => $cliente->com_tipo_cliente_id], in: $in_catalogo);
         if (errores::$error) return $this->error->error(mensaje: 'Error al obtener precio', data: $tipos);
         $por_tipo = [];
-        foreach ($tipos->registros as $row) $por_tipo[(int)$row['com_producto_id']][] = $row;
+        try {
+            foreach ($this->filtra_precio_legacy($tipos->registros, 'tipo_cliente', 'com_conf_precio_id') as $row) {
+                $por_tipo[(int)$row['com_producto_id']][] = $row;
+            }
+        } catch (\PDOException) {
+            return $this->error->error(mensaje: 'No se pudo verificar el estado del precio por tipo de cliente.', data: []);
+        }
         if (count($por_tipo[(int)$primero['com_producto_id']] ?? []) > 1) return $this->error_precio_duplicado($por_tipo[(int)$primero['com_producto_id']]);
-        $clientes = (new \gamboamartin\comercial\models\com_precio_cliente(link: $this->link))->filtro_and(
+        $clientes = $cliente === null ? (object)['registros' => []] : (new \gamboamartin\comercial\models\com_precio_cliente(link: $this->link))->filtro_and(
             filtro: ['com_cliente.id' => $com_cliente_id], in: $in_catalogo);
         if (errores::$error) return $this->error->error(mensaje: 'Error al obtener precio', data: $clientes);
         $por_cliente = [];
-        foreach ($clientes->registros as $row) $por_cliente[(int)$row['com_producto_id']][] = $row;
+        try {
+            foreach ($this->filtra_precio_legacy($clientes->registros, 'cliente', 'com_precio_cliente_id') as $row) {
+                $por_cliente[(int)$row['com_producto_id']][] = $row;
+            }
+        } catch (\PDOException) {
+            return $this->error->error(mensaje: 'No se pudo verificar el estado del precio por cliente.', data: []);
+        }
         $observados = [];
         foreach ($productos as $indice => $producto) {
             $id = (int)$producto['com_producto_id'];
@@ -68,7 +80,7 @@ class com_producto extends \gamboamartin\comercial\models\com_producto {
             $productos[$indice]['com_producto_precio'] = round($especial ?? $tipo ?? $base, 2);
             $observados[$indice] = ['base' => $base, 'tipo' => $tipo, 'cliente' => $especial];
         }
-        $fecha = _precio_producto_vigente::fecha_actual();
+        $fecha ??= _precio_producto_vigente::fecha_actual();
         $vigencias = (new com_precio_producto_vigencia(link: $this->link))->vigentes(
             com_productos_id: $ids_catalogo, com_cliente_id: $com_cliente_id, fecha: $fecha);
         if (errores::$error) return $this->error->error(mensaje: 'Error al obtener precios con vigencia', data: $vigencias);
@@ -87,9 +99,22 @@ class com_producto extends \gamboamartin\comercial\models\com_producto {
             if ($detalle) {
                 $productos[$indice]['precio_origen'] = $resuelto['origen'];
                 $productos[$indice]['precio_vigencia'] = $resuelto['vigencia'];
+                $productos[$indice]['precios_observados'] = $observados[$indice];
+                $productos[$indice]['precio_vigencia_disponible'] = $resuelto['cliente_vigente'] ?? $resuelto['global_vigente'];
+                $productos[$indice]['precios_observados']['general_vigencia'] = $resuelto['global_vigente']['precio'] ?? null;
+                $productos[$indice]['precios_observados']['cliente_vigencia'] = $resuelto['cliente_vigente']['precio'] ?? null;
             }
         }
         return $productos;
+    }
+
+    private function filtra_precio_legacy(array $filas, string $tipo, string $columna): array
+    {
+        // Los registros sin identidad no pueden tener una marca de configuración.
+        if (!array_column($filas, $columna)) {
+            return $filas;
+        }
+        return (new _producto_precio_estado($this->link))->aplicables($filas, $tipo, $columna);
     }
 
     /** Conserva la coerción float del método original, sin convertir texto inválido en cero. */
@@ -270,6 +295,35 @@ class com_producto extends \gamboamartin\comercial\models\com_producto {
     {
         return !array_key_exists('precio', $registro)
             || (is_numeric($registro['precio']) && is_finite((float)$registro['precio']));
+    }
+
+    /** Cambiar solo el precio no debe regenerar la configuración fiscal del producto. */
+    final public function cambia_precio_base(int $id, string $precio): array|stdClass
+    {
+        return $this->modifica_api(registro: ['precio' => _precio_producto_vigente::normalizar_precio($precio)], id: $id);
+    }
+
+    /** Conserva los impuestos materializados en una actualización parcial. */
+    final public function modifica_api(array $registro, int $id): array|stdClass
+    {
+        if (!$this->precio_es_valido($registro)) {
+            return $this->error->error(mensaje: 'El precio del producto debe ser numérico y finito',
+                data: ['campo' => 'precio']);
+        }
+
+        $fiscales = array_intersect_key($registro, ['cat_sat_conf_imps_id' => true, 'cat_sat_obj_imp_id' => true]);
+        if ($fiscales) {
+            $actual = $this->registro(registro_id: $id, columnas_en_bruto: true, retorno_obj: true);
+            if (errores::$error) {
+                return $actual;
+            }
+            foreach ($fiscales as $campo => $valor) {
+                if ((int)$valor !== (int)($actual->$campo ?? 0)) {
+                    return $this->modifica_bd(registro: $registro, id: $id);
+                }
+            }
+        }
+        return parent::modifica_bd(registro: $registro, id: $id);
     }
 
     final public function regenera_data_confs(int $cat_sat_conf_imps_id, int $com_producto_id){

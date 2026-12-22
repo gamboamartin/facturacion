@@ -1,0 +1,7 @@
+<?php
+
+/** @var \gamboamartin\facturacion\controllers\controlador_aguaban_medidor $controlador */
+
+$texto_boton = 'Alta';
+
+require __DIR__ . '/_formulario.php';

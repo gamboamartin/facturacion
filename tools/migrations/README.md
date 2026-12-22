@@ -74,3 +74,16 @@ Las pruebas fiscales son simuladas. Las suites de integración usan una BD efím
 El alta y el cambio de contraseña guardan Argon2id. El inicio de sesión conserva compatibilidad con MD5 y, en instalaciones con `encripta_md5 = false`, con credenciales en texto del formato anterior. Los 32 caracteres hexadecimales se interpretan como MD5 y los valores que comienzan con `$` se reservan para formatos de hash. El acceso válido con una credencial anterior la actualiza a Argon2id. Las cuentas inactivas quedan excluidas.
 
 Una vez que haya hashes Argon2id, el código anterior deja de ser compatible con esas cuentas. Para recuperar el servicio, conservar una versión que los lea o coordinar la recuperación de credenciales afectadas. Mantener la columna ampliada y preservar cambios de usuarios posteriores al respaldo.
+
+## Auditoría y permisos de la API de emisión de facturas
+
+`emision_facturas_api.php` prepara la tabla `fc_emision_operacion_api` y registra `precio_manual_api`, `descuento_partida_api` e `historial_emision_api` para Administrador Sistema en la sección `fc_factura`. Usa el mismo catálogo de acciones y permisos que los recursos REST existentes.
+
+```sh
+php tools/migrations/emision_facturas_api.php --app=/ruta/absoluta/a/facturacion --database=base_configurada
+php tools/migrations/emision_facturas_api.php --app=/ruta/absoluta/a/facturacion --database=base_configurada --apply --diario=/srv/respaldo-privado/emision-acl.json
+```
+
+El primer comando detalla la tabla y los permisos pendientes. Después del respaldo, el segundo crea la tabla si hace falta y guarda un diario privado de los cambios de ACL. Si la tabla existe, comprueba que su estructura y las claves de idempotencia correspondan a la migración. El DDL se confirma por separado. Si la creación se completó antes de un fallo de permisos, tras resolver la causa se puede ejecutar de nuevo con un diario nuevo.
+
+La prueba `python3 pruebas/emision_instalacion/ejecutar.py` verifica el alcance a un solo grupo, la repetición y el rechazo de deriva del esquema en MySQL efímero.

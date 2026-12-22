@@ -4,6 +4,162 @@
   "regla": "Toda prueba registrada debe ejecutarse antes de commit. Fallo, omisión o imposibilidad bloquea commit; discutir expectativas con Martín.",
   "suites": [
     {
+      "id": "clientes_lectura_api",
+      "ejecutor": "ejecutar_phpunit.py",
+      "comprobaciones_esperadas": 7,
+      "fuentes": {
+        "orm/_cliente_lectura_api.php": "b298076aaa8e2f0210ec963ddb5f875555896f99e78c7f752a8564291d2f06e5",
+        "orm/_cliente_catalogos_api.php": "666bf5f777d92254ec8e46a9fec74f1bdcede702459dd3a99dd2543c1b8a8061"
+      },
+      "limites": "Alcance, predicados, paginación y catálogos con PDO simulado. HTTP y SQL real se ejercitan en el laboratorio.",
+      "clase_phpunit": "clientes_lectura_api/ClientesLecturaApiTest.php",
+      "casos": [
+        "testCombinaFiltrosParametrizadosYOrdenEstableSinDuplicarClientes",
+        "testBusquedaGeneralOmiteCorreoSinAutorizacionYConservaAlcanceRoot",
+        "testElFiltroDeCorreoRechazaConsultasSinPermisoEspecifico",
+        "testLecturaInternaConBloqueoOcultaRegistrosAjenos",
+        "testCatalogoAplicaRelacionRealDePersonaYNoInterpretaComodines",
+        "testCodigoPostalDevuelveTodasLasUbicacionesSinInventarUnPredeterminado",
+        "testRechazaTablaNoAutorizadaSinPrepararConsultaDinamica"
+      ]
+    },
+    {
+      "id": "clientes_validacion_api",
+      "ejecutor": "ejecutar_phpunit.py",
+      "comprobaciones_esperadas": 7,
+      "fuentes": {
+        "orm/_cliente_validacion_api.php": "974260c0b77934a15cbe3e104d4291a0995c8e4cb9b23c407d00ceee8d1ada8d",
+        "orm/_cliente_cif_api.php": "2b782fe253337183304b6f318b6d38c61601fcff7858f9b518b472c8c9ba7b71",
+        "orm/_permiso_accion_api.php": "a10aa96cc23fe157ad0931ea5a703157c5594330988739887192f83131be21df"
+      },
+      "limites": "Captura parcial, catálogos, RFC, duplicados y parsing con datos ficticios. Sin escritura ni consulta SAT.",
+      "clase_phpunit": "clientes_validacion/ClientesValidacionApiTest.php",
+      "casos": [
+        "testCapturaParcialEsDeSoloLecturaYConservaCeroInicial",
+        "testIdentificaErroresDeCampoYCombinacionNativa",
+        "testModificacionCombinaDatosYResuelveVersion",
+        "testDuplicadoOcultoSoloImpideGuardar",
+        "testRechazaValidacionSinPermiso",
+        "testQrSoloAceptaElValidadorSatPorHttps",
+        "testLecturaFiscalConservaDosRegimenesYOcultaCurp"
+      ]
+    },
+    {
+      "id": "clientes_escritura_api",
+      "ejecutor": "ejecutar_phpunit.py",
+      "comprobaciones_esperadas": 7,
+      "fuentes": {
+        "orm/_cliente_escritura_api.php": "9f2cf29a2003922a931bba1a01b0c468c2528d203984f5190fe084b577e05e8a",
+        "orm/_cliente_dependencias_api.php": "fc30d9b61d5ffc570a143cca012717b9ec1da2cbd9982ef12a241a3bd4af5346",
+        "orm/_cliente_correos_api.php": "39fee8469e588df27b8c0ba32392b836adaa60716e5966960e447c0461eab004"
+      },
+      "limites": "Permisos, mutaciones nativas dobladas, alcance, estado y dependencias. Sin datos reales.",
+      "clase_phpunit": "clientes_escritura_api/ClientesEscrituraApiTest.php",
+      "casos": [
+        "testRechazaEliminarSiExistenRegistrosRelacionados",
+        "testFallaCerradoSiNoPuedeVerificarLasRelaciones",
+        "testEliminaSoloClienteSinRelacionesConModeloNativo",
+        "testUnaBajaRepetidaNoInvocaDosVecesLaTransicion",
+        "testValidaElPermisoOtraVezAntesDeEscribir",
+        "testModificacionConservaCamposOmitidosYDistingueVacio",
+        "testCorreoDeOtroClienteNoSeModifica"
+      ]
+    },
+    {
+      "id": "busqueda_facturas_api",
+      "ejecutor": "ejecutar_phpunit.py",
+      "comprobaciones_esperadas": 5,
+      "fuentes": {
+        "controllers/_sesion_http.php": "af9a7589d2151017a30881fa928fc68a64cac33cb88fa1a3471b3858cde25a8c",
+        "orm/_cfdi_operaciones_api.php": "7e3be36bcea8e74033772ae887e43e60c923be40d9b2912ed9c3be62ccbc832d",
+        "orm/_filtros_factura_api.php": "0af8f21465c95d91043b108f31367902b0d02d39039850b0aee474a051667dab"
+      },
+      "limites": "Validación y SQL parametrizado. Contrato HTTP, ACL y EXPLAIN se ejercitan en MySQL aislado.",
+      "clase_phpunit": "busqueda_facturas_api/BusquedaFacturasApiTest.php",
+      "casos": [
+        "testCombinaPredicadosYOrdenEstable",
+        "testEscapaLosComodinesYElCaracterDeEscape",
+        "testValidaDecimalesSinConvertirlosAPuntoFlotante",
+        "testRechazaFiltrosInvalidosYDesconocidos",
+        "testConservaNombresOriginalesYDetectaDuplicados"
+      ]
+    },
+    {
+      "id": "recursos_facturacion_api",
+      "ejecutor": "ejecutar_phpunit.py",
+      "comprobaciones_esperadas": 6,
+      "fuentes": {
+        "controllers/_sesion_http.php": "8929268600f25fd26149b7c96ab03c2289c969ba2d693c466e3de486f2b366ea",
+        "orm/_cfdi_operaciones_api.php": "00dc93147ed822f475bd078f6e39b6ce73736b36840052022efe07e4f5c7e41f",
+        "orm/_catalogo_facturacion_api.php": "77499e8981b0663b47a8bd63b66c91d7e25326017936ac777451ad3ce3101bad",
+        "orm/_tipo_cfdi_api.php": "34645efe2f2cc507e1fd224ac029ef9351de414f4f7a8c1fc6d8a49b046913ce",
+        "orm/_cancelacion_factura_api.php": "fbaf861179a03a921055e0677d34b7ca68accbabd368e07096d5e20522403117",
+        "orm/_guardia_timbrado_documento.php": "03cd60ad3da786f6735ce3b1b8df7db4ae9fa96d5712efda642677b1e8451da4"
+      },
+      "limites": "Contratos de métodos, filtros, tipos de documento y pagos sintéticos. PAC, base y correo no se ejecutan en la suite unitaria.",
+      "clase_phpunit": "recursos_facturacion_api/RecursosFacturacionApiTest.php",
+      "casos": [
+        "testCadaTipoConservaSuModeloYUnIdentificadorDistintoDeCancelacion",
+        "testLosMetodosDeConsultaNoPuedenTimbrarNiEnviarCorreos",
+        "testPaginacionAcotada",
+        "testNoAceptaCamposDeAuditoriaNiEstadoEnElCatalogo",
+        "testLosImportesAplicadosSeOrdenanYSeComparanEnCentavos",
+        "testNoPermiteAplicarDosVecesLaMismaFacturaEnUnPago"
+      ]
+    },
+    {
+      "id": "cancelacion_factura_api",
+      "ejecutor": "ejecutar_phpunit.py",
+      "comprobaciones_esperadas": 4,
+      "fuentes": {
+        "controllers/_sesion_http.php": "57f146c5b0c58bb6062454886d56ed9a21810fbea219e52b09394b5470d1edd8",
+        "orm/_cancelacion_factura_api.php": "fefdad34817bddb52d5996de52e1d902c56f6bd759be429528ed76d8c51e9941",
+        "orm/_pac_cancelacion_factura_api.php": "3382cd4464151727bf30c6cf9d2679c43b54764145487a67d1b82f17b2b95a99",
+        "orm/_permiso_accion_api.php": "a10aa96cc23fe157ad0931ea5a703157c5594330988739887192f83131be21df",
+        "tools/migrations/sql/fc_cancelacion_api.sql": "66ecefdfb90aab7d4506fe52fff80ef7dba916b98f452bbf95863d3b14ebc2df"
+      },
+      "limites": "UUID sintéticos y contrato de estados. SQL, ACL y concurrencia se verifican con un PAC simulado en laboratorio.",
+      "clase_phpunit": "cancelacion_factura_api/CancelacionFacturaApiTest.php",
+      "casos": [
+        "testAdmiteClavesSatConVersionYUuidNormalizado",
+        "testRechazaVersionesYMotivosFueraDelContrato",
+        "testLaSustitucionSoloAplicaA01YElUuidDebeSerDistinto",
+        "testEntregaUnIdentificadorEstableSinPresentarUnEnvioInciertoComoAceptado"
+      ]
+    },
+    {
+      "id": "motivos_cancelacion_api",
+      "ejecutor": "ejecutar_phpunit.py",
+      "comprobaciones_esperadas": 2,
+      "fuentes": {
+        "controllers/_sesion_http.php": "43019a6764488e5657b0ca3272365d1feeda48d9ac680f1ce22f7172482ad055",
+        "orm/_motivos_cancelacion_api.php": "7416c257a3fab371ffc25a124b5f0e695d31b2c10960eb9584732a5fad0c5bbe"
+      },
+      "limites": "Contrato del catálogo con datos ficticios. Autenticación, HTTP y filtro SQL se prueban en laboratorio.",
+      "clase_phpunit": "motivos_cancelacion_api/MotivosCancelacionApiTest.php",
+      "casos": [
+        "testConservaCodigoYMarcaSoloElMotivo01",
+        "testCatalogoVacioDevuelveUnaListaVacia"
+      ]
+    },
+    {
+      "id": "consulta_factura_api",
+      "ejecutor": "ejecutar_phpunit.py",
+      "comprobaciones_esperadas": 4,
+      "fuentes": {
+        "controllers/_sesion_http.php": "bf967ba0148995ffb5aba92646113e824bfc642d4001cda3745b04fe01938357",
+        "orm/_consulta_factura_api.php": "468925c88476bf72fa94e07070bba3f502881abfb382566579e3be5d4c8f55a2"
+      },
+      "limites": "Contrato de búsqueda y respuesta con datos ficticios. HTTP, Bearer, ACL y SELECT se ejercitan en laboratorio aislado.",
+      "clase_phpunit": "consulta_factura_api/ConsultaFacturaApiTest.php",
+      "casos": [
+        "testAceptaIdPositivoYFolioConCeros",
+        "testRequiereExactamenteUnCriterioValido",
+        "testConservaImportesYEtapaDeLaFactura",
+        "testFacturaSinTimbrarDevuelveUuidNulo"
+      ]
+    },
+    {
       "id": "fc_factura",
       "ejecutor": "ejecutar_phpunit.py",
       "comprobaciones_esperadas": 18,
@@ -518,15 +674,17 @@
     {
       "id": "timbrado_modelo",
       "ejecutor": "ejecutar_phpunit.py",
-      "comprobaciones_esperadas": 8,
+      "comprobaciones_esperadas": 9,
       "fuentes": {
-        "orm/_timbrado_guardia.php": "cb1264da88015f8ef67fc6395c8dbbae53eba10be17326c98cd56c8c4c2833a9",
-        "orm/fc_factura.php": "ade6f612e41f684714c138ef7a8243b6796048027179a1f856699b3da9886066",
-        "orm/_transacciones_fc.php": "9a5d2ad82110d5d3dd888b544a2f5cdeb40aba34d09e6ecd3d62fd83c806fd27"
+        "orm/_timbrado_guardia.php": "945e23dd3d9fd3a453786c2287ac0c72c1cb2ad12c06ca4944f91ed9238dbc3d",
+        "orm/fc_factura.php": "319e438a79a3192cc9afb35902e76f2f00e979c9b2228c85b39092b31a72cef7",
+        "orm/_transacciones_fc.php": "35008ff7fa53689803ccaac044869fa9f6b75556c62d0b3fdaae7b105a8a3c02",
+        "orm/_emision_descarte_api.php": "fdb2ba0f017318f386641821b6d5c6d8c4314d52ea2b3722469c297b2aa8f71f"
       },
       "limites": "PDO, fiscal y sesión simulados; no emite timbres ni conecta a BD/servicios reales. La suite integral acredita SQL y bloqueos por separado.",
       "clase_phpunit": "timbrado_guardia/TimbradoModeloTest.php",
       "casos": [
+        "testModeloBloqueaTimbradoBajaFisicaYReactivacionDelDescarte",
         "testModeloConectaGuardiaYHooksAntesDePersistir",
         "testModeloConservaErrorLegacyYRespuestaParaRevision",
         "testModeloSinMigracionNoEntraAlTimbradoLegacy",
@@ -976,24 +1134,24 @@
     {
       "id": "aguaban_sync_autorizacion",
       "ejecutor": "ejecutar_phpunit.py",
-      "comprobaciones_esperadas": 25,
+      "comprobaciones_esperadas": 28,
       "fuentes": {
-        "api/base_movil/proyectos/aguaban/sincronizacion.php": "729c8c7e49ab1bcf29a442eb9831b7f64551e1d7de05b616552f339b9ca690a7",
+        "api/base_movil/proyectos/aguaban/sincronizacion.php": "d655bf12cfbb93251bcc959b3f261e6b84a062e4ff71f3f1c8d1019ae862b524",
         "orm/_aguaban_ruta_acceso.php": "56002353f4de160721984b5f9050aad8765c84d6bef111b38f4be124f7411338"
       },
-      "limites": "Autorización con PDO y modelos simulados; no API, SQL real ni operaciones fiscales. Bloqueos verificados en sentencias, no en una carrera real de motor.",
+      "limites": "Lecturas por punto y medidor con PDO y modelos simulados. Comprueba acceso, autor, referencias, transacciones, idempotencia y conflictos. Sin SQL real ni operaciones fiscales.",
       "clase_phpunit": "aguaban_sync/AutorizacionSyncTest.php",
       "casos": [
-        "testAsignadoActivoPuedeCapturarConLecturasBloqueadas",
+        "testOperadorActivoPuedeCapturarConLecturasBloqueadas",
         "testOtraRutaActivaPermiteCapturar",
         "testActorOGrupoInactivoDenegado",
-        "testTomaORutaInactivaDenegada",
+        "testPuntoDeRutaInactivaDenegadoAntesDeConsultarUuid",
         "testRutaActivaSinAsignacionPermiteCapturar",
         "testAdminConPermisoActualPuedeOtraRuta",
         "testSnapshotPermisoViejoNoAutorizaRevocado",
         "testGuardCompartidoSigueSiendoObligatorio",
         "testDuplicadoPropioRetornaIdSinInsertar",
-        "testUuidOtraTomaRetornaConflictoSinIdNiInsertar",
+        "testUuidOtroPuntoRetornaConflictoSinIdNiInsertar",
         "testUuidOtroActorRetornaConflicto",
         "testAdminSupervisaDuplicadoSinCambiarAutor",
         "testEvidenciaAjenaNoDevuelveIdNiInserta",
@@ -1003,12 +1161,35 @@
         "testLoteEnOtraRutaConfirmaConAutorAutenticado",
         "testAuditDeSesionPreviaSeReemplazaPorJwt",
         "testAuxiliaresNoSonAccionesPublicasDescubribles",
-        "testContingenciaRutaExplicitaActivaDeOtroOperador",
-        "testContingenciaRutaExplicitaInvalidaNoConsultaNiEligeAlternativa",
-        "testContingenciaRutaExplicitaInactivaNoUsaAsignada",
-        "testContingenciaSinRutaUsaAsignadaUnica",
-        "testContingenciaSinAsignadaExigeSeleccionSinElegirPrimeraRuta",
-        "testContingenciaVariasAsignadasExigeSeleccion"
+        "testPuntoObligatorioNoCreaContingenciaNiResuelveUnaTomaAnterior",
+        "testPuntoInvalidoNoConsultaReferenciasNiDaAltas",
+        "testPuntoInexistenteInactivoOAdministrativoNoCreaRegistro",
+        "testMedidorExplicitoDelPuntoSeConservaYElOmitidoNoSeInfiere",
+        "testMedidorDeOtroPuntoOInactivoGeneraConflictoAntesDeConsultarUuid",
+        "testUuidOtroMedidorFechaOTurnoGeneraConflictoInclusoParaAdmin",
+        "testJwtInvalidoNoIniciaLoteNiUsaSesionPhpAnterior",
+        "testLoteConConflictoRevierteLaTransaccionSinConfirmarla",
+        "testReferenciasYDatosInvalidosSeRechazanAntesDeConsultarDuplicados"
+      ]
+    },
+    {
+      "id": "sesion_http",
+      "ejecutor": "ejecutar_phpunit.py",
+      "comprobaciones_esperadas": 7,
+      "fuentes": {
+        "controllers/_sesion_http.php": "54b55be08d301506d1ad672f32318b0241ec65fda59a6b09709ce969f035d1ca",
+        "index.php": "5fd4a1faadb5b460ac2860e5a5b3dbac5d1c53a5fe4e88835ff94fa59ddfe0a0"
+      },
+      "limites": "Contraseñas sintéticas y separación de sesiones web y JWT. HTTP, MariaDB y permisos tras autenticar se comprueban en laboratorio independiente.",
+      "clase_phpunit": "sesion_http/SesionHttpTest.php",
+      "casos": [
+        "testAceptaHashModernoConLaConfiguracionHistorica",
+        "testReconoceMd5RegistradoEnAmbasConfiguraciones",
+        "testElMd5RegistradoNoFuncionaComoPassword",
+        "testTextoHistoricoRespetaLaConfiguracion",
+        "testNoAceptaRegistrosVaciosNiHashesDesconocidosComoTexto",
+        "testLaNavegacionWebConservaLaSesionActiva",
+        "testNoInterpretaUnJwtMovilComoSesionDelAdministrador"
       ]
     },
     {
@@ -1978,9 +2159,153 @@
         "testFormatoJsonCargaLasDosVariantesDeLaMismaFamilia",
         "testConfiguracionInvalidaSeRechazaSinCargarFuentes"
       ]
+    },
+    {
+      "id": "emision_contrato",
+      "ejecutor": "ejecutar_phpunit.py",
+      "comprobaciones_esperadas": 7,
+      "fuentes": {
+        "controllers/_emision_http_api.php": "9a5635c52eb14e9c5b32b74b489778724e24fd7ff344a481067b53df7aeb1330",
+        "controllers/_sesion_http.php": "e873e903e33ed71bf9a3d9bb40cb88fa336f56286a109ccc264666c13822da8a",
+        "orm/_emision_borrador_api.php": "51cf7fecfad47aea0f91feef0655df7929cd2ce9a3f90dcc5d210b92b0b12873",
+        "orm/_emision_resumen_api.php": "f81880b666107e1b5c55ddbeb006c79342063e4ff4e0996c3f7c88ee0142be4e",
+        "orm/_emision_cerrojo_api.php": "4e9ce90f522657edc5943dcee80cf5fd5eeb7c8624ef011d1bac3fb8f5edd004",
+        "orm/_emision_timbrado_api.php": "47d2bd0e76a21e246f93271a38699271fcaa316f04fd369a044f38190c1a0513",
+        "orm/_emision_aprobaciones_api.php": "5769172ce435ff4a24da2638bac48cea549e78fb5fdba5d421d85ab8f93f6764",
+        "orm/_emision_factura_nativa.php": "f5bac5ea18d72a868aad503bc413974eca1050b48b6168f95c3dbb18305acfb5"
+      },
+      "limites": "La unidad usa PDO simulado. HTTP y MySQL ficticios se ejercitan en pruebas/emision_api/ejecutar.py. Sin operaciones fiscales.",
+      "clase_phpunit": "emision_contrato/EmisionContratoTest.php",
+      "casos": [
+        "testDistingueConsultaDeEnvioDelTimbreYCancelacion",
+        "testRutasNuevasConservanColeccionYVariables",
+        "testIdempotenciaUsaHuellaYRechazaClaveAusente",
+        "testVersionObligatoriaSeLeeDeUnEtagFuerte",
+        "testLaReferenciaIncluyeActorVersionYDatosFiscales",
+        "testLaConfirmacionExigeReferenciaFiscalSinCamposExtra",
+        "testRutasDeAprobacionDistinguenEnviarYRecuperar"
+      ]
+    },
+    {
+      "id": "emision_encabezado_api",
+      "ejecutor": "ejecutar_phpunit.py",
+      "comprobaciones_esperadas": 7,
+      "fuentes": {
+        "orm/_emision_catalogos_api.php": "e7f056333fe600e37ce2b583e46a737ccbaab6fdafd92f2d84bdd9037bd61118",
+        "orm/_emision_encabezado_api.php": "040290ae7bf3c080cfaba3e8909f5dd3d1da0100aa705ac45df00eeba6948afb"
+      },
+      "limites": "La unidad usa PDO simulado. HTTP y MySQL ficticios se ejercitan en pruebas/emision_api/ejecutar.py. Sin operaciones fiscales.",
+      "clase_phpunit": "emision_encabezado_api/EmisionEncabezadoApiTest.php",
+      "casos": [
+        "testCapturaInicialEnumeraLosSieteCamposSinConsumirFolio",
+        "testIdentificaFechaImposibleIdInvalidoYCampoAjeno",
+        "testDeniegaLaValidacionSinPermisoDeAlta",
+        "testEncabezadoDistingueElRegimenDelEmisorYElDelReceptor",
+        "testRechazaSucursalAjenaAlClienteYTipoDeCambioDeOtraMoneda",
+        "testConfiguracionSinEmisorComunicaElBloqueoYNoReservaFolio",
+        "testCatalogoFiltraYPaginaClavesDeExportacion"
+      ]
+    },
+    {
+      "id": "emision_partidas_api",
+      "ejecutor": "ejecutar_phpunit.py",
+      "comprobaciones_esperadas": 10,
+      "fuentes": {
+        "orm/_emision_partidas_api.php": "9e94c51f473cc3a0350b55023c0c0685c20995d5d48bd4fb383faadb4e8977b0",
+        "orm/_producto_precio_calculo.php": "dc2510cde571ead51b5f40d7ee08599b6a1b6952fe30c47c84383767d43ac9be",
+        "orm/_emision_impuestos_partida.php": "db84c0b4c4d5157a5a7bbabcc1402914db96ab5db7d3361a6c7bfbc26503c7a4"
+      },
+      "limites": "La unidad usa PDO simulado. HTTP y MySQL ficticios se ejercitan en pruebas/emision_api/ejecutar.py. Sin operaciones fiscales.",
+      "clase_phpunit": "emision_partidas_api/EmisionPartidasApiTest.php",
+      "casos": [
+        "testCotizaPartidaConMotorYProyectaImportesSinEscribir",
+        "testDeniegaPrecioManualAlGrupoSinSuAccion",
+        "testMotivoYActorQuedanEnLaAuditoriaDelPrecioYElDescuento",
+        "testRechazaDescuentoPorcentualMayorACien",
+        "testEdicionConservaPrecioYReglasFiscalesDeLaPartida",
+        "testSimulaRetiroDeUltimaPartidaConTotalesEnCero",
+        "testRecalculoNoAplicaCambiosDeUnaSimulacion",
+        "testRecalculoAplicaSoloLaSeleccionConfirmadaDentroDeSuTransaccion",
+        "testRecalculoRechazaConfiguracionFiscalSinLlavesNativas",
+        "testRecalculoActualizaImpuestosMedianteLosModelosYConservaElPrecioAlmacenado"
+      ]
+    },
+    {
+      "id": "emision_seguimiento",
+      "ejecutor": "ejecutar_phpunit.py",
+      "comprobaciones_esperadas": 15,
+      "fuentes": {
+        "orm/_emision_seguimiento_api.php": "74bec1961a1b9fbd8459ff71614d14f2ce2fe2990876c6f28fe7d3f961f2f750",
+        "orm/_emision_sustitucion.php": "e470113df18c20778b4f0df55c255fdecd2acf5d6014a6b47223b9abd6923362",
+        "orm/_emision_timbrado_consulta.php": "8dfb7a534177e1d9239e46210a7cb00b74f00288308f22e147b86773260c213b",
+        "orm/_emision_acuse_api.php": "6ad99e47d18e1fc0fd6638683636b8ffa1d314b45b45768aaa4a88437747d4ca"
+      },
+      "limites": "La unidad usa PDO simulado. HTTP y MySQL ficticios se ejercitan en pruebas/emision_api/ejecutar.py. Sin operaciones fiscales.",
+      "clase_phpunit": "emision_seguimiento/EmisionSeguimientoApiTest.php",
+      "casos": [
+        "testMapeaLosEstadosDurablesSinAtribuirUuid with data set \"donde no hay intento\"",
+        "testMapeaLosEstadosDurablesSinAtribuirUuid with data set \"preparación\"",
+        "testMapeaLosEstadosDurablesSinAtribuirUuid with data set \"falló antes del PAC\"",
+        "testMapeaLosEstadosDurablesSinAtribuirUuid with data set \"salió al PAC\"",
+        "testMapeaLosEstadosDurablesSinAtribuirUuid with data set \"aceptación con persistencia pendiente\"",
+        "testMapeaLosEstadosDurablesSinAtribuirUuid with data set \"requiere revisión\"",
+        "testMapeaLosEstadosDurablesSinAtribuirUuid with data set \"rechazo fiscal inequívoco\"",
+        "testSoloConfirmaUuidCuandoLoAcreditanLaFacturaYElSello",
+        "testUnIntentoHistoricoRechazadoNoTomaElUuidDeOtroIntento",
+        "testRequiereGrupoAutorizadoAntesDeConsultarLaFactura",
+        "testPrevalidaSustitucionSinEnviarYRequiereConfirmacionIndependiente",
+        "testPrevalidaOperacionPendienteSinAutorizarOtraCancelacion",
+        "testElHistorialPermiteRecuperarLaOperacionPendienteConPaginacion",
+        "testElAcuseConUuidIncorrectoNoSeExpone",
+        "testElAcuseValidoConservaLosBytesDelXml"
+      ]
+    },
+    {
+      "id": "telegram_usuarios",
+      "ejecutor": "ejecutar_phpunit.py",
+      "comprobaciones_esperadas": 8,
+      "fuentes": {
+        "orm/_telegram_usuarios_api.php": "75d71de9a69f0d61687d857df0933525f6c8298f8046cf9fb698ce1a0e8b84ad",
+        "orm/_permiso_accion_api.php": "66f8a9e0950e46486b4b82adbe5b49342c6c4ab26e0ae462400ec85f137ba936"
+      },
+      "limites": "Directorio, ACL activa, capacidades instaladas, revisión y alcance con PDO simulado.",
+      "clase_phpunit": "telegram_usuarios/TelegramUsuariosApiTest.php",
+      "casos": [
+        "testPaginaCincoCuentasYEscapaBusquedaLiteralConAlcance",
+        "testBuscaIdentificadorExactoSinPerderPrecisionNiDevolverOtrosDatos",
+        "testDeniegaIntegradorSinAccionNativaAntesDeLeerElAlcance",
+        "testOcultaIdFueraDeAlcanceConElMismoErrorQueInexistente",
+        "testSoloEnumeraAccionesVigentesYConSoporteDeInstalacion",
+        "testRevisionCambiaConPermisosGrupoEInstalacion",
+        "testLeeConBloqueoEnLaTransaccionDelVinculo",
+        "testSigueOcultandoLaCuentaSiRecibePermisoParaDelegarDuranteLaConsulta"
+      ]
     }
   ],
   "suites_complementarias": [
+    {
+      "id": "productos_http_api",
+      "tipo": "integracion_http_mysql_efimero",
+      "registro": "pruebas/productos_api/registro.json",
+      "ejecutor": "pruebas/productos_api/ejecutar.py",
+      "obligatoria_antes_commit": true,
+      "casos": 65
+    },
+    {
+      "id": "clientes_http_api",
+      "tipo": "integracion_http_mysql_efimero",
+      "registro": "pruebas/clientes_api/registro.json",
+      "ejecutor": "pruebas/clientes_api/ejecutar.py",
+      "obligatoria_antes_commit": true,
+      "casos": 52
+    },
+    {
+      "id": "documentos_factura_api",
+      "tipo": "integracion_http_mysql_efimero_envio_simulado",
+      "registro": "pruebas/documentos_factura_api/registro.json",
+      "ejecutor": "pruebas/documentos_factura_api/ejecutar.py",
+      "obligatoria_antes_commit": true
+    },
     {
       "id": "csd_archivos",
       "registro": "pruebas/csd_archivos/registro.json",
@@ -2302,7 +2627,7 @@
       "registro": "pruebas/js_base_satis/registro.json",
       "ejecutor": "pruebas/js_base_satis/ejecutar.py",
       "obligatoria_antes_commit": true,
-      "casos": 41
+      "casos": 42
     },
     {
       "id": "encripta_satis",
@@ -2344,6 +2669,57 @@
       "obligatoria": true,
       "casos": 3,
       "limites": "PDF real sintético y equivalencia exacta de métricas; no BD/PAC."
+    },
+    {
+      "id": "emision_api",
+      "tipo": "http_mysql_aislados",
+      "ejecutor": "pruebas/emision_api/ejecutar.py",
+      "casos": 57,
+      "obligatoria": true,
+      "limites": "HTTP/MySQL aislados, PAC simulado. Alta, duplicación, descarte, recálculo, timbrado, recuperación histórica y versión."
+    },
+    {
+      "id": "emision_cancelacion_confirmada",
+      "tipo": "http_mysql_pac_simulado",
+      "ejecutor": "pruebas/emision_cancelacion_confirmada/ejecutar.py",
+      "obligatoria": true,
+      "limites": "Confirmación, concurrencia, reintento de envío, acuse, fallo fiscal y esquema vacío."
+    },
+    {
+      "id": "emision_instalacion",
+      "tipo": "sql_aislado",
+      "ejecutor": "pruebas/emision_instalacion/ejecutar.py",
+      "obligatoria": true,
+      "limites": "Instalación y validación de tabla de auditoría y permisos del grupo administrador en MySQL ficticio."
+    },
+    {
+      "id": "emision_descarte",
+      "tipo": "http_mysql_aislados",
+      "ejecutor": "pruebas/emision_descarte/ejecutar.py",
+      "obligatoria": true,
+      "limites": "Descarte, baja lógica, folio ocupado, reintento y exclusión de intento fiscal previo. RF-04 verifica altas y bajas rechazadas de relaciones en facturas aprobadas, variantes REST base y ampliada, orden real de bloqueos y un borrador sin vínculo como control."
+    },
+    {
+      "id": "aguaban_punto_migracion",
+      "tipo": "integracion_mysql_efimero",
+      "registro": "pruebas/aguaban_punto_migracion/registro.json",
+      "ejecutor": "pruebas/aguaban_punto_migracion/ejecutar.py",
+      "obligatoria_antes_commit": true,
+      "casos": 13
+    },
+    {
+      "id": "telegram_api",
+      "tipo": "http_mysql_aislados",
+      "ejecutor": "pruebas/telegram_api/ejecutar.py",
+      "obligatoria": true,
+      "limites": "Dos instalaciones de laboratorio. Sesiones, aislamiento, revocaciones, permisos, concurrencia, reintentos y auditoría. Sin PAC ni SMTP."
+    },
+    {
+      "id": "telegram_vinculos",
+      "tipo": "sql_aislado",
+      "ejecutor": "pruebas/telegram_vinculos/ejecutar.py",
+      "obligatoria": true,
+      "limites": "Vigencia, ETag, idempotencia, reemplazo y control de alcance con MySQL efímero."
     }
   ]
 }

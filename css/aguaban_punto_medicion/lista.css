@@ -1,0 +1,45 @@
+/* Listado de puntos de medición */
+
+.aguaban-punto-medicion-lista table th,
+.aguaban-punto-medicion-lista table td {
+    white-space: normal !important;
+    overflow-wrap: anywhere;
+}
+
+@media (min-width: 1200px) {
+
+    .aguaban-punto-medicion-lista table {
+        width: 100% !important;
+        table-layout: fixed !important;
+    }
+
+    /* Id */
+    .aguaban-punto-medicion-lista th:nth-child(1) {
+        width: 6% !important;
+    }
+
+    /* Código */
+    .aguaban-punto-medicion-lista th:nth-child(2) {
+        width: 12% !important;
+    }
+
+    /* Punto de medición */
+    .aguaban-punto-medicion-lista th:nth-child(3) {
+        width: 32% !important;
+    }
+
+    /* Tipo de punto */
+    .aguaban-punto-medicion-lista th:nth-child(4) {
+        width: 16% !important;
+    }
+
+    /* Estado del servicio */
+    .aguaban-punto-medicion-lista th:nth-child(5) {
+        width: 18% !important;
+    }
+
+    /* Acciones */
+    .aguaban-punto-medicion-lista th:nth-child(6) {
+        width: 16% !important;
+    }
+}

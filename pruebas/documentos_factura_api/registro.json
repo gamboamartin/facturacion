@@ -1,0 +1,12 @@
+{
+  "id": "documentos_factura_api",
+  "peticiones_esperadas": 48,
+  "cobertura": [
+    "Bearer, permisos y visibilidad de comprobantes",
+    "PDF binario, limpieza de temporales y ausencia de escrituras por GET",
+    "XML timbrado, UUID, confinamiento de archivos y rechazo de DOCTYPE",
+    "Destinatarios efectivos, adjuntos y entrega con transporte simulado",
+    "Reintento controlado, resultado incierto, duplicados y archivos históricos"
+  ],
+  "limites": "MySQL efímero en loopback, comprobantes ficticios y transporte simulado. No consulta PAC ni SMTP ni usa datos de producción."
+}
