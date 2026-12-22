@@ -147,7 +147,6 @@ class controlador_aguaban_medidor extends system
             !($this->row_upd instanceof stdClass) ||
             !isset(
                 $this->row_upd->numero_serie,
-                $this->row_upd->propietario,
                 $this->row_upd->marca
             )
         ) {
@@ -333,22 +332,15 @@ class controlador_aguaban_medidor extends system
             }
         }
 
-        // Propietario del medidor
-        $propietarios = array(
-            array(
-                'codigo' => 'aguaban',
-                'descripcion' => 'Aguaban'
-            ),
-            array(
-                'codigo' => 'cliente',
-                'descripcion' => 'Cliente'
-            )
-        );
+        $propietarios = array();
+        foreach (aguaban_medidor::PROPIETARIOS as $codigo => $descripcion) {
+            $propietarios[] = array('codigo' => $codigo, 'descripcion' => $descripcion);
+        }
 
         $this->inputs->propietario = $this->html_base->select(
             cols: 12,
-            id_selected: $row_upd->propietario ?? null,
-            label: 'Propietario',
+            id_selected: strtolower(trim((string)($row_upd->propietario ?? ''))),
+            label: 'Propietario y función del medidor',
             name: 'propietario',
             values: $propietarios,
             columns_ds: ['descripcion'],
@@ -360,16 +352,22 @@ class controlador_aguaban_medidor extends system
             return;
         }
 
-        // Selector dinámico de puntos de medición
-        $modelo_punto = new aguaban_punto_medicion(
-            link: $this->link
+        $this->inputs->aguaban_punto_medicion_id = $this->selector_punto(
+            (int)($row_upd->aguaban_punto_medicion_id ?? 0)
         );
+    }
 
-        $puntos = $modelo_punto->puntos_disponibles();
-
+    private function selector_punto(int $punto_actual): array|string
+    {
+        $modelo_punto = new aguaban_punto_medicion(link: $this->link);
+        $puntos = $modelo_punto->puntos_disponibles(punto_actual: $punto_actual);
         foreach ($puntos as &$punto) {
+            $nombre = $punto['codigo'] . ' - ' . $punto['descripcion'];
+            if ($punto['status'] !== 'activo') {
+                $nombre .= ' (inactivo)';
+            }
             $punto['descripcion'] = htmlspecialchars(
-                $punto['codigo'] . ' - ' . $punto['descripcion'],
+                $nombre,
                 ENT_QUOTES | ENT_SUBSTITUTE,
                 'UTF-8'
             );
@@ -377,16 +375,15 @@ class controlador_aguaban_medidor extends system
 
         unset($punto);
 
-        $this->inputs->aguaban_punto_medicion_id =
-            $this->html_base->select(
-                cols: 12,
-                id_selected: $row_upd->aguaban_punto_medicion_id ?? -1,
-                label: 'Punto de medición',
-                name: 'aguaban_punto_medicion_id',
-                values: $puntos,
-                columns_ds: ['descripcion'],
-                key_value_custom: 'id',
-                required: false
-            );
+        return $this->html_base->select(
+            cols: 12,
+            id_selected: $punto_actual > 0 ? $punto_actual : -1,
+            label: 'Punto de medición',
+            name: 'aguaban_punto_medicion_id',
+            values: $puntos,
+            columns_ds: ['descripcion'],
+            key_value_custom: 'id',
+            required: false
+        );
     }
 }

@@ -1134,7 +1134,7 @@
     {
       "id": "aguaban_sync_autorizacion",
       "ejecutor": "ejecutar_phpunit.py",
-      "comprobaciones_esperadas": 28,
+      "comprobaciones_esperadas": 29,
       "fuentes": {
         "api/base_movil/proyectos/aguaban/sincronizacion.php": "d655bf12cfbb93251bcc959b3f261e6b84a062e4ff71f3f1c8d1019ae862b524",
         "orm/_aguaban_ruta_acceso.php": "56002353f4de160721984b5f9050aad8765c84d6bef111b38f4be124f7411338"
@@ -1166,6 +1166,7 @@
         "testPuntoInexistenteInactivoOAdministrativoNoCreaRegistro",
         "testMedidorExplicitoDelPuntoSeConservaYElOmitidoNoSeInfiere",
         "testMedidorDeOtroPuntoOInactivoGeneraConflictoAntesDeConsultarUuid",
+        "testConservaAmbosMedidoresDelMismoPuntoFechaYTurno",
         "testUuidOtroMedidorFechaOTurnoGeneraConflictoInclusoParaAdmin",
         "testJwtInvalidoNoIniciaLoteNiUsaSesionPhpAnterior",
         "testLoteConConflictoRevierteLaTransaccionSinConfirmarla",
@@ -2706,6 +2707,15 @@
       "ejecutor": "pruebas/aguaban_punto_migracion/ejecutar.py",
       "obligatoria_antes_commit": true,
       "casos": 13
+    },
+    {
+      "id": "aguaban_roles_medidor",
+      "tipo": "integracion_mysql_efimero",
+      "registro": "pruebas/aguaban_roles_medidor/registro.json",
+      "ejecutor": "pruebas/aguaban_roles_medidor/ejecutar.py",
+      "obligatoria_antes_commit": true,
+      "casos": 12,
+      "limites": "Unicidad por rol activo, conservación de lecturas por medidor, concurrencia y reversión focal en MySQL aislado."
     },
     {
       "id": "telegram_api",

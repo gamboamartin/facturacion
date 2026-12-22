@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
 """Prueba el esquema de medición con MySQL efímero y un socket privado."""
+from contextlib import contextmanager
 import json
 from pathlib import Path
 import subprocess
@@ -29,7 +30,9 @@ def comprueba_casos(socket):
     print(f'PASS_AGUABAN_PUNTO_MIGRACION {len(realizados)} casos con MySQL sin red')
 
 
-def main():
+@contextmanager
+def laboratorio_mysql():
+    """Carga el fixture histórico y devuelve un socket privado hasta terminar el ensayo."""
     with tempfile.TemporaryDirectory(prefix='aguaban-punto-qa-') as nombre:
         laboratorio = Path(nombre)
         socket = laboratorio / 'mysql.sock'
@@ -48,13 +51,18 @@ def main():
                 espera_servidor(servidor, admin)
                 for nombre in ('esquema_legado.sql', 'fixture.sql'):
                     subprocess.run(cliente, input=(BASE / nombre).read_text(), text=True, check=True, timeout=15)
-                comprueba_casos(socket)
+                yield socket
             finally:
                 if servidor.poll() is None:
                     cierre = subprocess.run([*admin, 'shutdown'], capture_output=True, timeout=15)
                     servidor.wait(timeout=15)
                     if cierre.returncode != 0 or servidor.returncode != 0:
                         raise RuntimeError('No se pudo confirmar el cierre de MySQL efímero.')
+
+
+def main():
+    with laboratorio_mysql() as socket:
+        comprueba_casos(socket)
 
 
 if __name__ == '__main__':

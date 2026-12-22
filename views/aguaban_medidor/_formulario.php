@@ -42,6 +42,7 @@ $ruta_templates = (new views())->ruta_templates;
 
                             <div class="control-group col-md-6">
                                 <?= $controlador->inputs->propietario ?>
+                                <p class="help-block">Aguabán es la fuente del consumo del punto. El medidor del cliente es opcional y su lectura se conserva para compararla.</p>
                             </div>
 
                             <div class="control-group col-md-12">
@@ -84,6 +85,7 @@ $ruta_templates = (new views())->ruta_templates;
 
                             <div class="control-group col-md-12">
                                 <?= $controlador->inputs->aguaban_punto_medicion_id ?>
+                                <p class="help-block">Cada punto admite un medidor activo de Aguabán y uno del cliente. Para sustituir un medidor, desactive primero el anterior.</p>
                             </div>
 
                         </div>

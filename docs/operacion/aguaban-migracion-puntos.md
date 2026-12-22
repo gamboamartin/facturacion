@@ -25,4 +25,13 @@ php tools/migrations/aguaban_punto_medicion.php --app=/ruta/facturacion --databa
 
 Comprueba el plan otra vez, que las tomas, lecturas y evidencias originales sigan identificables y que un punto permita relacionar más de un medidor. Revisa la sincronización con una cuenta y datos ficticios. Si hay que revertir después de reanudar las capturas, conserva primero las escrituras posteriores para su conciliación. Restaura esquema y código de la misma revisión de respaldo.
 
-El cálculo de consumo, los roles del medidor y el cierre del periodo corresponden a etapas posteriores.
+## Asignación de medidores
+
+En **Aguabán → Medidores**, asigna el equipo a su punto de medición y selecciona su propietario y función:
+
+- **Aguabán (control)** identifica la fuente del consumo del punto.
+- **Cliente (contraste)** identifica el medidor opcional cuya lectura se conserva por separado.
+
+Cada punto admite un medidor activo por función. Un punto puede permanecer sin medidores mientras se configura. Para reemplazar un equipo, desactívalo y asigna el sustituto. Conserva el equipo anterior y sus lecturas para consultar el histórico. El identificador del medidor distingue capturas del mismo punto y turno.
+
+La migración de roles agrega un índice único condicional. Ejecuta primero el plan con `tools/migrations/aguaban_medidor_roles.php` y confirma que no hay asignaciones duplicadas. El cálculo de consumo, la comprobación de concordancia y el cierre del periodo corresponden a las siguientes etapas.

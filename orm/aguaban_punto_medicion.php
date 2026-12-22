@@ -62,22 +62,24 @@ class aguaban_punto_medicion extends modelo
         return $stmt->fetchAll(PDO::FETCH_ASSOC);
     }
 
-    public function puntos_disponibles(): array
+    public function puntos_disponibles(int $punto_actual = 0): array
     {
         $sql = "
             SELECT
                 id,
                 codigo,
-                descripcion
+                descripcion,
+                status
             FROM aguaban_punto_medicion
-            WHERE status = :status
+            WHERE status = :status OR id = :punto_actual
             ORDER BY codigo ASC
         ";
 
         $stmt = $this->link->prepare($sql);
 
         $stmt->execute(array(
-            'status' => 'activo'
+            'status' => 'activo',
+            'punto_actual' => $punto_actual
         ));
 
         return $stmt->fetchAll(PDO::FETCH_ASSOC);

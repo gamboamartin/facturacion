@@ -1,0 +1,16 @@
+{
+  "casos": [
+    "requiere_esquema_de_puntos",
+    "plan_no_muta",
+    "duplicados_preexistentes_diagnostico_sin_ddl",
+    "rechaza_indice_homonimo_incompatible",
+    "aplica_y_reintenta",
+    "preserva_historial_sin_atribuir",
+    "admite_control_opcional_contraste_y_punto_sin_medidores",
+    "segundo_control_y_segundo_contraste_se_rechazan",
+    "stock_neutros_inactivos_y_reasignacion_segura",
+    "guarda_lecturas_independientes_por_medidor",
+    "escrituras_concurrentes_no_generan_dos_controles",
+    "reversion_focal_reinstalable_sin_perdida"
+  ]
+}

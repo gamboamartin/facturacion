@@ -320,6 +320,25 @@ final class AutorizacionSyncTest extends TestCase
         self::assertStringNotContainsString('FROM aguaban_lectura', implode(' ', $this->pdo->sql));
     }
 
+    public function testConservaAmbosMedidoresDelMismoPuntoFechaYTurno(): void
+    {
+        $respuesta = $this->lote([
+            $this->lectura(['aguaban_medidor_id' => 20, 'lectura_actual' => 120]),
+            $this->lectura([
+                'uuid' => '10000000-0000-4000-8000-00000000000b',
+                'aguaban_medidor_id' => 21,
+                'lectura_actual' => 85,
+            ]),
+        ]);
+
+        self::assertTrue($respuesta['exito']);
+        self::assertSame(2, $respuesta['registros_procesados']);
+        self::assertSame([10, 10], array_column(aguaban_lectura::$altas, 'aguaban_punto_medicion_id'));
+        self::assertSame([20, 21], array_column(aguaban_lectura::$altas, 'aguaban_medidor_id'));
+        self::assertSame(['manana', 'manana'], array_column(aguaban_lectura::$altas, 'turno'));
+        self::assertSame(1, $this->pdo->commits);
+    }
+
     public function testUuidOtroMedidorFechaOTurnoGeneraConflictoInclusoParaAdmin(): void
     {
         $this->pdo->adminActual = $this->pdo->guardAdmin = true;
