@@ -1194,9 +1194,10 @@
     {
       "id": "aguaban_ocr_medidores",
       "ejecutor": "ejecutar_phpunit.py",
-      "comprobaciones_esperadas": 6,
+      "comprobaciones_esperadas": 9,
       "fuentes": {
-        "orm/_aguaban_ocr.php": "9dc503f5085bf84cd08269ede82fc865653ff0a6a786c0c305d7ee356b6939e6"
+        "orm/_aguaban_ocr.php": "2d9f4c22b2f126772c7ee5926718d7505c5084c0a42846e2f8833f73962ead98",
+        "orm/_aguaban_ocr_openai.php": "e0e8343a03b1ead31c7be257d0fb6e8ad65922dfc704c35849fe1614ed35117c"
       },
       "limites": "Formato de visor, interruptores separados, sugerencia, desacuerdo y contrato REST sin OCR real.",
       "clase_phpunit": "aguaban_ocr/AguabanOcrTest.php",
@@ -1206,7 +1207,10 @@
         "testDoblePasadaCoincidenteSugiereYDiscrepanteNoPrecarga",
         "testRevisionSinConfianzaUsaLaPoliticaConfigurada",
         "testOcrTieneUnaRutaPostSeparadaDeGuardar",
-        "testInterruptoresDeLecturaYRevisionSonIndependientes"
+        "testInterruptoresDeLecturaYRevisionSonIndependientes",
+        "testOpenAiCoincidenteYDiscrepanteDistinguenConfirmacionDeSugerencia",
+        "testOpenAiAusenteOIncompatibleRespetaLaPoliticaYElFormato",
+        "testOpenAiUsaUnRecorteConEsquemaYRechazaRespuestaInvalida"
       ]
     },
     {

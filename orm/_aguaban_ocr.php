@@ -36,8 +36,17 @@ final class _aguaban_ocr
         $formato = $this->medidor($punto, $medidor);
         [$ruta, $mime] = self::foto_recibida($archivo);
         $opciones = self::opciones();
-        $resultado = self::procesar($ruta, $mime, $opciones['revision_ia']);
-        return self::sugerir($resultado, (int)$formato['digitos'], (int)$formato['decimales'],
+        $digitos = (int)$formato['digitos'];
+        $decimales = (int)$formato['decimales'];
+        $openai = $opciones['revision_ia'] && getenv('AGUABAN_OCR_REVIEW_PROVIDER') === 'openai';
+        $resultado = self::procesar($ruta, $mime, $opciones['revision_ia'] && !$openai);
+        if ($openai) {
+            return self::contrastar_openai($resultado, _aguaban_ocr_openai::leer($ruta, $digitos, $decimales),
+                $digitos, $decimales, self::umbral('AGUABAN_OCR_UMBRAL', 0.85),
+                self::bandera('AGUABAN_OCR_COINCIDENCIA_OBLIGATORIA', true),
+                self::umbral('AGUABAN_OCR_OPENAI_PREFERIR_OCR_DESDE', 0.97));
+        }
+        return self::sugerir($resultado, $digitos, $decimales,
             $opciones['revision_ia'], self::umbral('AGUABAN_OCR_UMBRAL', 0.85),
             self::umbral('AGUABAN_OCR_UMBRAL_REVISION', 0.75),
             self::bandera('AGUABAN_OCR_COINCIDENCIA_OBLIGATORIA', true));
@@ -142,6 +151,38 @@ final class _aguaban_ocr
             'revision_ia' => $revisar,
             'candidatos' => array_values($candidatos),
         ];
+    }
+
+    public static function contrastar_openai(array $resultado, ?string $respuesta, int $digitos, int $decimales,
+        float $umbral, bool $obligatoria, float $preferirOcrDesde): array
+    {
+        $candidatos = self::candidatos($resultado['candidatos'] ?? [], $digitos, $decimales, false);
+        $principal = $candidatos['principal'] ?? null;
+        $ocr = self::candidato_fiable($principal, $umbral);
+        $revision = $respuesta === null ? null : self::normalizar($respuesta, $digitos, $decimales);
+        [$estado, $lectura] = self::decidir_revision_openai($principal, $ocr, $revision, $obligatoria, $preferirOcrDesde);
+        if ($revision !== null) {
+            $candidatos['revision'] = ['origen' => 'revision', 'texto' => $respuesta, 'lectura' => $revision];
+        }
+        return ['estado' => $estado, 'lectura' => $lectura, 'revision_ia' => true,
+            'proveedor_revision' => 'openai', 'candidatos' => array_values($candidatos)];
+    }
+
+    private static function decidir_revision_openai(?array $principal, ?string $ocr, ?string $revision,
+        bool $obligatoria, float $preferirOcrDesde): array
+    {
+        if ($revision === null) {
+            return [self::estado($ocr, null, true, $obligatoria, $principal === null ? [] : [$principal]),
+                $obligatoria ? null : $ocr];
+        }
+        if ($ocr === $revision) {
+            return ['coincide', $ocr];
+        }
+        if (($principal['lectura'] ?? null) === null || $principal['lectura'] === $revision) {
+            return ['revisar', null];
+        }
+        $sugerencia = self::candidato_fiable($principal, $preferirOcrDesde) ?? $revision;
+        return ['discrepancia', $sugerencia];
     }
 
     private static function candidatos(array $entradas, int $digitos, int $decimales, bool $revisar): array

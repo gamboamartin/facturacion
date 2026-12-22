@@ -4,13 +4,14 @@ declare(strict_types=1);
 use gamboamartin\facturacion\controllers\_aguaban_medicion_http;
 use gamboamartin\facturacion\models\_aguaban_medicion;
 use gamboamartin\facturacion\models\_aguaban_ocr;
+use gamboamartin\facturacion\models\_aguaban_ocr_openai;
 use PHPUnit\Framework\TestCase;
 
 final class AguabanOcrTest extends TestCase
 {
     protected function setUp(): void
     {
-        foreach (['orm/_aguaban_ocr.php', 'orm/_aguaban_medicion.php', 'controllers/_aguaban_medicion_http.php'] as $ruta) {
+        foreach (['orm/_aguaban_ocr.php', 'orm/_aguaban_ocr_openai.php', 'orm/_aguaban_medicion.php', 'controllers/_aguaban_medicion_http.php'] as $ruta) {
             require_once RAIZ_REPOSITORIO_PRUEBAS.'/'.$ruta;
         }
     }
@@ -77,6 +78,51 @@ final class AguabanOcrTest extends TestCase
             putenv($ocr === false ? 'AGUABAN_OCR_ENABLED' : 'AGUABAN_OCR_ENABLED='.$ocr);
             putenv($revision === false ? 'AGUABAN_OCR_REVIEW_ENABLED' : 'AGUABAN_OCR_REVIEW_ENABLED='.$revision);
         }
+    }
+
+    public function testOpenAiCoincidenteYDiscrepanteDistinguenConfirmacionDeSugerencia(): void
+    {
+        $ocr = ['candidatos' => [['origen' => 'principal', 'texto' => '001234', 'confianza' => 0.95]]];
+        $coincide = _aguaban_ocr::contrastar_openai($ocr, '001234', 6, 2, 0.85, true, 0.97);
+        self::assertSame('coincide', $coincide['estado']);
+        self::assertSame('0012.34', $coincide['lectura']);
+        $difiere = _aguaban_ocr::contrastar_openai($ocr, '001238', 6, 2, 0.85, true, 0.97);
+        self::assertSame('discrepancia', $difiere['estado']);
+        self::assertSame('0012.38', $difiere['lectura']);
+        self::assertSame(['0012.34', '0012.38'], array_column($difiere['candidatos'], 'lectura'));
+        self::assertArrayNotHasKey('confianza', $difiere['candidatos'][1]);
+        $preferirPrincipal = _aguaban_ocr::contrastar_openai($ocr, '001238', 6, 2, 0.85, true, 0.90);
+        self::assertSame('0012.34', $preferirPrincipal['lectura']);
+    }
+
+    public function testOpenAiAusenteOIncompatibleRespetaLaPoliticaYElFormato(): void
+    {
+        $ocr = ['candidatos' => [['origen' => 'principal', 'texto' => '001234', 'confianza' => 0.91]]];
+        $obligatoria = _aguaban_ocr::contrastar_openai($ocr, null, 6, 2, 0.85, true, 0.97);
+        self::assertSame('revisar', $obligatoria['estado']);
+        self::assertNull($obligatoria['lectura']);
+        $opcional = _aguaban_ocr::contrastar_openai($ocr, '01234', 6, 2, 0.85, false, 0.97);
+        self::assertSame('sugerida', $opcional['estado']);
+        self::assertSame('0012.34', $opcional['lectura']);
+        $soloRevision = _aguaban_ocr::contrastar_openai([], '001234', 6, 2, 0.85, true, 0.97);
+        self::assertSame('revisar', $soloRevision['estado']);
+        self::assertNull($soloRevision['lectura']);
+    }
+
+    public function testOpenAiUsaUnRecorteConEsquemaYRechazaRespuestaInvalida(): void
+    {
+        $peticion = _aguaban_ocr_openai::peticion('visor', 6, 2, 'modelo-ficticio', 'high');
+        self::assertFalse($peticion['store']);
+        self::assertSame('data:image/jpeg;base64,dmlzb3I=', $peticion['input'][0]['content'][1]['image_url']);
+        self::assertTrue($peticion['text']['format']['strict']);
+        $salida = ['status' => 'completed', 'output' => [['type' => 'message', 'role' => 'assistant',
+            'content' => [['type' => 'output_text', 'text' => '{"digitos":"001234"}']]]]];
+        self::assertSame('001234', _aguaban_ocr_openai::digitos($salida));
+        self::assertNull(_aguaban_ocr_openai::digitos(['status' => 'incomplete'] + $salida));
+        $salida['output'][0]['content'][0] = ['type' => 'refusal', 'refusal' => 'No legible'];
+        self::assertNull(_aguaban_ocr_openai::digitos($salida));
+        $salida['output'][0]['content'][0] = ['type' => 'output_text', 'text' => '{"digitos":1234}'];
+        self::assertNull(_aguaban_ocr_openai::digitos($salida));
     }
 
     private function sugerencia(string $principal, string $revision, bool $revisar = true, float $confianza = 0.94,

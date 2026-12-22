@@ -14,6 +14,8 @@
     "rf04_permite_reenviar_una_prefactura_devuelta",
     "ocr_precarga_lectura_y_conserva_la_foto_original",
     "ocr_conserva_edicion_manual_y_limpia_sugerencia_al_cambiar_medidor",
-    "ocr_permiso_de_captura_sin_adjuntar_y_sin_desborde"
+    "ocr_permiso_de_captura_sin_adjuntar_y_sin_desborde",
+    "ocr_openai_discrepancia_muestra_ambas_y_exige_elegir_la_sugerencia",
+    "ocr_openai_coincidencia_precarga_la_lectura_editable"
   ]
 }

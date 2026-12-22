@@ -94,28 +94,50 @@
         if (sugerencia === null) {
             return;
         }
-        valor.value = sugerencia;
-        valorAutomatico = sugerencia;
+        valor.value = sugerencia.lectura;
+        valorAutomatico = sugerencia.lectura;
         aplicar.hidden = true;
-        estado.textContent = 'Lectura propuesta ' + sugerencia + '. Compárala con la foto antes de guardar.';
+        estado.textContent = sugerencia.mensaje + ' Compárala con la foto antes de guardar.';
+    }
+
+    function esLectura(valor) {
+        return typeof valor === 'string' && /^[0-9]{1,9}(?:[.][0-9]{1,3})?$/.test(valor);
+    }
+
+    function mensajePropuesta(resultado) {
+        const propuesta = 'Lectura propuesta ' + resultado.lectura + '.';
+        if (resultado.proveedor_revision !== 'openai') {
+            return propuesta;
+        }
+        if (resultado.estado === 'coincide') {
+            return 'Coinciden OCR y OpenAI. ' + propuesta;
+        }
+        if (resultado.estado === 'discrepancia' && Array.isArray(resultado.candidatos)) {
+            const principal = resultado.candidatos.find((candidato) => candidato?.origen === 'principal')?.lectura;
+            const revision = resultado.candidatos.find((candidato) => candidato?.origen === 'revision')?.lectura;
+            if (esLectura(principal) && esLectura(revision)) {
+                return 'Las lecturas difieren. OCR: ' + principal + '. OpenAI: ' + revision + '. ' + propuesta;
+            }
+        }
+        return resultado.estado === 'discrepancia' ? 'Las lecturas difieren. ' + propuesta : propuesta;
     }
 
     function presentaResultado(resultado) {
-        const legible = typeof resultado.lectura === 'string' && /^[0-9]{1,9}(?:[.][0-9]{1,3})?$/.test(resultado.lectura);
-        if (!legible || resultado.estado === 'revisar' || resultado.estado === 'ilegible') {
+        if (!esLectura(resultado.lectura) || resultado.estado === 'revisar' || resultado.estado === 'ilegible') {
             estado.textContent = resultado.estado === 'revisar'
                 ? 'No se pudo confirmar la lectura. Ajusta el recorte o escribe el acumulado.'
                 : 'No se obtuvo una lectura clara. Ajusta el recorte o escribe el acumulado.';
             return;
         }
-        sugerencia = resultado.lectura;
-        if (!edicionManual && valor.value === '') {
+        sugerencia = { lectura: resultado.lectura, mensaje: mensajePropuesta(resultado) };
+        if (resultado.estado !== 'discrepancia' && !edicionManual && valor.value === '') {
             aplicaSugerencia();
             return;
         }
-        aplicar.textContent = 'Usar ' + sugerencia;
+        aplicar.textContent = 'Usar ' + sugerencia.lectura;
         aplicar.hidden = false;
-        estado.textContent = 'Lectura propuesta ' + sugerencia + '. Se conserva el valor del formulario.';
+        estado.textContent = sugerencia.mensaje + (valor.value === ''
+            ? ' Compárala con la foto antes de usarla.' : ' Se conserva el valor del formulario.');
     }
 
     async function solicitaLectura(archivo, control) {

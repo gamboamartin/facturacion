@@ -290,6 +290,48 @@ async function pruebaOcr(contexto) {
     await soloLectura.close();
 }
 
+async function pruebaOcrOpenai(contexto) {
+    const pagina = await abrir(contexto, 'ocr', 390);
+    const valor = pagina.locator('#am-valor');
+    const estado = pagina.locator('#am-ocr-estado');
+    const foto = await fotoFicticia(pagina);
+    await pagina.route(/ocr=1(?:&|$)/, (ruta) => ruta.fulfill({ json: {
+        exito: true,
+        estado: 'discrepancia',
+        lectura: '123.4',
+        proveedor_revision: 'openai',
+        candidatos: [
+            { origen: 'principal', lectura: '123.4' },
+            { origen: 'revision', lectura: '123.8' },
+        ],
+    } }));
+    await pagina.locator('#am-medidor').selectOption('41');
+    await pagina.locator('#am-foto-lectura').setInputFiles(foto);
+    const aplicar = pagina.getByRole('button', { name: 'Usar 123.4' });
+    await aplicar.waitFor();
+    assert.equal(await valor.inputValue(), '');
+    assert.match(await estado.textContent(), /Las lecturas difieren\. OCR: 123\.4\. OpenAI: 123\.8\. Lectura propuesta 123\.4\./);
+    await valor.fill('123.6');
+    assert.equal(await valor.inputValue(), '123.6');
+    await aplicar.click();
+    await esperaValor(pagina, '123.4');
+    assert.match(await estado.textContent(), /Las lecturas difieren\..*Compárala con la foto antes de guardar\./);
+    await comprobarDesborde(pagina, 'discrepancia OCR y OpenAI');
+    casos.push('ocr_openai_discrepancia_muestra_ambas_y_exige_elegir_la_sugerencia');
+    await pagina.close();
+
+    const acuerdo = await abrir(contexto, 'ocr');
+    await acuerdo.route(/ocr=1(?:&|$)/, (ruta) => ruta.fulfill({ json: {
+        exito: true, estado: 'coincide', lectura: '123.4', proveedor_revision: 'openai',
+    } }));
+    await acuerdo.locator('#am-medidor').selectOption('41');
+    await acuerdo.locator('#am-foto-lectura').setInputFiles(foto);
+    await esperaValor(acuerdo, '123.4');
+    assert.match(await acuerdo.locator('#am-ocr-estado').textContent(), /Coinciden OCR y OpenAI\./);
+    casos.push('ocr_openai_coincidencia_precarga_la_lectura_editable');
+    await acuerdo.close();
+}
+
 async function principal() {
     const navegador = await chromium.launch({
         executablePath: process.env.CHROME_BIN || '/opt/google/chrome/chrome', headless: true,
@@ -333,6 +375,7 @@ async function principal() {
         await pruebaError(contexto);
         await pruebaPrefactura(contexto);
         await pruebaOcr(contexto);
+        await pruebaOcrOpenai(contexto);
         assert.deepEqual(errores, []);
         console.log(JSON.stringify({ estado: 'PASS_AGUABAN_MEDICION_UI', casos, solicitudes_externas: externas }));
     } finally {
