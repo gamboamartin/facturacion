@@ -1,0 +1,20 @@
+{
+  "fuente": "https://github.com/RapidAI/RapidOCR/blob/main/python/MODEL_LICENSES.md",
+  "licencia": "Apache-2.0",
+  "modelos": {
+    "principal": {
+      "nombre": "PP-OCRv6 Small",
+      "tipo": "small",
+      "archivo": "PP-OCRv6_rec_small.onnx",
+      "url": "https://www.modelscope.cn/models/RapidAI/RapidOCR/resolve/v3.10.0/onnx/PP-OCRv6/rec/PP-OCRv6_rec_small.onnx",
+      "sha256": "6f327246b50388f3c176ae304bd95767ea6dc0c9ae92153ef8cbe210b3c14884"
+    },
+    "revision": {
+      "nombre": "PP-OCRv6 Tiny",
+      "tipo": "tiny",
+      "archivo": "PP-OCRv6_rec_tiny.onnx",
+      "url": "https://www.modelscope.cn/models/RapidAI/RapidOCR/resolve/v3.10.0/onnx/PP-OCRv6/rec/PP-OCRv6_rec_tiny.onnx",
+      "sha256": "e16e242de5937ad92609223f19bc2aff3727ee40b095f996907c24749bad251b"
+    }
+  }
+}

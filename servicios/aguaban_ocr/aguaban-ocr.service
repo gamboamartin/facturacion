@@ -1,0 +1,29 @@
+[Unit]
+Description=Aguabán OCR privado de medidores
+After=local-fs.target
+
+[Service]
+Type=simple
+User=www-data
+Group=www-data
+RuntimeDirectory=aguaban-ocr
+RuntimeDirectoryMode=0750
+UMask=0007
+EnvironmentFile=-/etc/aguaban-ocr.env
+Environment=PYTHONDONTWRITEBYTECODE=1
+ExecStart=/opt/aguaban-ocr/venv/bin/python /opt/aguaban-ocr/app/servidor.py --socket /run/aguaban-ocr/ocr.sock --modelos /opt/aguaban-ocr/modelos
+Restart=on-failure
+RestartSec=3
+NoNewPrivileges=true
+PrivateTmp=true
+PrivateDevices=true
+ProtectSystem=strict
+ProtectHome=true
+InaccessiblePaths=-/var/www
+RestrictAddressFamilies=AF_UNIX
+CPUQuota=100%
+MemoryMax=480M
+TasksMax=32
+
+[Install]
+WantedBy=multi-user.target

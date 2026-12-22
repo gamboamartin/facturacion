@@ -8,6 +8,7 @@
     "envio_nativo_dirige_la_evidencia_al_expediente",
     "reversion_completa_si_falla_el_registro_del_origen",
     "rechazo_de_evidencia_ajena_y_reenvio_idempotente",
-    "devolucion_reenvio_y_aprobacion_por_orden"
+    "devolucion_reenvio_y_aprobacion_por_orden",
+    "ocr_solo_sugiere_y_foto_se_guarda_con_lectura_confirmada"
   ]
 }

@@ -3,13 +3,16 @@
 import base64
 from contextlib import contextmanager
 import hashlib
+from http.server import BaseHTTPRequestHandler
 import json
 import os
 from pathlib import Path
 import socket
+from socketserver import UnixStreamServer
 import subprocess
 import sys
 import tempfile
+from threading import Thread
 import time
 from urllib.error import HTTPError, URLError
 from urllib.request import Request, urlopen
@@ -35,7 +38,8 @@ def servidor(socket_mysql, privado):
     for ruta in (medicion, expediente, raiz_web):
         ruta.mkdir(mode=0o700)
     entorno = {**os.environ, 'QA_AGUABAN_HTTP': '1', 'AGUABAN_MEDICION_STORAGE': str(medicion),
-               'QA_AGUABAN_EXPEDIENTE': str(expediente)}
+               'QA_AGUABAN_EXPEDIENTE': str(expediente), 'AGUABAN_OCR_ENABLED': '1',
+               'AGUABAN_OCR_REVIEW_ENABLED': '1', 'AGUABAN_OCR_SOCKET': str(privado / 'motor.sock')}
     comando = ['php', '-d', f'pdo_mysql.default_socket={socket_mysql}', '-d', 'allow_url_fopen=0',
                '-S', f'127.0.0.1:{puerto}', '-t', str(raiz_web), str(BASE / 'router.php')]
     with (privado / 'servidor.log').open('w+') as log:
@@ -72,12 +76,79 @@ def peticion(url, esperado, token=None, metodo='GET', datos=None, tipo='applicat
     return salida if binario else json.loads(salida)
 
 
-def envio_archivo(url, token, nombre, contenido, esperado=201):
+def envio_archivo(url, token, nombre, contenido, esperado=201, campos=None, campo_archivo='archivo'):
     limite = b'aguaban-operacion-qa-multipart'
-    cuerpo = (b'--' + limite + b'\r\nContent-Disposition: form-data; name="archivo"; filename="'
+    prefijo = b''.join(b'--' + limite + f'\r\nContent-Disposition: form-data; name="{k}"\r\n\r\n{v}\r\n'.encode()
+                       for k, v in (campos or {}).items())
+    cuerpo = (prefijo + b'--' + limite + f'\r\nContent-Disposition: form-data; name="{campo_archivo}"; filename="'.encode()
               + nombre.encode('ascii') + b'"\r\nContent-Type: application/octet-stream\r\n\r\n'
               + contenido + b'\r\n--' + limite + b'--\r\n')
     return peticion(url, esperado, token, 'POST', cuerpo, 'multipart/form-data; boundary=' + limite.decode('ascii'))
+
+
+@contextmanager
+def motor_ficticio(ruta):
+    recibidas = []
+
+    class Motor(BaseHTTPRequestHandler):
+        def log_message(self, *_):
+            pass
+
+        def do_POST(self):
+            imagen = self.rfile.read(int(self.headers['Content-Length']))
+            recibidas.append((self.path, self.headers['X-OCR-Review'], imagen))
+            respuesta = json.dumps({'candidatos': [
+                {'origen': 'principal', 'texto': '00107', 'confianza': 0.98},
+                {'origen': 'revision', 'texto': '00107', 'confianza': 0.93},
+            ]}).encode()
+            self.send_response(200)
+            self.send_header('Content-Length', str(len(respuesta)))
+            self.end_headers()
+            self.wfile.write(respuesta)
+
+    with UnixStreamServer(str(ruta), Motor) as servidor_ocr:
+        hilo = Thread(target=servidor_ocr.serve_forever, daemon=True)
+        hilo.start()
+        try:
+            yield recibidas
+        finally:
+            servidor_ocr.shutdown()
+            hilo.join()
+
+
+def verificar_ocr(base, tokens, socket_mysql, recibidas):
+    foto = base64.b64decode('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+aB1sAAAAASUVORK5CYII=')
+    url = base + '/puntos/901/ocr'
+    antes = php('inspeccionar.php', socket_mysql, 'lecturas_y_evidencias')
+    formulario = {'medidor_id': '901'}
+    envio_archivo(url, tokens['sin_ruta'], 'visor.png', foto, 403, formulario)
+    envio_archivo(url, tokens['operador'], 'visor.png', foto, 404, {'medidor_id': '99999'})
+    envio_archivo(url, tokens['operador'], 'visor.txt', b'no es una imagen', 415, formulario)
+    assert recibidas == []
+    sugerencia = envio_archivo(url, tokens['operador'], 'visor.png', foto, 200, formulario)
+    assert sugerencia['estado'] == 'coincide' and sugerencia['lectura'] == '00107'
+    assert recibidas == [('/v1/lectura', '1', foto)]
+    assert php('inspeccionar.php', socket_mysql, 'lecturas_y_evidencias') == antes
+
+    # El operador corrigió la sugerencia. La lectura guardada es la que confirmó.
+    captura = {'uuid': '10000000-0000-4000-8000-000000000301', 'medidor_id': '901',
+               'fecha_programada': '2026-12-18', 'fecha_lectura_campo': '2026-12-18T08:00',
+               'turno': 'manana', 'lectura_actual': '108'}
+    url_guardar = base + '/puntos/901/lecturas'
+    envio_archivo(url_guardar, tokens['operador'], 'visor.txt', b'archivo incorrecto', 415, captura, 'foto_lectura')
+    assert php('inspeccionar.php', socket_mysql, 'lecturas_y_evidencias') == antes
+    assert php('inspeccionar.php', socket_mysql, 'activar_falla_foto')['ok']
+    envio_archivo(url_guardar, tokens['operador'], 'visor.png', foto, 500, captura, 'foto_lectura')
+    assert php('inspeccionar.php', socket_mysql, 'retirar_falla_foto')['ok']
+    assert php('inspeccionar.php', socket_mysql, 'lecturas_y_evidencias') == antes
+    guardada = envio_archivo(url_guardar, tokens['operador'], 'visor.png', foto, 201, captura, 'foto_lectura')
+    assert guardada['lectura_actual'] == '108.000'
+    repetida = envio_archivo(url_guardar, tokens['operador'], 'visor.png', foto, 200, captura, 'foto_lectura')
+    assert repetida['evidencia']['id'] == guardada['evidencia']['id']
+    envio_archivo(url_guardar, tokens['operador'], 'otra.png', foto + b'otra foto', 409, captura, 'foto_lectura')
+    assert php('inspeccionar.php', socket_mysql, 'lecturas_y_evidencias') == {
+        'lecturas': antes['lecturas'] + 1, 'evidencias': antes['evidencias'] + 1,
+    }
 
 
 def lectura(base, operador, dia, valor, ultimo, esperado=201):
@@ -118,7 +189,7 @@ def prueba(socket_mysql, privado):
     tokens = php('preparar.php', socket_mysql)
     operador = tokens['operador']
     casos = []
-    with servidor(socket_mysql, privado) as (base, expediente):
+    with motor_ficticio(privado / 'motor.sock') as recibidas, servidor(socket_mysql, privado) as (base, expediente):
         assert peticion(base + '/puntos?limite=1&q=QA-OP', 200, operador)['registros'][0]['id'] == 901
         assert peticion(base + '/puntos', 200, tokens['sin_ruta'])['registros'] == []
         peticion(base + '/puntos/901', 404, tokens['sin_ruta'])
@@ -190,6 +261,8 @@ def prueba(socket_mysql, privado):
             'contabilidad_antes': False, 'contabilidad_despues': True, 'estado': 'aprobada',
         }
         casos.append('devolucion_reenvio_y_aprobacion_por_orden')
+        verificar_ocr(base, tokens, socket_mysql, recibidas)
+        casos.append('ocr_solo_sugiere_y_foto_se_guarda_con_lectura_confirmada')
     return casos
 
 

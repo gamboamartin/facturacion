@@ -10,7 +10,7 @@ HERE = Path(__file__).resolve().parent
 ROOT = HERE.parents[2]
 OUTPUT = ROOT / 'pruebas/resultados/aguaban-medicion-ui'
 MODOS = ['lista', 'vacio', 'consulta', 'evidencia', 'evidencia_cerrada', 'sin_permiso',
-         'error', 'asociar', 'enviar', 'reenviar', 'cisterna', 'cierre_listo']
+         'error', 'asociar', 'enviar', 'reenviar', 'cisterna', 'cierre_listo', 'ocr', 'ocr_solo_lectura']
 
 
 class AguabanMedicionUI(unittest.TestCase):
@@ -28,6 +28,7 @@ class AguabanMedicionUI(unittest.TestCase):
             'paginas': paginas,
             'css': (ROOT / 'css/aguaban_medicion/operacion.css').read_text(),
             'js': (ROOT / 'js/aguaban_medicion/operacion.js').read_text(),
+            'ocr': (ROOT / 'js/aguaban_medicion/lectura_ocr.js').read_text(),
             'salida': str(OUTPUT),
         }
         proceso = subprocess.run([node, str(HERE / 'probar_navegador.js')],

@@ -11,6 +11,9 @@
     "cierre_conciliado_confirma_el_rango_con_csrf",
     "cierre_elige_borrador_y_partida_del_mismo_borrador",
     "rf04_clasifica_evidencias_por_etapa_autorizada",
-    "rf04_permite_reenviar_una_prefactura_devuelta"
+    "rf04_permite_reenviar_una_prefactura_devuelta",
+    "ocr_precarga_lectura_y_conserva_la_foto_original",
+    "ocr_conserva_edicion_manual_y_limpia_sugerencia_al_cambiar_medidor",
+    "ocr_permiso_de_captura_sin_adjuntar_y_sin_desborde"
   ]
 }

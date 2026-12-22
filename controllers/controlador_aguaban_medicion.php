@@ -7,6 +7,7 @@ use base\controller\controler;
 use gamboamartin\administrador\models\adm_menu;
 use gamboamartin\administrador\models\adm_seccion;
 use gamboamartin\facturacion\models\_aguaban_medicion;
+use gamboamartin\facturacion\models\_aguaban_ocr;
 use gamboamartin\facturacion\models\_aguaban_medicion_acceso;
 use gamboamartin\facturacion\models\_aguaban_ruta_acceso;
 use PDO;
@@ -134,6 +135,7 @@ final class controlador_aguaban_medicion extends controler
             'uuid_captura' => \gamboamartin\facturacion\models\_aguaban_captura::generar_uuid(),
             'max_evidencia_bytes' => _aguaban_medicion_http::limite_evidencia(),
             'url_prefacturas' => $this->url('fc_prefactura', 'lista'),
+            'ocr' => _aguaban_ocr::opciones(),
         ];
         $this->cargar_concentrado($puntoId, $filtros);
         $this->cargar_evidencias();
@@ -200,7 +202,38 @@ final class controlador_aguaban_medicion extends controler
         }
     }
 
-    public function registrar_lectura(bool $header = true, bool $ws = false): array { return $this->post(__FUNCTION__); }
+    public function registrar_lectura(bool $header = true, bool $ws = false): array
+    {
+        if (($_GET['ocr'] ?? null) === '1') {
+            $this->leer_foto();
+        }
+        return $this->post(__FUNCTION__);
+    }
+
+    private function leer_foto(): never
+    {
+        try {
+            $archivo = _aguaban_medicion_http::archivo_recibido();
+            $this->exigir_formulario();
+            _aguaban_medicion_http::formulario_foto(['csrf', 'medidor_id']);
+            $punto = _aguaban_medicion::id($this->registro_id, 'El punto');
+            // La inferencia no escribe la sesión. Se libera antes de esperar al motor.
+            if (session_status() === PHP_SESSION_ACTIVE) {
+                session_write_close();
+            }
+            $resultado = $this->servicio->reconocer_foto($punto, $_POST['medidor_id'] ?? null, $archivo);
+            $estado = 200;
+            $respuesta = ['exito' => true] + $resultado;
+        } catch (Throwable $error) {
+            [$estado, $mensaje] = _aguaban_medicion::error($error);
+            $respuesta = ['exito' => false, 'mensaje' => $mensaje];
+        }
+        http_response_code($estado);
+        header('Content-Type: application/json; charset=utf-8');
+        header('Cache-Control: no-store');
+        echo json_encode($respuesta, JSON_UNESCAPED_UNICODE | JSON_INVALID_UTF8_SUBSTITUTE | JSON_THROW_ON_ERROR);
+        exit;
+    }
     public function adjuntar_evidencia(bool $header = true, bool $ws = false): array { return $this->post(__FUNCTION__, 'lectura_id'); }
     public function revisar_lectura(bool $header = true, bool $ws = false): array { return $this->post(__FUNCTION__, 'lectura_id'); }
     public function configurar_medicion(bool $header = true, bool $ws = false): array { return $this->post(__FUNCTION__); }
@@ -213,7 +246,7 @@ final class controlador_aguaban_medicion extends controler
     private function post(string $accion, ?string $campoId = null): array
     {
         try {
-            $archivo = $accion === 'adjuntar_evidencia' ? _aguaban_medicion_http::archivo_recibido() : null;
+            $archivo = $this->archivo_de_operacion($accion);
             $this->exigir_formulario();
             $id = _aguaban_medicion::id($campoId === null ? $this->registro_id : ($_POST[$campoId] ?? null));
             if ($campoId === 'lectura_id') {
@@ -237,6 +270,18 @@ final class controlador_aguaban_medicion extends controler
             }
             return $respuesta;
         }
+    }
+
+    private function archivo_de_operacion(string $accion): ?array
+    {
+        if ($accion === 'adjuntar_evidencia') {
+            return _aguaban_medicion_http::archivo_recibido();
+        }
+        if ($accion === 'registrar_lectura') {
+            $foto = _aguaban_medicion_http::archivo_recibido('foto_lectura');
+            return $foto === [] || ($foto['error'] ?? null) === UPLOAD_ERR_NO_FILE ? null : $foto;
+        }
+        return null;
     }
 
     private function exigir_formulario(): void

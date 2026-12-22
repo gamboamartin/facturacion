@@ -13,6 +13,19 @@ if ((int)$pdo->query('SELECT @@skip_networking')->fetchColumn() !== 1) {
 }
 
 switch ($argv[2]) {
+    case 'lecturas_y_evidencias':
+        $resultado = ['lecturas' => (int)$pdo->query('SELECT COUNT(*) FROM aguaban_lectura')->fetchColumn(),
+            'evidencias' => (int)$pdo->query('SELECT COUNT(*) FROM aguaban_lectura_evidencia')->fetchColumn()];
+        break;
+    case 'activar_falla_foto':
+        $pdo->exec("CREATE TRIGGER qa_foto_falla BEFORE INSERT ON aguaban_lectura_evidencia
+            FOR EACH ROW SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT='Fallo sintético en evidencia'");
+        $resultado = ['ok' => true];
+        break;
+    case 'retirar_falla_foto':
+        $pdo->exec('DROP TRIGGER qa_foto_falla');
+        $resultado = ['ok' => true];
+        break;
     case 'envio_nativo':
         try {
             $resultado = (new _prefactura_validacion($pdo, 1))->enviar((int)($argv[3] ?? 1), 1);

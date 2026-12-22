@@ -1180,7 +1180,7 @@
       "comprobaciones_esperadas": 4,
       "fuentes": {
         "orm/_aguaban_consumo.php": "b0321908bf0ed622485306fd240255a9e5e2b3b2bad40944c40d846863096c44",
-        "controllers/_aguaban_medicion_http.php": "7e07a42bc271b8a306dd4ae1d04479920a9784ec5fdca9d99ec97121bd937648"
+        "controllers/_aguaban_medicion_http.php": "f411a4c2e55fe2825ba4e3263b3ad57185e2635a06866a1813fcc511b0abb545"
       },
       "limites": "Cortes de los ejemplos de Aguabán con acumulados sintéticos y despacho HTTP sin base real.",
       "clase_phpunit": "aguaban_medicion/OperacionMedicionTest.php",
@@ -1189,6 +1189,24 @@
         "testConcentradoConservaCorteBaseYCoberturaParcial",
         "testContratoSeparaConsultaCapturaYDescarga",
         "testOperacionDeEscrituraRechazaGet"
+      ]
+    },
+    {
+      "id": "aguaban_ocr_medidores",
+      "ejecutor": "ejecutar_phpunit.py",
+      "comprobaciones_esperadas": 6,
+      "fuentes": {
+        "orm/_aguaban_ocr.php": "9dc503f5085bf84cd08269ede82fc865653ff0a6a786c0c305d7ee356b6939e6"
+      },
+      "limites": "Formato de visor, interruptores separados, sugerencia, desacuerdo y contrato REST sin OCR real.",
+      "clase_phpunit": "aguaban_ocr/AguabanOcrTest.php",
+      "casos": [
+        "testFormatoUsaElAnchoYLosDecimalesDelMedidor",
+        "testRevisorDesactivadoSeIgnoraInclusoSiElMotorLoDevuelve",
+        "testDoblePasadaCoincidenteSugiereYDiscrepanteNoPrecarga",
+        "testRevisionSinConfianzaUsaLaPoliticaConfigurada",
+        "testOcrTieneUnaRutaPostSeparadaDeGuardar",
+        "testInterruptoresDeLecturaYRevisionSonIndependientes"
       ]
     },
     {
@@ -2757,8 +2775,15 @@
       "ejecutor": "pruebas/aguaban_operacion/ejecutar.py",
       "registro": "pruebas/aguaban_operacion/registro.json",
       "obligatoria": true,
-      "casos": 9,
-      "limites": "Bearer, alcance por ruta, cargas reales, cierres y entrega de fotos y videos al expediente RF-04 con PHP y MySQL aislados."
+      "casos": 10,
+      "limites": "Bearer, alcance por ruta, cargas reales, OCR por socket con motor ficticio, cierres y expediente RF-04 con PHP y MySQL aislados."
+    },
+    {
+      "id": "aguaban_ocr_socket",
+      "tipo": "http_unix_aislado",
+      "ejecutor": "servicios/aguaban_ocr/ejecutar.py",
+      "obligatoria": true,
+      "limites": "Contrato del servicio privado, MIME, tamaño y doble lectura con motor ficticio. El motor real se comprueba con probar_motor.py."
     },
     {
       "id": "telegram_api",

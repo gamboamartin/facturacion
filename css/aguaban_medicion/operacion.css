@@ -151,6 +151,57 @@
 #aguaban-medicion .am-aviso-error { background: #fceeee; color: #7f2329; border-color: #9e353a; }
 #aguaban-medicion .am-aviso-exito { background: #eaf7ef; color: #205c40; border-color: #367658; }
 #aguaban-medicion .am-aviso-neutro { background: #eef6f5; color: #234c4e; border-color: #448b84; }
+#aguaban-medicion .am-ocr {
+    padding: 1rem;
+    background: #f1f8f7;
+    border: 1px solid #c7ddda;
+    border-radius: 8px;
+}
+#aguaban-medicion .am-ocr-encabezado,
+#aguaban-medicion .am-ocr-controles {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: .5rem .85rem;
+}
+#aguaban-medicion .am-ocr-encabezado { margin-bottom: .35rem; }
+#aguaban-medicion .am-ocr h4 { margin: 0; font-size: 1rem; }
+#aguaban-medicion .am-ocr-etiqueta { font-size: .82rem; color: #355c5d; }
+#aguaban-medicion .am-ocr p { margin: .35rem 0 .65rem; }
+#aguaban-medicion .am-ocr-estado:empty { display: none; }
+#aguaban-medicion .am-ocr input[type="file"] { display: block; width: 100%; margin: .25rem 0 .7rem; }
+#aguaban-medicion .am-ocr-foto {
+    position: relative;
+    width: fit-content;
+    max-width: 100%;
+    overflow: hidden;
+    border-radius: 7px;
+    margin: 0 0 .7rem;
+    background: #132f32;
+}
+#aguaban-medicion .am-ocr-foto img { display: block; max-width: 100%; max-height: 18rem; }
+#aguaban-medicion .am-ocr-recorte {
+    position: absolute;
+    inset: var(--am-ocr-superior, 0%) var(--am-ocr-derecha, 0%) var(--am-ocr-inferior, 0%) var(--am-ocr-izquierda, 0%);
+    outline: 2px solid #a4f5d3;
+    outline-offset: -2px;
+    box-shadow: 0 0 0 50vmax #132f3280;
+    pointer-events: none;
+}
+#aguaban-medicion .am-ocr-ajustes { margin-bottom: .7rem; }
+#aguaban-medicion .am-ocr-ajustes summary { cursor: pointer; font-weight: 600; }
+#aguaban-medicion .am-ocr-margenes {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 13rem), 1fr));
+    gap: .35rem 1rem;
+    margin-top: .55rem;
+    padding: 0;
+    border: 0;
+}
+#aguaban-medicion .am-ocr-margenes legend { margin-bottom: .35rem; font-size: .88rem; }
+#aguaban-medicion .am-ocr-margenes label { display: block; font-size: .88rem; }
+#aguaban-medicion .am-ocr-margenes input { display: block; width: 100%; accent-color: #09615e; min-height: 2rem; }
+#aguaban-medicion .am-ocr [hidden] { display: none; }
 #aguaban-medicion .am-archivos { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 13.5rem), 1fr)); gap: .75rem; list-style: none; padding: 0; margin-bottom: 0; }
 #aguaban-medicion .am-archivos li { border: 1px solid var(--am-line); border-radius: 8px; overflow: hidden; min-width: 0; align-self: start; }
 #aguaban-medicion .am-vista-evidencia { display: block; width: 100%; aspect-ratio: 4 / 3; object-fit: contain; background: #e9f2f1; }

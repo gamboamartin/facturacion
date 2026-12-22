@@ -36,6 +36,11 @@ final class _aguaban_medicion
         return $this->captura->punto($id);
     }
 
+    public function reconocer_foto(int $punto, mixed $medidor, array $archivo): array
+    {
+        return (new _aguaban_ocr($this->link, $this->usuario))->reconocer($punto, self::id($medidor, 'El medidor'), $archivo);
+    }
+
     public function lectura_del_punto(int $lectura, int $punto): array
     {
         return $this->captura->detalle($lectura, $punto);
@@ -82,7 +87,7 @@ final class _aguaban_medicion
     {
         $this->acceso->exigir($accion);
         return match ($accion) {
-            'registrar_lectura' => $this->captura->crear($id, $datos),
+            'registrar_lectura' => $this->captura->crear($id, $datos, $archivo),
             'adjuntar_evidencia' => $this->captura->adjuntar($id, $archivo ?? []),
             'revisar_lectura' => $this->cierres->resolver_lectura($id, $datos),
             'configurar_medicion' => $this->cierres->configurar_tolerancia($id, $datos),

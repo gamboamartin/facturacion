@@ -10,6 +10,7 @@ const datos = JSON.parse(fs.readFileSync(0, 'utf8'));
 const base = 'http://aguaban-medicion.test';
 const casos = [];
 const errores = [];
+const lecturasOcr = [];
 let externas = 0;
 
 async function abrir(contexto, modo, ancho = 1280) {
@@ -196,6 +197,99 @@ async function pruebaPrefactura(contexto) {
     await reenviar.close();
 }
 
+async function fotoFicticia(pagina) {
+    const base64 = await pagina.evaluate(() => {
+        const lienzo = document.createElement('canvas');
+        lienzo.width = 480;
+        lienzo.height = 120;
+        const dibujo = lienzo.getContext('2d');
+        dibujo.fillStyle = '#e3e9e8';
+        dibujo.fillRect(0, 0, 480, 120);
+        dibujo.font = '70px monospace';
+        dibujo.fillStyle = '#111827';
+        dibujo.fillText('001234', 108, 85);
+        return lienzo.toDataURL('image/png').split(',')[1];
+    });
+    return { name: 'foto-visor-original.png', mimeType: 'image/png', buffer: Buffer.from(base64, 'base64') };
+}
+
+async function esperaValor(pagina, valor) {
+    try {
+        await pagina.waitForFunction((esperado) => document.querySelector('#am-valor').value === esperado, valor);
+    } catch (error) {
+        const estado = await pagina.locator('#am-ocr-estado').textContent();
+        throw new Error(estado + ' | ' + errores.join(', ') + ' | solicitudes ' + lecturasOcr.length, { cause: error });
+    }
+}
+
+function jpegDeOcr(cuerpo) {
+    const inicio = cuerpo.indexOf('\xff\xd8');
+    const final = cuerpo.indexOf('\xff\xd9', inicio);
+    assert.ok(inicio >= 0 && final > inicio);
+    return cuerpo.slice(inicio, final + 2);
+}
+
+async function pruebaOcr(contexto) {
+    const pagina = await abrir(contexto, 'ocr');
+    const visor = await fotoFicticia(pagina);
+    const fotoGrande = { ...visor, buffer: Buffer.concat([visor.buffer, Buffer.alloc(2 * 1024 * 1024)]) };
+    await pagina.locator('#am-medidor').selectOption('41');
+    await pagina.locator('#am-foto-lectura').setInputFiles(fotoGrande);
+    await esperaValor(pagina, '123.4');
+    assert.ok(await pagina.getByText('Lectura propuesta 123.4. Compárala con la foto antes de guardar.').isVisible());
+    assert.ok(lecturasOcr[0].includes('name="medidor_id"\r\n\r\n41'));
+    assert.ok(lecturasOcr[0].includes('csrf-ficticio'));
+    assert.ok(lecturasOcr[0].includes('filename="visor.jpg"'));
+    assert.ok(!lecturasOcr[0].includes(visor.name));
+    assert.ok(await pagina.getByRole('button', { name: 'Guardar lectura' }).isEnabled());
+    await pagina.getByRole('radio', { name: 'Mañana' }).check();
+    const datosPost = await enviarFormulario(pagina, '[data-am-captura]', 'Guardar lectura');
+    assert.equal(datosPost.lectura_actual, '123.4');
+    assert.equal(datosPost.foto_lectura, visor.name);
+    assert.equal(await pagina.locator('[data-am-captura]').getAttribute('enctype'), 'multipart/form-data');
+    casos.push('ocr_precarga_lectura_y_conserva_la_foto_original');
+    await pagina.close();
+
+    const edicion = await abrir(contexto, 'ocr');
+    await edicion.locator('#am-medidor').selectOption('41');
+    await edicion.locator('#am-valor').fill('150.2');
+    await edicion.locator('#am-foto-lectura').setInputFiles(visor);
+    const aplicar = edicion.getByRole('button', { name: 'Usar 123.4' });
+    await aplicar.waitFor();
+    assert.equal(await edicion.locator('#am-valor').inputValue(), '150.2');
+    await aplicar.click();
+    await esperaValor(edicion, '123.4');
+    await edicion.locator('#am-medidor').selectOption('42');
+    await edicion.getByText('No se pudo confirmar la lectura. Ajusta el recorte o escribe el acumulado.').waitFor();
+    assert.equal(await edicion.locator('#am-valor').inputValue(), '');
+    await edicion.locator('#am-valor').fill('160.23');
+    await edicion.locator('#am-medidor').selectOption('41');
+    await edicion.getByRole('button', { name: 'Usar 123.4' }).waitFor();
+    assert.equal(await edicion.locator('#am-valor').inputValue(), '160.23');
+    casos.push('ocr_conserva_edicion_manual_y_limpia_sugerencia_al_cambiar_medidor');
+    await edicion.close();
+
+    const soloLectura = await abrir(contexto, 'ocr_solo_lectura', 390);
+    await soloLectura.locator('#am-medidor').selectOption('41');
+    await soloLectura.locator('#am-foto-lectura').setInputFiles(visor);
+    await esperaValor(soloLectura, '123.4');
+    await comprobarDesborde(soloLectura, 'OCR móvil');
+    await soloLectura.getByText('Ajustar recorte', { exact: true }).click();
+    const margen = soloLectura.getByRole('slider', { name: 'Margen izquierdo' });
+    await margen.focus();
+    await margen.press('ArrowRight');
+    await soloLectura.getByText(/Recorte ajustado/).waitFor();
+    const ultimoRecorte = jpegDeOcr(lecturasOcr.at(-1));
+    await soloLectura.getByRole('button', { name: 'Leer foto', exact: true }).click();
+    await esperaValor(soloLectura, '123.4');
+    assert.notEqual(jpegDeOcr(lecturasOcr.at(-1)), ultimoRecorte);
+    assert.equal(await soloLectura.locator('#am-foto-lectura').getAttribute('name'), null);
+    assert.equal(await soloLectura.locator('[data-am-captura]').getAttribute('enctype'), null);
+    await soloLectura.screenshot({ path: path.join(datos.salida, 'ocr-390.png'), fullPage: true });
+    casos.push('ocr_permiso_de_captura_sin_adjuntar_y_sin_desborde');
+    await soloLectura.close();
+}
+
 async function principal() {
     const navegador = await chromium.launch({
         executablePath: process.env.CHROME_BIN || '/opt/google/chrome/chrome', headless: true,
@@ -215,6 +309,16 @@ async function principal() {
         if (url.origin === base && url.pathname === '/js/aguaban_medicion/operacion.js') {
             return ruta.fulfill({ contentType: 'application/javascript', body: datos.js });
         }
+        if (url.origin === base && url.pathname === '/js/aguaban_medicion/lectura_ocr.js') {
+            return ruta.fulfill({ contentType: 'application/javascript', body: datos.ocr });
+        }
+        if (url.origin === base && url.searchParams.get('ocr') === '1') {
+            assert.equal(ruta.request().method(), 'POST');
+            const cuerpo = ruta.request().postDataBuffer().toString('latin1');
+            lecturasOcr.push(cuerpo);
+            const coincide = cuerpo.includes('name="medidor_id"\r\n\r\n41');
+            return ruta.fulfill({ json: { exito: true, estado: coincide ? 'coincide' : 'revisar', lectura: coincide ? '123.4' : null } });
+        }
         if (url.origin === base && url.searchParams.get('accion') === 'descargar_evidencia') {
             const figura = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMB/aj/1YUAAAAASUVORK5CYII=', 'base64');
             return ruta.fulfill({ contentType: 'image/png', body: figura });
@@ -228,6 +332,7 @@ async function principal() {
         await pruebaEvidencia(contexto);
         await pruebaError(contexto);
         await pruebaPrefactura(contexto);
+        await pruebaOcr(contexto);
         assert.deepEqual(errores, []);
         console.log(JSON.stringify({ estado: 'PASS_AGUABAN_MEDICION_UI', casos, solicitudes_externas: externas }));
     } finally {

@@ -14,6 +14,7 @@ final class _aguaban_medicion_http
         '/puntos' => ['GET' => ['puntos', ['q', 'limite', 'offset']]],
         '/concentrados' => ['GET' => ['reporte', ['desde', 'hasta', 'modo', 'q', 'limite', 'offset']]],
         '/puntos/{id}' => ['GET' => ['punto', []]],
+        '/puntos/{id}/ocr' => ['POST' => ['ocr', []]],
         '/puntos/{id}/lecturas' => [
             'GET' => ['lecturas', ['desde', 'hasta', 'limite', 'offset']], 'POST' => ['registrar_lectura', []],
         ],
@@ -63,15 +64,30 @@ final class _aguaban_medicion_http
         if ($metodo === 'GET') {
             return [200, $servicio->consulta($operacion, $id, $_GET)];
         }
-        if ($operacion === 'adjuntar_evidencia') {
-            $resultado = $servicio->escribir($operacion, $id, [], self::carga());
-        } else {
-            $resultado = $servicio->escribir($operacion, $id, self::json());
+        if ($operacion === 'ocr') {
+            self::formulario_foto(['medidor_id']);
+            return [200, $servicio->reconocer_foto($id, $_POST['medidor_id'] ?? null, self::archivo_recibido())];
         }
+        $resultado = self::escritura($servicio, $operacion, $id);
         $reutilizado = !empty($resultado['reutilizado']) || !empty($resultado['reutilizada']);
         $creado = $metodo === 'POST' && !$reutilizado && (!empty($resultado['creada'])
             || in_array($operacion, ['registrar_lectura', 'adjuntar_evidencia', 'cerrar_periodo', 'enviar_prefactura'], true));
         return [$creado ? 201 : 200, $resultado];
+    }
+
+    private static function escritura(_aguaban_medicion $servicio, string $operacion, int $id): array
+    {
+        if ($operacion === 'adjuntar_evidencia') {
+            return $servicio->escribir($operacion, $id, [], self::carga());
+        }
+        if ($operacion === 'registrar_lectura' && self::multipart()) {
+            $permitidos = ['uuid', 'medidor_id', 'fecha_programada', 'fecha_lectura_campo', 'turno',
+                'lectura_actual', 'observaciones'];
+            self::formulario_foto($permitidos, 'foto_lectura');
+            $foto = self::archivo_recibido('foto_lectura');
+            return $servicio->escribir($operacion, $id, $_POST, $foto !== [] ? $foto : null);
+        }
+        return $servicio->escribir($operacion, $id, self::json());
     }
 
     private static function filtros(array $permitidos): void
@@ -88,18 +104,28 @@ final class _aguaban_medicion_http
 
     private static function carga(): array
     {
-        if (!str_starts_with(strtolower($_SERVER['CONTENT_TYPE'] ?? ''), 'multipart/form-data;')) {
-            throw new RuntimeException('Usa multipart/form-data y el campo archivo.', 415);
-        }
-        if ($_POST !== [] || array_diff(array_keys($_FILES), ['archivo']) !== []) {
-            throw new InvalidArgumentException('Envía un solo archivo en el campo archivo.', 400);
-        }
+        self::formulario_foto([]);
         return self::archivo_recibido();
     }
 
-    public static function archivo_recibido(): array
+    private static function multipart(): bool
     {
-        $archivo = is_array($_FILES['archivo'] ?? null) ? $_FILES['archivo'] : [];
+        return str_starts_with(strtolower($_SERVER['CONTENT_TYPE'] ?? ''), 'multipart/form-data;');
+    }
+
+    public static function formulario_foto(array $campos, string $campoArchivo = 'archivo'): void
+    {
+        if (!self::multipart()) {
+            throw new RuntimeException('Usa multipart/form-data y el campo archivo.', 415);
+        }
+        if (array_diff(array_keys($_POST), $campos) !== [] || array_diff(array_keys($_FILES), [$campoArchivo]) !== []) {
+            throw new InvalidArgumentException('Envía los campos de lectura y una sola foto.', 400);
+        }
+    }
+
+    public static function archivo_recibido(string $campo = 'archivo'): array
+    {
+        $archivo = is_array($_FILES[$campo] ?? null) ? $_FILES[$campo] : [];
         $post = ini_parse_quantity((string)ini_get('post_max_size'));
         if (($archivo['error'] ?? null) === UPLOAD_ERR_INI_SIZE ||
             ($post > 0 && (int)($_SERVER['CONTENT_LENGTH'] ?? 0) > $post)) {

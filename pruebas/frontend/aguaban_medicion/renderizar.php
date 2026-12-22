@@ -64,9 +64,15 @@ $controlador->medicion = [
             'prefactura_id' => 83],
     ], 'siguiente' => null],
     'url_prefacturas' => 'index.php?seccion=fc_prefactura&accion=lista',
-    'max_evidencia_bytes' => 1024,
+    'max_evidencia_bytes' => str_starts_with($modo, 'ocr') ? 20 * 1024 * 1024 : 1024,
 ];
 $am = &$controlador->medicion;
+if (in_array($modo, ['ocr', 'ocr_solo_lectura', 'cisterna', 'sin_permiso'], true)) {
+    $am['ocr'] = ['habilitado' => true, 'max_bytes' => 2 * 1024 * 1024];
+}
+if ($modo === 'ocr_solo_lectura') {
+    $am['permiso']['adjuntar_evidencia'] = false;
+}
 if (in_array($modo, ['evidencia', 'evidencia_cerrada', 'sin_permiso'], true)) {
     $am['seleccion_lectura'] = 20;
     $am['evidencias'] = [

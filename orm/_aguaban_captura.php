@@ -76,24 +76,50 @@ final class _aguaban_captura
         return $this->pagina($sql, [$punto, $desde, $hasta], $limite, $offset);
     }
 
-    public function crear(int $punto, array $datos): array
+    public function crear(int $punto, array $datos, ?array $foto = null): array
     {
         $this->acceso->exigir('registrar_lectura');
         $datos = self::datos($datos);
-        return $this->transaccion(function () use ($punto, $datos): array {
-            $puntoActual = $this->acceso->punto($punto, 'registrar_lectura', true);
-            $existente = $this->sql(self::SELECT_LECTURAS . ' WHERE l.uuid=? FOR UPDATE', [$datos['uuid']])
-                ->fetch(PDO::FETCH_ASSOC);
-            if ($existente !== false) {
-                return $this->reintento($existente, $datos, $punto);
+        if ($foto === null) {
+            return $this->transaccion(fn(): array => $this->crear_bloqueada($punto, $datos));
+        }
+        $this->acceso->punto($punto, 'adjuntar_evidencia');
+        $almacen = $this->almacen();
+        $validado = $almacen->validar($foto);
+        if (!in_array($validado['mime'], ['image/jpeg','image/png','image/webp'], true)) {
+            throw new InvalidArgumentException('Adjunta una foto JPG, PNG o WebP al guardar la lectura.', 415);
+        }
+        $clave = null;
+        return $this->transaccion(
+            function () use ($punto, $datos, $validado, $almacen, &$clave): array {
+                $lectura = $this->crear_bloqueada($punto, $datos);
+                $lectura['evidencia'] = $this->adjuntar_bloqueado(
+                    (int)$lectura['id'], $validado, $almacen, $clave, $lectura['reutilizada']
+                );
+                return $lectura;
+            },
+            static function () use ($almacen, &$clave): void {
+                if ($clave !== null) {
+                    $almacen->compensar($clave);
+                }
             }
-            if ($puntoActual['status'] !== 'activo') {
-                throw new RuntimeException('El punto está inactivo. No se pueden agregar lecturas.', 409);
-            }
-            _aguaban_cierre::exigir_periodo_abierto($this->link, $punto, $datos['fecha_programada']);
-            $this->valida_medidor($punto, $puntoActual['tipo_punto'], $datos['medidor_id']);
-            return $this->insertar_lectura($punto, $datos);
-        });
+        );
+    }
+
+    private function crear_bloqueada(int $punto, array $datos): array
+    {
+        $puntoActual = $this->acceso->punto($punto, 'registrar_lectura', true);
+        $existente = $this->sql(self::SELECT_LECTURAS . ' WHERE l.uuid=? FOR UPDATE', [$datos['uuid']])
+            ->fetch(PDO::FETCH_ASSOC);
+        if ($existente !== false) {
+            return $this->reintento($existente, $datos, $punto);
+        }
+        if ($puntoActual['status'] !== 'activo') {
+            throw new RuntimeException('El punto está inactivo. No se pueden agregar lecturas.', 409);
+        }
+        _aguaban_cierre::exigir_periodo_abierto($this->link, $punto, $datos['fecha_programada']);
+        $this->valida_medidor($punto, $puntoActual['tipo_punto'], $datos['medidor_id']);
+        return $this->insertar_lectura($punto, $datos);
     }
 
     public function evidencias(int $lectura): array
@@ -159,7 +185,9 @@ final class _aguaban_captura
         return $this->almacen()->obtener($fila);
     }
 
-    private function adjuntar_bloqueado(int $lectura, array $validado, _aguaban_archivo_medicion $almacen, ?string &$clave): array
+    private function adjuntar_bloqueado(
+        int $lectura, array $validado, _aguaban_archivo_medicion $almacen, ?string &$clave, bool $reintento = false
+    ): array
     {
         $fila = $this->lectura_accesible($lectura, 'adjuntar_evidencia', true);
         $previa = $this->sql("SELECT * FROM aguaban_lectura_evidencia
@@ -168,6 +196,9 @@ final class _aguaban_captura
         if ($previa !== false) {
             $almacen->obtener($previa);
             return $this->evidencia_visible($previa, $almacen) + ['reutilizada' => true];
+        }
+        if ($reintento) {
+            throw new RuntimeException('El identificador de esta lectura ya se utilizó. Agrega otra foto desde sus evidencias.', 409);
         }
         $fecha = $fila['fecha_programada'] ?? substr((string)$fila['fecha_lectura_campo'], 0, 10);
         _aguaban_cierre::exigir_periodo_abierto($this->link, (int)$fila['aguaban_punto_medicion_id'], $fecha);
