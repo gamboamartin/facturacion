@@ -1,6 +1,7 @@
 <?php
 declare(strict_types=1);
 
+use gamboamartin\facturacion\models\_aguaban_medicion;
 use gamboamartin\facturacion\models\_prefactura_validacion;
 use gamboamartin\facturacion\models\aguaban_punto_medicion;
 
@@ -14,6 +15,29 @@ if ((int)$pdo->query('SELECT @@skip_networking')->fetchColumn() !== 1) {
 }
 
 switch ($argv[2]) {
+    case 'hojas_reportes_lecturas':
+        $medicion = new _aguaban_medicion($pdo, 1);
+        $filtro = ['desde' => '2026-12-17', 'hasta' => '2026-12-17', 'q' => 'QA-CONTROL'];
+        $resultado = [
+            'diario' => $medicion->hoja_reporte(['formato' => 'diario'] + $filtro),
+            'semanal' => $medicion->hoja_reporte_completa(['formato' => 'semanal', 'offset' => 25] + $filtro),
+            'mensual' => $medicion->hoja_reporte(['formato' => 'mensual', 'q' => 'Receptor ficticio'] + $filtro),
+        ];
+        try {
+            (new _aguaban_medicion($pdo, 3))->hoja_reporte(['formato' => 'diario'] + $filtro);
+            $resultado['denegado'] = false;
+        } catch (RuntimeException $e) {
+            $resultado['denegado'] = $e->getCode() === 403;
+        }
+        $pdo->exec("UPDATE aguaban_lectura SET lectura_actual=90
+            WHERE aguaban_punto_medicion_id=901 AND fecha_programada='2026-12-17' AND turno='tarde'");
+        try {
+            $resultado['descenso'] = $medicion->hoja_reporte(['formato' => 'semanal'] + $filtro);
+        } finally {
+            $pdo->exec("UPDATE aguaban_lectura SET lectura_actual=110
+                WHERE aguaban_punto_medicion_id=901 AND fecha_programada='2026-12-17' AND turno='tarde'");
+        }
+        break;
     case 'configuracion_del_punto':
         // Este diagnóstico prueba las consultas del modelo con el PDO aislado.
         $estructura = new ReflectionClass(aguaban_punto_medicion::class);

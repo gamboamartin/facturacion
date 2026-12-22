@@ -1,0 +1,10 @@
+{
+  "casos": [
+    "encabezado_inmovil_filtros_y_periodo",
+    "codigos_con_ceros_y_texto_literal_seguro",
+    "fechas_cantidades_cero_real_y_vacio",
+    "blanco_amarillo_rojo_motivo_y_accion",
+    "resumen_con_caudal_y_cobertura_canonicos",
+    "formatos_diario_y_semanal_sin_resultados"
+  ]
+}

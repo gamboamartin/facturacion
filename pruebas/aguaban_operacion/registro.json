@@ -3,6 +3,7 @@
     "configuracion_conserva_el_punto_inactivo_y_distingue_roles_activos",
     "ruta_bearer_lista_y_alcance",
     "lectura_idempotente_y_evidencias_multipart",
+    "reporte_tres_formatos_aplica_acl_y_distingue_amarillo_rojo_y_vacio",
     "concentrado_cierre_y_congelacion_de_lectura",
     "asociacion_valida_receptor_y_volumen",
     "borrador_nativo_impone_cantidad_y_revierte_receptor_ajeno",

@@ -48,6 +48,37 @@ final class _aguaban_reporte
         ];
     }
 
+    /** La vista y la descarga consumen la misma proyección y los mismos filtros. */
+    public function hoja(array $filtros): array
+    {
+        $parametros = _aguaban_hoja_reporte::filtros($filtros);
+        $puntos = $this->captura->puntos_hoja($parametros['q'], self::MAXIMO_PUNTOS, $parametros['offset']);
+        $columnas = _aguaban_hoja_reporte::columnas($parametros['formato'], $parametros['desde'], $parametros['hasta']);
+        $hoy = _aguaban_medicion::hoy()->format('Y-m-d');
+        $hastaCubierto = $parametros['desde'] <= $hoy ? min($parametros['hasta'], $hoy) : null;
+        $alturas = $hastaCubierto === null || $parametros['formato'] !== 'diario' ? [] :
+            $this->captura->alturas_hoja(array_column(array_filter($puntos['registros'],
+                static fn(array $punto): bool => $punto['tipo_punto'] === 'cisterna'), 'id'), $parametros['desde']);
+        $filas = [];
+        foreach ($puntos['registros'] as $punto) {
+            $concentrado = $this->datos_hoja($punto, $parametros, $hastaCubierto, $alturas);
+            $filas[] = _aguaban_hoja_reporte::fila($punto, $parametros, $columnas, $concentrado, $hoy);
+        }
+        return [...$parametros, 'columnas' => $columnas, 'filas' => $filas, 'siguiente' => $puntos['siguiente'],
+            'hasta_cubierto' => $hastaCubierto];
+    }
+
+    private function datos_hoja(array $punto, array $filtros, ?string $hastaCubierto, array $alturas): array
+    {
+        if ($hastaCubierto === null) {
+            return [];
+        }
+        if ($punto['tipo_punto'] === 'cisterna') {
+            return $filtros['formato'] === 'diario' ? ['alturas' => $alturas[$punto['id']] ?? []] : [];
+        }
+        return $this->cierre->concentrado((int)$punto['id'], $filtros['desde'], $hastaCubierto, $filtros['modo']);
+    }
+
     private function fila(array $punto, string $desde, string $hasta, string $modo): array
     {
         $datos = [

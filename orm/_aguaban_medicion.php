@@ -83,6 +83,31 @@ final class _aguaban_medicion
         };
     }
 
+    public function hoja_reporte(array $filtros): array
+    {
+        $this->acceso->exigir('reporte');
+        $hoja = (new _aguaban_reporte($this->link, $this->usuario))->hoja($filtros);
+        return $hoja + ['resumen' => _aguaban_resumen_reporte::resumir($hoja)];
+    }
+
+    public function hoja_reporte_completa(array $filtros): array
+    {
+        $maximoPuntos = 250;
+        $filtros['offset'] = 0;
+        $hoja = $this->hoja_reporte($filtros);
+        while ($hoja['siguiente'] !== null) {
+            if (count($hoja['filas']) >= $maximoPuntos) {
+                throw new InvalidArgumentException('El Excel admite hasta 250 puntos. Acota por ruta, cliente o medidor.');
+            }
+            $filtros['offset'] = $hoja['siguiente'];
+            $pagina = $this->hoja_reporte($filtros);
+            array_push($hoja['filas'], ...$pagina['filas']);
+            $hoja['siguiente'] = $pagina['siguiente'];
+        }
+        $hoja['resumen'] = _aguaban_resumen_reporte::resumir($hoja);
+        return $hoja;
+    }
+
     public function escribir(string $accion, int $id, array $datos, ?array $archivo = null): array
     {
         $this->acceso->exigir($accion);

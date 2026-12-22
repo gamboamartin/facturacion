@@ -185,6 +185,23 @@ def captura_borrador(sucursal):
                         'partidas': [{'com_producto_id': 1, 'cantidad': '333.000', 'valor_unitario': '25.00'}]}}
 
 
+def verificar_hojas_reportes(socket_mysql):
+    hojas = php('inspeccionar.php', socket_mysql, 'hojas_reportes_lecturas')
+    assert hojas['denegado']
+    dia = hojas['diario']['filas'][0]
+    assert dia['celdas']['aguaban_manana'] is None and dia['celdas']['aguaban_tarde'] == '110.000'
+    assert dia['celdas']['cliente_manana'] is None and dia['celdas']['consumo'] is None
+    assert 'revision' in {alerta['nivel'] for alerta in dia['alertas'].values()}
+    semana = hojas['semanal']
+    assert semana['offset'] == 0 and semana['filas'][0]['celdas']['cierre_2026-12-17'] == '110.000'
+    assert semana['resumen']['dias'][0]['consumo_m3'] == '10.000'
+    mes = next(fila['celdas'] for fila in hojas['mensual']['filas'] if fila['celdas']['codigo'] == 'QA-OP')
+    assert (mes['anterior'], mes['actual'], mes['consumo'], mes['precio']) == ('100.000', '110.000', '10.000', None)
+    descenso = hojas['descenso']['filas'][0]
+    assert descenso['celdas']['consumo'] is None
+    assert any(alerta['nivel'] == 'critico' and 'menor' in alerta['motivo'] for alerta in descenso['alertas'].values())
+
+
 def prueba(socket_mysql, privado):
     tokens = php('preparar.php', socket_mysql)
     operador = tokens['operador']
@@ -204,6 +221,8 @@ def prueba(socket_mysql, privado):
 
         archivos = evidencia(base, operador)
         casos.append('lectura_idempotente_y_evidencias_multipart')
+        verificar_hojas_reportes(socket_mysql)
+        casos.append('reporte_tres_formatos_aplica_acl_y_distingue_amarillo_rojo_y_vacio')
 
         fecha = '2026-12-17'
         concentrado = peticion(base + f'/puntos/901/concentrado?desde={fecha}&hasta={fecha}&modo=mensual', 200, operador)

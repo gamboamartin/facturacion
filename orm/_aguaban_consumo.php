@@ -122,6 +122,8 @@ final class _aguaban_consumo
             'diferencia_m3' => self::m3_opcional($diferencia),
             'lectura_inicial' => $control['inicial'],
             'lectura_final' => $control['final'],
+            'lectura_cliente_inicial' => $cliente['inicial'],
+            'lectura_cliente_final' => $cliente['final'],
             'segundos' => $control['segundos'],
             'caudal_lps' => self::caudal($control['volumen'], $control['segundos']),
             'litros' => $control['volumen'],

@@ -1,0 +1,8 @@
+{
+  "casos": [
+    "diario_conserva_cero_blancos_series_y_filtros",
+    "semanal_muestra_motivo_en_acciones_accesibles_y_desplaza_sin_desborde",
+    "mensual_pagina_y_exporta_solo_los_filtros",
+    "solo_permisos_vigentes_y_estados_vacio_o_error"
+  ]
+}

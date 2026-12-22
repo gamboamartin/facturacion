@@ -9,6 +9,7 @@ use gamboamartin\administrador\models\adm_seccion;
 use gamboamartin\facturacion\models\_aguaban_configuracion_medicion;
 use gamboamartin\facturacion\models\_aguaban_medicion;
 use gamboamartin\facturacion\models\_aguaban_ocr;
+use gamboamartin\facturacion\models\_aguaban_reporte_xlsx;
 use gamboamartin\facturacion\models\_aguaban_medicion_acceso;
 use gamboamartin\facturacion\models\_aguaban_ruta_acceso;
 use PDO;
@@ -100,11 +101,69 @@ final class controlador_aguaban_medicion extends controler
     public function reporte(bool $header = true, bool $ws = false): array
     {
         return $this->leer(function (): void {
-            $filtros = $this->filtros() + ['q' => _aguaban_medicion::texto($_GET['q'] ?? '', 100),
-                'offset' => _aguaban_medicion::offset($_GET), 'limite' => 25];
-            $this->medicion += $filtros;
-            $this->medicion['reporte'] = $this->servicio->consulta('reporte', 0, $filtros);
+            $filtros = $this->filtros_reporte();
+            $this->medicion += $filtros + ['fecha_hoy' => _aguaban_medicion::hoy()->format('Y-m-d')];
+            if (($_GET['xlsx'] ?? null) === '1') {
+                $this->descargar_reporte($filtros);
+                exit;
+            }
+            $this->medicion['hoja'] = $this->servicio->hoja_reporte($filtros);
         });
+    }
+
+    private function filtros_reporte(): array
+    {
+        $hoy = _aguaban_medicion::hoy();
+        $formato = $_GET['formato'] ?? match ($_GET['modo'] ?? null) {
+            'diario' => 'semanal',
+            'mensual' => 'mensual',
+            default => 'diario',
+        };
+        if (!in_array($formato, ['diario', 'semanal', 'mensual'], true)) {
+            throw new \InvalidArgumentException('Selecciona un formato de reporte válido.');
+        }
+        $inicio = match ($formato) {
+            'semanal' => $hoy->modify('monday this week'),
+            'mensual' => $hoy->modify('first day of this month'),
+            default => $hoy,
+        };
+        $desde = _aguaban_medicion::fecha($_GET['desde'] ?? $inicio->format('Y-m-d'));
+        $hasta = _aguaban_medicion::fecha($_GET['hasta'] ?? ($formato === 'diario' ? $desde : $hoy->format('Y-m-d')));
+        $q = _aguaban_medicion::texto($_GET['q'] ?? '', 100);
+        return ['formato' => $formato, 'desde' => $desde, 'hasta' => $hasta, 'q' => $q,
+            'offset' => _aguaban_medicion::offset($_GET)];
+    }
+
+    private function descargar_reporte(array $filtros): void
+    {
+        $hoja = $this->servicio->hoja_reporte_completa($filtros);
+        $ruta = tempnam(sys_get_temp_dir(), 'aguaban-xlsx-');
+        if ($ruta === false) {
+            throw new RuntimeException('No se pudo preparar el archivo Excel.', 503);
+        }
+        try {
+            _aguaban_reporte_xlsx::guardar($hoja, $ruta);
+            if (headers_sent()) {
+                throw new RuntimeException('No se pudo descargar el archivo Excel.', 503);
+            }
+            $archivo = fopen($ruta, 'rb');
+            if ($archivo === false) {
+                throw new RuntimeException('No se pudo descargar el archivo Excel.', 503);
+            }
+            try {
+                $nombre = 'aguaban-'.$hoja['formato'].'-'.$hoja['desde'].'-'.$hoja['hasta'].'.xlsx';
+                header('Content-Type: application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');
+                header('Content-Disposition: attachment; filename="'.$nombre.'"');
+                header('Content-Length: '.filesize($ruta));
+                header('Cache-Control: private, no-store');
+                header('X-Content-Type-Options: nosniff');
+                fpassthru($archivo);
+            } finally {
+                fclose($archivo);
+            }
+        } finally {
+            unlink($ruta);
+        }
     }
 
     private function leer(callable $accion): array
@@ -140,9 +199,25 @@ final class controlador_aguaban_medicion extends controler
                 ->enlace('aguaban_punto_medicion', 'modifica', $puntoId),
             'ocr' => _aguaban_ocr::opciones(),
         ];
+        $this->preseleccionar_fecha_captura($filtros);
         $this->cargar_concentrado($puntoId, $filtros);
         $this->cargar_evidencias();
         $this->cargar_envio();
+    }
+
+    private function preseleccionar_fecha_captura(array $filtros): void
+    {
+        if (!isset($_GET['fecha_captura']) || isset($this->medicion['entrada'])) {
+            return;
+        }
+        $fecha = _aguaban_medicion::fecha($_GET['fecha_captura']);
+        if ($fecha >= $filtros['desde'] && $fecha <= $filtros['hasta']) {
+            $this->medicion['entrada'] = ['fecha_programada' => $fecha, 'fecha_lectura_campo' => ''];
+            $turno = $_GET['turno_captura'] ?? null;
+            if (in_array($turno, ['manana', 'tarde'], true)) {
+                $this->medicion['entrada']['turno'] = $turno;
+            }
+        }
     }
 
     private function cargar_concentrado(int $puntoId, array $filtros): void

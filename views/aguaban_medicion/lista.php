@@ -15,7 +15,7 @@ $am_tipos = ['toma' => 'Toma', 'pozo' => 'Pozo', 'cisterna' => 'Cisterna'];
             <p class="am-hero-texto">Abre un punto para capturar lecturas, consultar evidencias y preparar su cierre.</p>
         </div>
         <?php if ($am_permite('reporte')): ?>
-            <a class="am-boton am-secundario" href="<?= $am_e($am_url('reporte')) ?>">Concentrado de puntos</a>
+            <a class="am-boton am-secundario" href="<?= $am_e($am_url('reporte')) ?>">Reportes de lecturas</a>
         <?php endif; ?>
     </header>
 

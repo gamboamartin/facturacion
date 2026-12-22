@@ -53,6 +53,64 @@ final class _aguaban_captura
         return $this->pagina($sql, $parametros, $limite, $offset);
     }
 
+    /** Catálogo acotado por los mismos permisos y rutas que el concentrado. */
+    public function puntos_hoja(string $q, int $limite, int $offset): array
+    {
+        $this->acceso->exigir('lista');
+        $this->acceso->exigir('reporte');
+        [$alcance, $parametros] = $this->acceso->alcance('p');
+        [$busqueda, $filtros] = self::filtro_hoja($q);
+        $sql = "SELECT p.id,p.codigo,p.descripcion,p.tipo_punto,c.razon_social AS cliente,
+            r.descripcion AS ruta,
+            (SELECT m.numero_serie FROM aguaban_medidor m WHERE m.aguaban_punto_medicion_id=p.id
+                AND m.status='activo' AND LOWER(TRIM(m.propietario))='aguaban' ORDER BY m.id LIMIT 1) AS serie
+            FROM aguaban_punto_medicion p
+            LEFT JOIN com_cliente c ON c.id=p.com_cliente_id
+            LEFT JOIN aguaban_ruta r ON r.id=p.aguaban_ruta_id
+            WHERE p.status='activo' AND ($alcance)$busqueda ORDER BY p.codigo,p.id";
+        return $this->pagina($sql, [...$parametros, ...$filtros], $limite, $offset);
+    }
+
+    /** Lee los turnos de cisternas de una página, sin interpretar alturas como consumos. */
+    public function alturas_hoja(array $ids, string $fecha): array
+    {
+        $this->acceso->exigir('lista');
+        $this->acceso->exigir('reporte');
+        if ($ids === []) {
+            return [];
+        }
+
+        [$alcance, $parametros] = $this->acceso->alcance('p');
+        $marcas = implode(',', array_fill(0, count($ids), '?'));
+        $sql = "SELECT p.id AS punto_id,l.turno,l.lectura_actual,l.status_proceso
+            FROM aguaban_lectura l JOIN aguaban_punto_medicion p ON p.id=l.aguaban_punto_medicion_id
+            WHERE p.tipo_punto='cisterna' AND ($alcance) AND p.id IN ($marcas)
+            AND (l.fecha_programada=? OR (l.fecha_programada IS NULL AND DATE(l.fecha_lectura_campo)=?))
+            AND l.status='activo' AND l.status_proceso<>'rechazada' AND l.turno IN ('manana','tarde')
+            ORDER BY l.id";
+        $filas = $this->sql($sql, [...$parametros, ...$ids, $fecha, $fecha])->fetchAll(PDO::FETCH_ASSOC);
+        $alturas = [];
+        foreach ($filas as $fila) {
+            $alturas[$fila['punto_id']][$fila['turno']][] = $fila;
+        }
+        return $alturas;
+    }
+
+    private static function filtro_hoja(string $q): array
+    {
+        if ($q === '') {
+            return ['', []];
+        }
+
+        $texto = '%' . strtr($q, ['!' => '!!', '%' => '!%', '_' => '!_']) . '%';
+        $filtro = " AND (p.codigo LIKE ? ESCAPE '!' OR p.descripcion LIKE ? ESCAPE '!'
+            OR c.razon_social LIKE ? ESCAPE '!' OR r.descripcion LIKE ? ESCAPE '!' OR r.codigo LIKE ? ESCAPE '!'
+            OR p.tipo_punto LIKE ? ESCAPE '!'
+            OR EXISTS (SELECT 1 FROM aguaban_medidor m WHERE m.aguaban_punto_medicion_id=p.id
+                AND m.numero_serie LIKE ? ESCAPE '!'))";
+        return [$filtro, array_fill(0, 7, $texto)];
+    }
+
     public function punto(int $id): array
     {
         $punto = $this->acceso->punto($id, 'lista');

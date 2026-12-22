@@ -1179,7 +1179,7 @@
       "ejecutor": "ejecutar_phpunit.py",
       "comprobaciones_esperadas": 4,
       "fuentes": {
-        "orm/_aguaban_consumo.php": "b0321908bf0ed622485306fd240255a9e5e2b3b2bad40944c40d846863096c44",
+        "orm/_aguaban_consumo.php": "708a4375d449d664e5f116a7eebaf58cef0eecf8ea1b086b76003dec81085f22",
         "controllers/_aguaban_medicion_http.php": "f411a4c2e55fe2825ba4e3263b3ad57185e2635a06866a1813fcc511b0abb545"
       },
       "limites": "Cortes de los ejemplos de Aguabán con acumulados sintéticos y despacho HTTP sin base real.",
@@ -1189,6 +1189,41 @@
         "testConcentradoConservaCorteBaseYCoberturaParcial",
         "testContratoSeparaConsultaCapturaYDescarga",
         "testOperacionDeEscrituraRechazaGet"
+      ]
+    },
+    {
+      "id": "aguaban_reportes_lecturas",
+      "ejecutor": "ejecutar_phpunit.py",
+      "comprobaciones_esperadas": 7,
+      "fuentes": {
+        "orm/_aguaban_hoja_reporte.php": "389a4cc0d2ccb51589510838f884ce98d285ed6afb7c8f03cf957a9b7afe6403",
+        "orm/_aguaban_consumo.php": "708a4375d449d664e5f116a7eebaf58cef0eecf8ea1b086b76003dec81085f22"
+      },
+      "limites": "Cortes de los tres reportes, severidad, blancos y cero real, alturas y validaciones.",
+      "clase_phpunit": "aguaban_reportes/InformeAguabanTest.php",
+      "casos": [
+        "testReporteDiarioUsaControlYMarcaDiferenciaDeContraste",
+        "testSemanalDejaConsumoEnBlancoSiFaltaConciliarUnCorte",
+        "testCapturaRecomiendaLaFechaYElTurnoDelCorteFaltante",
+        "testMensualRespetaLaVesperaYElCeroSinAsignarUnaTarifa",
+        "testFuturoPermaneceEnBlancoYHoyNoAnticipaUnaAlertaPorAusencia",
+        "testCisternaDistingueAlturaCeroYCapturaAmbigua",
+        "testFiltrosValidanCalendarioYFormatoConLosMismosLimites"
+      ]
+    },
+    {
+      "id": "aguaban_reportes_resumen",
+      "ejecutor": "ejecutar_phpunit.py",
+      "comprobaciones_esperadas": 3,
+      "fuentes": {
+        "orm/_aguaban_resumen_reporte.php": "65c949feb5e35a474aa48b5de3fa88ea597c7cfef5a18e1e889d211a47a6345d"
+      },
+      "limites": "Suma, cobertura y caudal equivalente a 24 horas, sin convertir cortes ausentes en consumos medidos.",
+      "clase_phpunit": "aguaban_reportes/ResumenReporteAguabanTest.php",
+      "casos": [
+        "testResumenSumaCortesExistentesYConservaCobertura",
+        "testResumenDistingueAusenciaDeCeroYExcluyeFechasFuturas",
+        "testResumenAcumulaVolumenMedidoDeUnPuntoConIntervalosPendientes"
       ]
     },
     {
@@ -2794,8 +2829,17 @@
       "ejecutor": "pruebas/aguaban_operacion/ejecutar.py",
       "registro": "pruebas/aguaban_operacion/registro.json",
       "obligatoria": true,
-      "casos": 11,
-      "limites": "Bearer, alcance por ruta, cargas reales, OCR por socket con motor ficticio, configuración de equipos por rol, cierres y expediente RF-04 con PHP y MySQL aislados."
+      "casos": 12,
+      "limites": "Bearer, alcance por ruta, cargas reales, OCR por socket con motor ficticio, configuración de equipos por rol, reportes y cierres con expediente RF-04 con PHP y MySQL aislados."
+    },
+    {
+      "id": "aguaban_reporte_xlsx",
+      "tipo": "xlsx_aislado",
+      "ejecutor": "pruebas/aguaban_reporte_xlsx/ejecutar.py",
+      "registro": "pruebas/aguaban_reporte_xlsx/registro.json",
+      "obligatoria": true,
+      "casos": 6,
+      "limites": "Genera y reabre XLSX real con datos ficticios, colores, formatos y protección ante fórmulas."
     },
     {
       "id": "aguaban_ocr_socket",
