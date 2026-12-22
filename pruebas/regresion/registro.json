@@ -2687,6 +2687,14 @@
       "limites": "Descarte, baja lógica, folio ocupado, reintento y exclusión de intento fiscal previo."
     },
     {
+      "id": "aguaban_punto_migracion",
+      "tipo": "integracion_mysql_efimero",
+      "registro": "pruebas/aguaban_punto_migracion/registro.json",
+      "ejecutor": "pruebas/aguaban_punto_migracion/ejecutar.py",
+      "obligatoria_antes_commit": true,
+      "casos": 13
+    },
+    {
       "id": "telegram_api",
       "tipo": "http_mysql_aislados",
       "ejecutor": "pruebas/telegram_api/ejecutar.py",

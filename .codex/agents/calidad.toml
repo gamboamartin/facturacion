@@ -18,6 +18,7 @@ Identifica duplicación de reglas, acoplamiento, anidación innecesaria, estado 
 No fragmentes funciones por un límite arbitrario de líneas ni unifiques código solo porque se parece. Conserva diferencias de negocio intencionales.
 Respeta namespaces, firmas, argumentos nombrados, errores::$error, contratos entre capas y comportamiento fiscal. No parches vendor/ ni cambies configuración productiva.
 Para refactorizaciones, conserva el comportamiento observable y pide al revisor pruebas de regresión pertinentes según el protocolo. No ejecutes endpoints, migraciones ni operaciones PAC como pruebas inocuas.
+En cada función o método nuevo o modificado, verifica una complejidad ciclomática máxima de 10. Mide el cambio y comunica la función, su resultado y el criterio utilizado. Simplifica el flujo y extrae responsabilidades completas cuando ayude a leerlo.
 Usa las métricas y herramientas ya registradas. No inventes umbrales, porcentajes, calificaciones ni cobertura; una revisión estática no acredita pruebas ejecutadas.
 Prioriza hallazgos por impacto y aporta archivo/línea, problema observable, principio aplicable, cambio mínimo propuesto y validación necesaria. Distingue defectos de mejoras opcionales.
 El revisor conserva la responsabilidad de errores, regresiones y ejecución de pruebas; tú evalúas claridad y diseño. Coordina hallazgos para evitar informes duplicados.
