@@ -1,6 +1,6 @@
 # Instalación del CRUD de rutas Aguaban
 
-El catálogo utiliza `aguaban_ruta` con los once campos, los tipos BIGINT con signo, los índices y la relación `adm_usuario_id → adm_usuario.id` solicitados. No requiere campos de los catálogos genéricos como `codigo_bis` o `descripcion_select`. La migración no inserta rutas ni asigna operadores; las columnas de auditoría de las rutas las gestiona el CRUD.
+Una instalación nueva crea `aguaban_ruta` con once campos, los tipos BIGINT con signo, los índices y la relación `adm_usuario_id → adm_usuario.id` solicitados. No requiere campos de los catálogos genéricos como `codigo_bis` o `descripcion_select`. La migración no inserta rutas ni asigna operadores; las columnas de auditoría de las rutas las gestiona el CRUD.
 
 ## Preparar desarrollo
 
@@ -13,9 +13,27 @@ php tools/migrations/aguaban_ruta.php --database=facturacion --development --app
 
 El primer comando es un plan de solo lectura. El segundo exige expresamente la base `facturacion` y un host local; el instalador no aplica en los servidores de producción. No cargar estos archivos desde una vista, un modelo ni el arranque de la aplicación. El helper independiente `AguabanRutaMigracion::preparar(PDO $pdo, bool $aplicar = false)` permite verificar la migración en el motor efímero del laboratorio sin configuración privada.
 
-El plan comprueba la compatibilidad de `adm_usuario.id`, la identidad administrativa, el namespace y las plantillas del catálogo antes de crear tablas. Si `aguaban_ruta` ya existe, valida columnas, nulabilidad, defaults, collation, autoincremento, fecha de actualización, índices y FK. Una incompatibilidad bloquea el instalador con un error; no se altera, vacía ni elimina la tabla existente. Requiere InnoDB para la relación y para los catálogos de permisos.
+El plan comprueba la compatibilidad de `adm_usuario.id`, la identidad administrativa, el namespace y las plantillas del catálogo antes de crear tablas. Si `aguaban_ruta` ya existe, valida columnas, nulabilidad, defaults, collation, autoincremento, fecha de actualización, índices y FK. Una definición diferente de las tres variantes admitidas bloquea el instalador antes de aplicar cambios. Requiere InnoDB para la relación y para los catálogos de permisos.
 
 La aplicación adquiere un bloqueo específico de la base. MySQL confirma DDL implícitamente, por lo que la tabla se crea fuera de la transacción del catálogo después de todas las comprobaciones previas. Menú, sección, pertenencia al sistema, acciones y permisos se insertan juntos en una transacción. Si falla esa fase se revierten sus inserciones; puede reintentarse conservando la tabla vacía creada. La migración no modifica filas de rutas ni catálogos ajenos.
+
+## Adaptación del esquema heredado
+
+El plan indica `adaptar_legado: true` cuando la tabla conserva la definición original de Aguabán con `dp_colonia_postal_id` obligatorio y sin `sector`. El instalador valida también el índice y la clave foránea de la colonia. Si el catálogo ya contiene `sector` y la colonia es opcional, el plan devuelve `false`, igual que para una tabla nueva.
+
+La adaptación realiza un único `ALTER TABLE`. Añade `sector VARCHAR(100)` opcional después de la descripción y permite `NULL` en `dp_colonia_postal_id`. Las rutas anteriores conservan su colonia, operador, auditoría y puntos asociados. Las nuevas pueden registrarse con un sector sin asignarles una colonia ficticia. Los permisos existentes se conservan.
+
+Para una instalación de pruebas, confirma el destino y respalda el esquema, las rutas y sus vínculos. Con la aplicación en mantenimiento y una conexión PDO exclusiva al ambiente autorizado, carga `tools/migrations/_aguaban_ruta.php` desde una operación CLI controlada. El instalador de desarrollo conserva su restricción a la base local.
+
+1. Ejecuta `AguabanRutaMigracion::preparar($pdo)` y comprueba que `adaptar_legado` sea verdadero y `crear_tabla`, `crear_menu` y `crear_seccion` sean falsos. Revisa las acciones existentes.
+2. Ejecuta `AguabanRutaMigracion::preparar($pdo, true)`. El DDL se confirma de forma independiente de la transacción de permisos.
+3. Repite el plan y verifica que `adaptar_legado` sea falso. Compara los vínculos y el catálogo de permisos con el respaldo. Prueba alta, edición y filtro por sector con datos ficticios.
+
+### Reversión
+
+Solo si se partió del esquema heredado, con la aplicación en mantenimiento y la copia de seguridad verificada, ejecuta `AguabanRutaMigracion::revertirAdaptacion($pdo)` con una conexión exclusiva. Esta operación requiere permiso `LOCK TABLES`, bloquea la tabla y comprueba que todos los sectores sean nulos y todas las rutas tengan colonia. Si existen datos que se perderían, detiene la reversión. En ese caso, conserva el esquema adaptado hasta conciliar los datos. La reversión elimina `sector`, restaura la obligatoriedad de la colonia y conserva los vínculos. El plan vuelve a indicar `adaptar_legado: true`.
+
+La suite `python3 pruebas/aguaban_ruta/ejecutar.py` incluye los tres casos del esquema heredado en el laboratorio aislado. Verifica el plan sin escritura, la idempotencia, la conservación de las relaciones, el CRUD, el filtro por sector y la reversión sin pérdida de datos.
 
 ## Menú y permisos
 

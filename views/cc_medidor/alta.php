@@ -1,4 +1,4 @@
-<?php /** @var  \gamboamartin\facturacion\controllers\controlador_cc_tipo_medidor $controlador controlador en ejecucion */ ?>
+<?php /** @var  \gamboamartin\facturacion\controllers\controlador_cc_medidor $controlador controlador en ejecucion */ ?>
 <?php use config\views; ?>
 
 <main class="main section-color-primary">

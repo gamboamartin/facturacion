@@ -58,6 +58,10 @@ function fixture_rutas(PDO $pdo): void
             'password'=>'NO-LOGIN-FICTICIO','email'=>'qa'.$id.'@example.invalid',
             'nombre'=>'PERSONA FICTICIA '.$id,'ap'=>'QA','am'=>null,'status'=>$values[2]]);
     }
+    foreach (['dp_pais', 'dp_estado', 'dp_municipio', 'dp_cp', 'dp_colonia'] as $catalogo) {
+        $insert($catalogo, ['id' => 23]);
+    }
+    $insert('dp_colonia_postal', ['id' => 10]);
     $insert('adm_menu', ['id'=>3,'codigo'=>'facturacion','descripcion'=>'Facturacion']);
     $insert('adm_namespace', ['id'=>5,'codigo'=>'facturacion','descripcion'=>'gamboa.martin/facturacion','name'=>'gamboamartin\\facturacion']);
     $insert('adm_seccion', ['id'=>17,'codigo'=>'fc_factura','descripcion'=>'fc_factura','adm_namespace_id'=>5,'adm_menu_id'=>3]);
@@ -69,4 +73,20 @@ function fixture_rutas(PDO $pdo): void
     $pdo->exec("INSERT INTO adm_accion_grupo (id,adm_accion_id,adm_grupo_id,status,usuario_alta_id,usuario_update_id,codigo,codigo_bis,descripcion,descripcion_select)
         VALUES (101,67,11,'activo',23,23,'base.sistema','base.sistema','QA base','QA base')");
     $_SESSION = ['usuario_id'=>23,'grupo_id'=>7]; $_GET = []; $_POST = [];
+}
+
+/** Reproduce la forma heredada, con un punto y una colonia asociados a la misma ruta. */
+function fixture_ruta_legada(PDO $pdo): void
+{
+    $pdo->exec('DROP TABLE aguaban_ruta');
+    $pdo->exec(AguabanRutaMigracion::SQL);
+    $pdo->exec("ALTER TABLE aguaban_ruta DROP COLUMN sector,
+        ADD COLUMN dp_colonia_postal_id BIGINT NOT NULL COMMENT 'Relación a Colonia y Código Postal (SEPOMEX)' AFTER descripcion,
+        ADD KEY idx_aguaban_ruta_dp_colonia_postal (dp_colonia_postal_id),
+        ADD CONSTRAINT fk_aguaban_ruta_dp_colonia_postal FOREIGN KEY (dp_colonia_postal_id) REFERENCES dp_colonia_postal (id)");
+    $pdo->exec("INSERT INTO aguaban_ruta (id, codigo, descripcion, dp_colonia_postal_id, adm_usuario_id)
+        VALUES (1, 'LEGADA', 'Ruta anterior', 10, 23)");
+    $pdo->exec('CREATE TABLE aguaban_punto_medicion (id BIGINT PRIMARY KEY, aguaban_ruta_id BIGINT,
+        CONSTRAINT fk_aguaban_punto_ruta FOREIGN KEY (aguaban_ruta_id) REFERENCES aguaban_ruta (id)) ENGINE=InnoDB');
+    $pdo->exec('INSERT INTO aguaban_punto_medicion VALUES (1, 1)');
 }

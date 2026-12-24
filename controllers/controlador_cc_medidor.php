@@ -53,10 +53,17 @@ class controlador_cc_medidor extends system{
         $link = "index.php?seccion=cc_medidor&accion=alta_bd&registro_id={$this->registro_id}&session_id={$_GET['session_id']}";
         $this->url_submit = $link;
         $parent_alta = parent::alta($header, $ws);
+        if (errores::$error) {
+            return $parent_alta;
+        }
+        return $this->selector_tipo($parent_alta, -1, $header, $ws);
+    }
 
+    private function selector_tipo(array|string|stdClass $resultado, int $tipo, bool $header, bool $ws): array|string|stdClass
+    {
         $modelo_cc_tipo_medidor = new cc_tipo_medidor(link: $this->link);
 
-        $input_select_tipo_medidor = $this->html->select_catalogo(cols: 12, con_registros: true, id_selected: -1,
+        $input_select_tipo_medidor = $this->html->select_catalogo(cols: 12, con_registros: true, id_selected: $tipo,
             modelo: $modelo_cc_tipo_medidor, columns_ds: ['cc_tipo_medidor_descripcion'],
             label: 'Tipo Medidor', name: 'cc_tipo_medidor_id', required: true
         );
@@ -70,7 +77,7 @@ class controlador_cc_medidor extends system{
 
         $this->inputs->input_select_tipo_medidor = $input_select_tipo_medidor;
 
-        return $parent_alta;
+        return $resultado;
     }
 
     public function modifica(bool $header, bool $ws = false, array $keys_selects = array()): array|stdClass
@@ -78,7 +85,11 @@ class controlador_cc_medidor extends system{
         $this->modelo->registro_id = $this->registro_id;
         $link = "index.php?seccion=cc_medidor&accion=modifica_bd&registro_id={$this->registro_id}&session_id={$_GET['session_id']}";
         $this->url_submit = $link;
-        return parent::modifica($header, $ws, $keys_selects);
+        $resultado = parent::modifica($header, $ws);
+        if (errores::$error) {
+            return $resultado;
+        }
+        return $this->selector_tipo($resultado, (int)$this->row_upd->cc_tipo_medidor_id, $header, $ws);
     }
 
 

@@ -1,0 +1,19 @@
+{
+  "id": "cc_medidor_integral",
+  "tipo": "integracion_bd_efimera_sin_red",
+  "estado_esperado": "PASS_CC_MEDIDOR",
+  "casos": [
+    "plan_legado_sin_escrituras",
+    "renombrado_conserva_filas_indice_y_fk",
+    "reaplicacion_sin_cambios",
+    "alta_nativa_con_tipo",
+    "lista_filtro_y_detalle_con_tipo",
+    "cambio_de_tipo_y_descripcion",
+    "baja_y_reactivacion",
+    "fk_restrictiva_y_eliminacion",
+    "reversion_y_reaplicacion_sin_perdida",
+    "ambiguedad_rechazada",
+    "sin_fk_rechazado",
+    "paquete_canonico_sin_cambios"
+  ]
+}

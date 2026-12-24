@@ -67,6 +67,45 @@ try {
     caso_ruta('modelo_independiente_sin_crud_heredado_inseguro',function(){exigir_ruta(!is_subclass_of(aguaban_ruta::class,\base\orm\modelo::class),'sin_herencia_crud');exigir_ruta(!method_exists(aguaban_ruta::class,'modifica_bd_base'),'sin_metodo_final_legacy');});
     caso_ruta('editar_no_permite_cambiar_status_con_permiso_revocado',function()use($pdo,$admin){$r=$admin->crear_ruta(entrada_ruta('RUTA-STATUS-ACL'));$id=(int)$r['id'];$a=accion_ruta($pdo,'status');$pdo->exec("UPDATE adm_accion_grupo SET status='inactivo' WHERE adm_accion_id=$a AND adm_grupo_id=7");try{$antes=$admin->obtener_ruta($id);rechazo_ruta(fn()=>$admin->actualizar_ruta($id,entrada_ruta('RUTA-STATUS-ACL',['status'=>'inactivo'])),RuntimeException::class,403);exigir_ruta($admin->obtener_ruta($id)===$antes,'estado_auditoria_hash_sin_cambios');$r=$admin->actualizar_ruta($id,entrada_ruta('RUTA-STATUS-ACL',['descripcion'=>'Edición permitida sin cambio de estado']));exigir_ruta($r['status']==='activo'&&$r['descripcion']==='Edición permitida sin cambio de estado','otros_campos_permitidos');}finally{$pdo->exec("UPDATE adm_accion_grupo SET status='activo' WHERE adm_accion_id=$a AND adm_grupo_id=7");}});
     require __DIR__.'/probar_controlador.php';
+    fixture_ruta_legada($pdo);
+    caso_ruta('adaptacion_legado_conserva_vinculos_y_acl', function() use ($pdo) {
+        $antes = tablas_ruta($pdo);
+        $ddl = $pdo->query('SHOW CREATE TABLE aguaban_ruta')->fetch(PDO::FETCH_NUM)[1];
+        $plan = AguabanRutaMigracion::preparar($pdo);
+        exigir_ruta($plan['adaptar_legado'] && !$plan['crear_tabla'], 'plan_heredado');
+        exigir_ruta($antes === tablas_ruta($pdo) && $ddl === $pdo->query('SHOW CREATE TABLE aguaban_ruta')->fetch(PDO::FETCH_NUM)[1], 'plan_sin_ddl');
+        AguabanRutaMigracion::preparar($pdo, true);
+        $esperado = $antes;
+        $esperado['aguaban_ruta'][0] = array_slice($antes['aguaban_ruta'][0], 0, 3) + ['sector' => null] + array_slice($antes['aguaban_ruta'][0], 3);
+        exigir_ruta($esperado === tablas_ruta($pdo), 'relaciones_datos_acl_preservados');
+        exigir_ruta(!AguabanRutaMigracion::preparar($pdo, true)['adaptar_legado'], 'idempotencia_legado');
+        rechazo_ruta(fn() => $pdo->exec('DELETE FROM dp_colonia_postal WHERE id=10'), PDOException::class);
+        rechazo_ruta(fn() => $pdo->exec('DELETE FROM aguaban_ruta WHERE id=1'), PDOException::class);
+    });
+    caso_ruta('reversion_legado_solo_sin_perdida_de_datos', function() use ($pdo, $admin) {
+        $antes = tablas_ruta($pdo);
+        AguabanRutaMigracion::revertirAdaptacion($pdo);
+        exigir_ruta(AguabanRutaMigracion::preparar($pdo)['adaptar_legado'], 'reversion_efectiva');
+        AguabanRutaMigracion::preparar($pdo, true);
+        exigir_ruta($antes === tablas_ruta($pdo), 'reversion_preserva_vinculos');
+        $admin->actualizar_ruta(1, entrada_ruta('LEGADA', ['sector' => 'Norte']));
+        rechazo_ruta(fn() => AguabanRutaMigracion::revertirAdaptacion($pdo), RuntimeException::class);
+        exigir_ruta($admin->obtener_ruta(1)['sector'] === 'Norte', 'sector_preservado');
+    });
+    caso_ruta('crud_y_filtro_sector_en_esquema_adaptado', function() use ($pdo, $admin) {
+        $r = $admin->crear_ruta(entrada_ruta('NUEVA', ['sector' => 'Sur']));
+        exigir_ruta($r['dp_colonia_postal_id'] === null, 'colonia_opcional');
+        $id = (int)$r['id'];
+        $admin->actualizar_ruta($id, entrada_ruta('NUEVA', ['sector' => 'Norte']));
+        exigir_ruta($admin->listar_rutas(['sector' => 'Norte'])['total'] === 2, 'filtro_sector');
+        exigir_ruta((int)$admin->obtener_ruta(1)['dp_colonia_postal_id'] === 10, 'colonia_original');
+        $admin->actualizar_ruta(1, entrada_ruta('LEGADA'));
+        $admin->actualizar_ruta($id, entrada_ruta('NUEVA'));
+        rechazo_ruta(fn() => AguabanRutaMigracion::revertirAdaptacion($pdo), RuntimeException::class);
+        exigir_ruta($admin->obtener_ruta($id)['dp_colonia_postal_id'] === null, 'sin_colonia_inventada');
+        $admin->eliminar_ruta($id);
+        rechazo_ruta(fn() => $admin->eliminar_ruta(1), RuntimeException::class, 409);
+    });
     $codigo=0;
 } catch(Throwable $e) { $fallo=['tipo'=>get_class($e),'mensaje'=>$e->getMessage()]; }
 finally {

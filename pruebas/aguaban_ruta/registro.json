@@ -48,7 +48,10 @@
     "url_y_paginacion_conservan_filtros_sin_inyectar_destino",
     "modifica_id_invalido_muestra_error_sin_fatal_en_vista",
     "error_estado_revocado_preserva_captura_y_muestra_estado_real",
-    "navegacion_real_sidebar_y_menu_superior_sin_avisos"
+    "navegacion_real_sidebar_y_menu_superior_sin_avisos",
+    "adaptacion_legado_conserva_vinculos_y_acl",
+    "reversion_legado_solo_sin_perdida_de_datos",
+    "crud_y_filtro_sector_en_esquema_adaptado"
   ],
   "fuentes": [
     "orm/aguaban_ruta.php",

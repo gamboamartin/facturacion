@@ -2543,7 +2543,15 @@
       "registro": "pruebas/aguaban_ruta/registro.json",
       "ejecutor": "pruebas/aguaban_ruta/ejecutar.py",
       "obligatoria_antes_commit": true,
-      "casos": 46
+      "casos": 49
+    },
+    {
+      "id": "cc_medidor_integral",
+      "tipo": "integracion_bd_efimera_sin_red",
+      "registro": "pruebas/cc_medidor/registro.json",
+      "ejecutor": "pruebas/cc_medidor/ejecutar.py",
+      "obligatoria_antes_commit": true,
+      "casos": 12
     },
     {
       "id": "menus_permisos",
