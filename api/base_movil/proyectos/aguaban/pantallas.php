@@ -2,6 +2,7 @@
 namespace base_movil\v1\proyectos\aguaban;
 
 use base_movil\v1\src\proyecto;
+use gamboamartin\facturacion\models\aguaban_punto_medicion;
 
 /**
  * Proyecto `aguaban`. Se activa en el servidor de Aguaban con
@@ -26,6 +27,7 @@ class pantallas extends proyecto
             'captura_lectura' => 'pantalla_captura_lectura',
             'captura_cisterna_pozo' => 'pantalla_captura_cisterna_pozo',
             'sincronizacion' => 'pantalla_sincronizacion',
+            'puntos_medicion' => 'pantalla_puntos_medicion',
         );
     }
 
@@ -458,14 +460,17 @@ class pantallas extends proyecto
                             'labelStyle' => $estilo_menu_texto,
                             'iconStyle' => $estilo_menu_icono,
                             'children' => array(
-                                array(
-                                    'id' => 'menu-home-puntos-medicion',
-                                    'label' => 'Puntos de medición',
-                                    'icon' => 'location-outline',
-                                    'labelStyle' => $estilo_menu_texto,
-                                    'iconStyle' => $estilo_menu_icono,
-                                    'disabled' => true,
+                            array(
+                                'id' => 'menu-home-puntos-medicion',
+                                'label' => 'Puntos de medición',
+                                'icon' => 'location-outline',
+                                'labelStyle' => $estilo_menu_texto,
+                                'iconStyle' => $estilo_menu_icono,
+                                'action' => array(
+                                    'type' => 'NAVIGATE',
+                                    'screenId' => 'puntos_medicion',
                                 ),
+                            ),
                                 array(
                                     'id' => 'menu-home-medidores',
                                     'label' => 'Medidores',
@@ -1071,6 +1076,143 @@ class pantallas extends proyecto
                     ),
                 ),
             ),
+        );
+    }
+
+    protected function pantalla_puntos_medicion(): array
+    {
+        if ($this->link === null) {
+            return array(
+                'error' => 'No hay conexión disponible para consultar puntos de medición'
+            );
+        }
+
+        $modelo = new aguaban_punto_medicion($this->link);
+        $puntos = $modelo->puntos_consulta_movil();
+
+        $componentes = array(
+            $this->boton_regresar_home('btn-regresar-home-puntos'),
+            array(
+                'type' => 'Text',
+                'id' => 'txt-puntos-titulo',
+                'content' => 'Puntos de medición',
+                'style' => array(
+                    'fontSize' => 24,
+                    'fontWeight' => '700',
+                    'color' => '#082D61',
+                    'marginBottom' => 6,
+                    'dark' => array('color' => '#F4F7FA'),
+                ),
+            ),
+            array(
+                'type' => 'Text',
+                'id' => 'txt-puntos-total',
+                'content' => 'Puntos disponibles: ' . count($puntos),
+                'style' => array(
+                    'fontSize' => 14,
+                    'color' => '#64748B',
+                    'marginBottom' => 16,
+                    'dark' => array('color' => '#A2B2BB'),
+                ),
+            ),
+        );
+
+        if ($puntos === array()) {
+            $componentes[] = array(
+                'type' => 'Text',
+                'id' => 'txt-puntos-vacio',
+                'content' => 'No hay puntos de medición disponibles.',
+                'style' => array(
+                    'fontSize' => 15,
+                    'color' => '#64748B',
+                    'dark' => array('color' => '#A2B2BB'),
+                ),
+            );
+        }
+
+        foreach ($puntos as $punto) {
+            $componentes[] = $this->tarjeta_punto_medicion($punto);
+        }
+
+        return array(
+            'screenId' => 'puntos_medicion',
+            'title' => 'Puntos de medición',
+            'ttl' => 0,
+            'components' => $componentes,
+        );
+    }
+
+    private function tarjeta_punto_medicion(array $punto): array
+    {
+        $id = 'punto-' . $punto['id'];
+
+        $estilo_texto = array(
+            'fontSize' => 14,
+            'color' => '#475569',
+            'dark' => array('color' => '#CBD5E1'),
+        );
+
+        $campos = array(
+            'tipo' => 'Tipo: ' . ucfirst($punto['tipo_punto']),
+            'estado' => 'Servicio: ' . ucfirst($punto['status_servicio']),
+            'direccion' => 'Dirección: ' .
+                (trim((string) $punto['direccion_servicio']) ?: 'No registrada'),
+            'referencia' => 'Referencia: ' .
+                (trim((string) $punto['referencia_ubicacion']) ?: 'No registrada'),
+        );
+
+        $hijos = array(
+            array(
+                'type' => 'Text',
+                'id' => $id . '-codigo',
+                'content' => (string) $punto['codigo'],
+                'style' => array(
+                    'fontSize' => 18,
+                    'fontWeight' => '700',
+                    'color' => '#087CCA',
+                    'dark' => array('color' => '#5AAEC8'),
+                ),
+            ),
+            array(
+                'type' => 'Text',
+                'id' => $id . '-descripcion',
+                'content' => (string) $punto['descripcion'],
+                'style' => array(
+                    'fontSize' => 16,
+                    'fontWeight' => '600',
+                    'color' => '#082D61',
+                    'marginBottom' => 6,
+                    'dark' => array('color' => '#F4F7FA'),
+                ),
+            ),
+        );
+
+        foreach ($campos as $campo => $contenido) {
+            $hijos[] = array(
+                'type' => 'Text',
+                'id' => $id . '-' . $campo,
+                'content' => $contenido,
+                'style' => $estilo_texto,
+            );
+        }
+
+        return array(
+            'type' => 'Container',
+            'id' => $id,
+            'style' => array(
+                'backgroundColor' => '#FFFFFF',
+                'borderWidth' => 1,
+                'borderColor' => '#E0E9EE',
+                'borderRadius' => 16,
+                'padding' => 16,
+                'marginBottom' => 12,
+                'gap' => 6,
+                'dark' => array(
+                    'backgroundColor' => '#1E293B',
+                    'borderColor' => '#334155',
+                ),
+            ),
+            'children' => $hijos,
         );
     }
 

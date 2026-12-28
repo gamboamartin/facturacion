@@ -88,6 +88,35 @@ class aguaban_punto_medicion extends modelo
         return $stmt->fetchAll(PDO::FETCH_ASSOC);
     }
 
+    /**
+     * Obtiene los puntos de medición activos para consulta móvil.
+     *
+     * No modifica registros ni exige una ruta asignada.
+     */
+    public function puntos_consulta_movil(): array
+    {
+        $sql = "
+            SELECT
+                id,
+                codigo,
+                descripcion,
+                tipo_punto,
+                direccion_servicio,
+                referencia_ubicacion,
+                status_servicio
+            FROM aguaban_punto_medicion
+            WHERE status = 'activo'
+            AND tipo_punto IN ('toma', 'pozo', 'cisterna')
+            AND codigo NOT IN ('SIN_PUNTO', 'POR_DEFINIR')
+            ORDER BY codigo ASC, id ASC
+        ";
+
+        $stmt = $this->link->prepare($sql);
+        $stmt->execute();
+
+        return $stmt->fetchAll(\PDO::FETCH_ASSOC);
+    }
+
     /** Medidores activos actualmente asignados, indexados por su función. */
     public function medidores_asignados(int $punto): array
     {

@@ -2,6 +2,7 @@
 namespace base_movil\v1\src;
 
 use config\generales;
+use PDO;
 
 /**
  * Contrato de las pantallas de un proyecto (un cliente: base, aguaban...).
@@ -28,6 +29,17 @@ abstract class proyecto
 
     /** Mensaje para la app cuando el servidor está mal configurado. Sin detalles: es público. */
     public const MENSAJE_PUBLICO = 'La app no está configurada en este servidor';
+
+    /**
+     * Conexión existente proporcionada por el backend móvil.
+     * Los proyectos con pantallas estáticas pueden prescindir de ella.
+     */
+    protected ?PDO $link = null;
+
+    public function __construct(?PDO $link = null)
+    {
+        $this->link = $link;
+    }
 
     /**
      * Pantallas del proyecto: screenId => nombre del método de esta clase que
@@ -77,7 +89,10 @@ abstract class proyecto
      * Carga el proyecto de este servidor. Devuelve el proyecto o un string con
      * lo que el programador tiene que hacer.
      */
-    public static function activo(generales $generales): proyecto|string
+    public static function activo(
+        generales $generales,
+        ?PDO $link = null
+    ): proyecto|string
     {
         $nombre = $generales->base_movil_proyecto ?? null;
         if ($nombre === null || $nombre === '') {
@@ -100,7 +115,7 @@ abstract class proyecto
             return "proyectos/$nombre/pantallas.php debe declarar namespace base_movil\\v1\\proyectos\\$nombre; y class pantallas extends \\base_movil\\v1\\src\\proyecto.";
         }
 
-        $proyecto = new $clase();
+        $proyecto = new $clase($link);
         $problema = $proyecto->revisa_contrato();
         if ($problema !== null) {
             return "proyecto '$nombre': $problema";

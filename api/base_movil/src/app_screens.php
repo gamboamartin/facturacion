@@ -36,7 +36,7 @@ class app_screens
     {
         $this->errores = new errores();
         $this->sesion = new app_sesion($link);
-        $this->proyecto = proyecto::activo(new generales());
+        $this->proyecto = proyecto::activo(new generales(), $link);
     }
 
     public function obten_pantalla(): array
