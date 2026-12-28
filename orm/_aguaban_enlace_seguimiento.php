@@ -51,7 +51,7 @@ final class _aguaban_enlace_seguimiento
         $join = $verFactura ? 'LEFT JOIN fc_factura f ON f.id=pf.factura_id' : '';
         return "SELECT p.id AS punto_id,p.codigo,p.descripcion,cl.razon_social AS receptor,
             c.desde,c.hasta,c.id AS cierre_id,COALESCE(o.volumen_m3,c.volumen_m3) AS volumen_m3,
-            r.servicio,r.id AS regla_id,
+            r.servicio,r.id AS regla_id,r.iva_incluido,
             (v.prefactura_id IS NULL AND c.id IS NOT NULL AND EXISTS (
                 SELECT 1 FROM aguaban_enlace_regla e
                 WHERE e.punto_id=p.id AND e.com_cliente_id=p.com_cliente_id
@@ -135,7 +135,7 @@ final class _aguaban_enlace_seguimiento
 
     private static function dto(array $fila): array
     {
-        foreach (['punto_id', 'cierre_id', 'regla_id', 'prefactura_id', 'factura_id'] as $campo) {
+        foreach (['punto_id', 'cierre_id', 'regla_id', 'prefactura_id', 'factura_id', 'iva_incluido'] as $campo) {
             $fila[$campo] = $fila[$campo] === null ? null : (int)$fila[$campo];
         }
         $fila['hay_regla_emision'] = (bool)$fila['hay_regla_emision'];

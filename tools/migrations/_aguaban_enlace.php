@@ -56,19 +56,20 @@ final class AguabanEnlaceMigracion
             }
         }
         $faltantes = array_values(array_diff(self::TABLAS, array_keys($tablas)));
+        $agregarIva = false;
         foreach (array_diff(self::TABLAS, $faltantes) as $tabla) {
-            $this->verificar_tabla($tabla, $tablas[$tabla]);
+            $agregarIva = $this->verificar_tabla($tabla, $tablas[$tabla]) || $agregarIva;
         }
         $seccion = $this->consulta('SELECT id FROM adm_seccion WHERE descripcion=? OR codigo=?',
             [self::SECCION, self::SECCION])->fetchAll(PDO::FETCH_COLUMN);
         if (count($seccion) > 1) {
             throw new RuntimeException('Hay secciones duplicadas para el enlace.');
         }
-        return ['tablas_pendientes' => $faltantes, 'registrar_seccion' => $seccion === [],
+        return ['tablas_pendientes' => $faltantes, 'agregar_iva_incluido' => $agregarIva, 'registrar_seccion' => $seccion === [],
             'acciones' => array_keys(self::ACCIONES)];
     }
 
-    private function verificar_tabla(string $tabla, string $motor): void
+    private function verificar_tabla(string $tabla, string $motor): bool
     {
         $columnas = $this->consulta('SELECT COLUMN_NAME FROM information_schema.COLUMNS
             WHERE TABLE_SCHEMA=DATABASE() AND TABLE_NAME=? ORDER BY ORDINAL_POSITION', [$tabla])->fetchAll(PDO::FETCH_COLUMN);
@@ -76,6 +77,10 @@ final class AguabanEnlaceMigracion
             ? ['id','servicio','punto_id','com_cliente_id','com_producto_id','precio_m3','cabecera','vigente_desde',
                 'vigente_hasta','fecha_tarifa','estado','usuario_id','fecha_alta']
             : ['cierre_id','regla_id','huella','precio_m3','volumen_m3','importe_servicio','fecha_tarifa','fecha_alta'];
+        $agregarIva = $tabla === 'aguaban_enlace_regla' && $columnas === $esperadas;
+        if ($tabla === 'aguaban_enlace_regla' && !$agregarIva) {
+            $esperadas[] = 'iva_incluido';
+        }
         if ($motor !== 'InnoDB' || $columnas !== $esperadas) {
             throw new RuntimeException('Esquema incompatible en '.$tabla.'.');
         }
@@ -89,6 +94,7 @@ final class AguabanEnlaceMigracion
         if ($referencias != $esperadas) {
             throw new RuntimeException('Verifica las relaciones de '.$tabla.'.');
         }
+        return $agregarIva;
     }
 
     private function plantillas(): array
@@ -106,6 +112,10 @@ final class AguabanEnlaceMigracion
 
     private function instalar(array $plan, array $acl): void
     {
+        if ($plan['agregar_iva_incluido']) {
+            $this->db->exec('ALTER TABLE aguaban_enlace_regla ADD COLUMN iva_incluido TINYINT NOT NULL DEFAULT 0,
+                ADD CHECK (iva_incluido IN (0,1))');
+        }
         if ($plan['tablas_pendientes']) {
             $sql = file_get_contents(__DIR__.'/sql/aguaban_enlace.sql');
             if ($sql === false) {

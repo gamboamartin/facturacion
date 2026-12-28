@@ -41,7 +41,7 @@ foreach (['puntos' => 'un punto con cliente asignado', 'com_producto' => 'un pro
         <input type="hidden" name="csrf" value="<?= $ae_csrf ?>">
         <fieldset>
             <legend>Servicio y vigencia</legend>
-            <p>El importe se calcula al multiplicar el volumen conciliado por la tarifa de esta regla en la moneda elegida.</p>
+            <p>Indica el precio por m³ en la moneda elegida. Si es el precio final, selecciona «IVA incluido» para desglosar el impuesto en la prefactura.</p>
             <div class="ae-campos">
                 <label>Nombre del servicio
                     <input name="servicio" required maxlength="120" value="<?= $ae_e($entrada['servicio'] ?? '') ?>" placeholder="Ej. Suministro Costa Norte">
@@ -58,7 +58,7 @@ foreach (['puntos' => 'un punto con cliente asignado', 'com_producto' => 'un pro
                                     data-criterio="<?= $ae_e($anterior['fecha_tarifa']) ?>"
                                     <?= (string)$anterior['id'] === $ae_texto($entrada['sustituye_regla_id'] ?? '') ? 'selected' : '' ?>>
                                     <?= $ae_e($puntos[$anterior['punto_id']]['codigo'] ?? '#'.$anterior['punto_id']) ?>
-                                    · <?= $ae_e($anterior['precio_m3']) ?> / m³ desde <?= $ae_fecha($anterior['vigente_desde']) ?>
+                                    · <?= $ae_e($anterior['precio_m3']) ?> / m³ · <?= $ae_iva($anterior) ?> desde <?= $ae_fecha($anterior['vigente_desde']) ?>
                                 </option>
                             <?php endforeach; ?>
                         </select>
@@ -69,6 +69,12 @@ foreach (['puntos' => 'un punto con cliente asignado', 'com_producto' => 'un pro
                     <input name="precio_m3" inputmode="decimal" required
                         pattern="(?=.*[1-9])[0-9]+(\.[0-9]{1,6})?" title="Usa un precio mayor que cero con hasta seis decimales."
                         placeholder="Ej. 12.50" value="<?= $ae_e($entrada['precio_m3'] ?? '') ?>">
+                </label>
+                <label>IVA en la tarifa
+                    <select name="iva_incluido" required>
+                        <option value="0">Sin IVA</option>
+                        <option value="1" <?= $ae_texto($entrada['iva_incluido'] ?? '') === '1' ? 'selected' : '' ?>>IVA incluido</option>
+                    </select>
                 </label>
                 <label>Vigente desde
                     <input type="date" name="vigente_desde" required value="<?= $ae_e($entrada['vigente_desde'] ?? $ae['fecha']) ?>">

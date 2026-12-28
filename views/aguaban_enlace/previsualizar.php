@@ -39,13 +39,14 @@ $archivos = $cierre['snapshot']['evidencias'] ?? [];
             <p><?= $ae_e($partida['descripcion'] ?? '') ?></p>
             <dl class="ae-resumen">
                 <div><dt>Consumo conciliado</dt><dd><?= $ae_volumen($cierre['volumen_m3']) ?></dd></div>
-                <div><dt>Precio por m³</dt><dd><?= $ae_e($regla['precio_m3']) ?></dd></div>
-                <div><dt>Importe del servicio</dt><dd><?= $ae_e($vista['importe_servicio']) ?></dd></div>
+                <div><dt>Precio por m³ · <?= $ae_iva($regla) ?></dt><dd><?= $ae_e($regla['precio_m3']) ?></dd></div>
+                <div><dt>Importe sin IVA</dt><dd><?= $ae_e($vista['importe_servicio']) ?></dd></div>
                 <div><dt>Cantidad</dt><dd><?= (int)$partida['cantidad'] ?> servicio (E48)</dd></div>
                 <div><dt>Moneda</dt><dd><?= $ae_e($snapshot['moneda']['codigo'] ?? '') ?></dd></div>
             </dl>
             <dl class="ae-totales">
-                <?php foreach (['subtotal' => 'Subtotal', 'descuento' => 'Descuento', 'traslados' => 'Impuestos trasladados', 'retenciones' => 'Retenciones', 'total' => 'Total'] as $campo => $etiqueta): ?>
+                <?php $traslados = !empty($regla['iva_incluido']) ? 'IVA' : 'Impuestos trasladados'; ?>
+                <?php foreach (['subtotal' => 'Subtotal', 'descuento' => 'Descuento', 'traslados' => $traslados, 'retenciones' => 'Retenciones', 'total' => 'Total'] as $campo => $etiqueta): ?>
                     <div><dt><?= $ae_e($etiqueta) ?></dt><dd><?= $ae_e($totales[$campo] ?? '') ?></dd></div>
                 <?php endforeach; ?>
             </dl>

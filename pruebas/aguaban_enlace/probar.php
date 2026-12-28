@@ -4,7 +4,9 @@ declare(strict_types=1);
 use gamboamartin\facturacion\models\_aguaban_enlace;
 use gamboamartin\facturacion\models\_aguaban_enlace_tarifa;
 use gamboamartin\facturacion\models\_aguaban_medicion;
+use gamboamartin\facturacion\models\_aguaban_prefactura;
 use gamboamartin\facturacion\models\_prefactura;
+use gamboamartin\facturacion\models\fc_prefactura;
 
 require dirname(__DIR__, 2) . '/vendor/autoload.php';
 require dirname(__DIR__, 2) . '/tools/migrations/_aguaban_enlace.php';
@@ -123,6 +125,37 @@ function regla(): array
     ];
 }
 
+/** Configuración fiscal de prueba con IVA trasladado a tasa y sin retenciones. */
+function configurar_iva(PDO $db): void
+{
+    $db->exec("INSERT INTO cat_sat_obj_imp(id,codigo,descripcion) VALUES (2,'02','Con desglose');
+        INSERT INTO cat_sat_conf_imps(id,codigo,descripcion) VALUES (2,'QA-IVA','IVA de prueba');
+        INSERT INTO cat_sat_tipo_factor(id,codigo,descripcion) VALUES (1,'Tasa','Tasa');
+        INSERT INTO cat_sat_tipo_impuesto(id,codigo,descripcion) VALUES (1,'002','IVA');
+        INSERT INTO cat_sat_factor(id,codigo,factor) VALUES (1,'QA-IVA',0.160000);
+        INSERT INTO cat_sat_traslado_conf(id,cat_sat_conf_imps_id,cat_sat_tipo_factor_id,cat_sat_factor_id,
+            cat_sat_tipo_impuesto_id) VALUES (1,2,1,1,1);
+        UPDATE com_producto SET cat_sat_obj_imp_id=2,cat_sat_conf_imps_id=2 WHERE id=1");
+}
+
+/** Actualización de una instalación anterior ya configurada, dentro del laboratorio efímero. */
+function actualizar_iva(PDO $db): void
+{
+    $acl = $db->query('SELECT * FROM adm_accion_grupo ORDER BY adm_grupo_id,adm_accion_id')->fetchAll();
+    $db->exec('ALTER TABLE aguaban_enlace_regla DROP COLUMN iva_incluido');
+    $migracion = new AguabanEnlaceMigracion($db);
+    $plan = $migracion->ejecutar('aguaban_qa');
+    verificar($plan['agregar_iva_incluido'] && !$plan['registrar_seccion'] && !$plan['tablas_pendientes'],
+        'plan de actualización de la instalación existente');
+    $aplicado = $migracion->ejecutar('aguaban_qa', true);
+    verificar(!$aplicado['agregar_iva_incluido'] && $migracion->ejecutar('aguaban_qa', true) === $aplicado,
+        'actualización repetible');
+    $regla = $db->query('SELECT precio_m3,iva_incluido FROM aguaban_enlace_regla')->fetch(PDO::FETCH_ASSOC);
+    verificar($regla['precio_m3'] === '25.000000' && (int)$regla['iva_incluido'] === 0, 'tarifa histórica neta');
+    verificar($acl === $db->query('SELECT * FROM adm_accion_grupo ORDER BY adm_grupo_id,adm_accion_id')->fetchAll(),
+        'permisos preservados en la actualización');
+}
+
 function configurar(PDO $db, _aguaban_enlace $enlace): array
 {
     preparar($db);
@@ -144,6 +177,7 @@ function configurar(PDO $db, _aguaban_enlace $enlace): array
     $datos['cabecera']['com_sucursal_id'] = 2;
     rechazo(fn() => $enlace->guardar_regla($datos), 409);
     $regla = $otro->guardar_regla(regla());
+    actualizar_iva($db);
     verificar((int)$regla['usuario_id'] === 4, 'autoría del segundo administrador');
     verificar($regla['precio_m3'] === '25.000000', 'tarifa normalizada');
     verificar(count($enlace->reglas()) === 1 && (int)$regla['com_cliente_id'] === 1, 'receptor configurado');
@@ -160,6 +194,14 @@ function configurar(PDO $db, _aguaban_enlace $enlace): array
         'desde' => '2026-12-01', 'hasta' => '2026-12-02']);
     verificar(count($pendientes['registros']) === 1 && $pendientes['registros'][0]['servicio'] === 'QA-AGUA-40',
         'búsqueda por servicio sin cierre');
+    verificar((int)$pendientes['registros'][0]['iva_incluido'] === 0, 'regla sin IVA incluido');
+    $incluida = array_replace(regla(), ['precio_m3' => '57.47', 'iva_incluido' => 1, 'estado' => 'inactivo']);
+    rechazo(fn() => $enlace->guardar_regla($incluida), 422);
+    configurar_iva($db);
+    rechazo(fn() => $enlace->guardar_regla(array_replace($incluida, ['iva_incluido' => '2'])), 422);
+    $opcion = $enlace->guardar_regla($incluida);
+    verificar((int)$opcion['iva_incluido'] === 1 && $opcion['precio_m3'] === '57.470000', 'tarifa con IVA');
+    $db->exec('UPDATE com_producto SET cat_sat_obj_imp_id=1,cat_sat_conf_imps_id=1 WHERE id=1');
     return ['configuracion_por_grupo_y_revocacion_de_acl', 'regla_vigente_y_receptor_del_punto'];
 }
 
@@ -210,6 +252,37 @@ function verificar_revalidacion(PDO $db, _aguaban_enlace $enlace, int $cierre, s
     $enlace->cambiar_estado((int)$nueva['id'], 'inactivo');
     $enlace->cambiar_estado($id, 'activo');
     verificar(saldos($db) === $antes, 'revalidación sin escrituras');
+}
+
+/** El total pactado se conserva al volver a normalizar la captura fiscal. */
+function verificar_iva(array $captura): void
+{
+    $partida = $captura['partidas'][0];
+    $iva = $partida['traslados'][0];
+    verificar($partida['cantidad'] === '1.000000' && $partida['valor_unitario'] === '1981.720000'
+        && $iva['impuesto'] === '002' && $iva['tasa'] === '0.160000' && $iva['base'] === '1981.72'
+        && $iva['total'] === '317.08' && $captura['totales']['subtotal'] === '1981.72'
+        && $captura['totales']['traslados'] === '317.08' && $captura['totales']['total'] === '2298.80',
+        '40 m³ a 57.47 con IVA incluido');
+}
+
+function previsualizar_iva(PDO $db, _aguaban_enlace $enlace, int $cierre, string $fecha): array
+{
+    $db->exec('UPDATE com_producto SET cat_sat_obj_imp_id=2,cat_sat_conf_imps_id=2 WHERE id=1');
+    $regla = $enlace->guardar_regla(array_replace(regla(), ['precio_m3' => '57.47', 'iva_incluido' => '1']));
+    $antes = saldos($db);
+    $vista = $enlace->previsualizar($cierre, $fecha);
+    verificar($vista['regla']['id'] === $regla['id'] && $vista['regla']['iva_incluido'] === 1
+        && $vista['importe_servicio'] === '1981.7200' && $antes === saldos($db), 'vista con IVA sin escrituras');
+    verificar_iva($vista['captura']);
+    $db->exec('UPDATE cat_sat_factor SET factor=0.080000 WHERE id=1');
+    $otra = $enlace->previsualizar($cierre, $fecha);
+    verificar($otra['captura']['totales']['total'] === '2298.80'
+        && $otra['captura']['totales']['traslados'] === '170.28'
+        && $otra['huella'] !== $vista['huella'], 'tasa del catálogo y nueva huella');
+    rechazo(fn() => $enlace->generar($cierre, $fecha, $vista['huella']), 409);
+    $db->exec('UPDATE cat_sat_factor SET factor=0.160000 WHERE id=1');
+    return $vista;
 }
 
 function verificar_reversion(PDO $db, _aguaban_enlace $enlace, int $cierre, string $fecha, string $huella): void
@@ -263,11 +336,28 @@ function preparar_alta(PDO $db, _aguaban_enlace $enlace, int $cierre): string
     rechazo(fn() => $enlace->previsualizar($cierre, $fecha), 422);
     $enlace->cambiar_estado($minima['id'], 'inactivo');
     $enlace->cambiar_estado($idRegla, 'activo');
-    $vista = previsualizar($db, $enlace, $cierre, $fecha);
+    previsualizar($db, $enlace, $cierre, $fecha);
+    $enlace->cambiar_estado($idRegla, 'inactivo');
+    $vista = previsualizar_iva($db, $enlace, $cierre, $fecha);
     $huella = $vista['huella'];
     verificar_revalidacion($db, $enlace, $cierre, $fecha, $huella);
     verificar_reversion($db, $enlace, $cierre, $fecha, $huella);
     return $huella;
+}
+
+function verificar_rechazo_iva(PDO $db, int $cierre, int $id): void
+{
+    $modelo = new fc_prefactura($db, 1);
+    $original = $modelo->obtener($id);
+    $datos = _prefactura::datos_captura($original);
+    $alterado = $datos;
+    $alterado['partidas'][0]['traslados'] = [];
+    $cambio = $modelo->actualizar($id, $original['revision'], $alterado);
+    $envio = new _aguaban_prefactura($db, 1);
+    rechazo(fn() => $envio->enviar($cierre, ['asignaciones' => []]), 409);
+    verificar((int)saldos($db)['solicitudes'] === 0, 'sin solicitud con IVA alterado');
+    $restaurado = $modelo->actualizar($id, $cambio['revision'], $datos);
+    verificar_iva($restaurado);
 }
 
 function comprobar_alta(PDO $db, _aguaban_enlace $enlace, int $cierre, string $huella): array
@@ -284,18 +374,19 @@ function comprobar_alta(PDO $db, _aguaban_enlace $enlace, int $cierre, string $h
     ], 'único borrador, folio y origen');
     $registro = $db->query("SELECT captura,estado,codigo FROM fc_prefactura WHERE id=$id")->fetch(PDO::FETCH_ASSOC);
     $captura = json_decode($registro['captura'], true, flags: JSON_THROW_ON_ERROR);
-    verificar($captura['totales']['total'] === '1000.00' && $captura['partidas'][0]['cantidad'] === '1.000000'
-        && $captura['partidas'][0]['valor_unitario'] === '1000.000000'
-        && $registro['estado'] === 'borrador', 'borrador coherente');
+    verificar_iva($captura);
+    verificar($registro['estado'] === 'borrador', 'borrador coherente');
     $fila = seguimiento($enlace, $cierre, 'con_prefactura');
     verificar((int)$fila['prefactura_id'] === $id && $fila['prefactura_codigo'] === $registro['codigo'],
         'seguimiento del folio');
     verificar_sustitucion($enlace, $fila['regla_id']);
     $enlace->cambiar_estado($fila['regla_id'], 'inactivo');
     $historial = seguimiento($enlace, $cierre, 'con_prefactura');
-    verificar($historial['prefactura_id'] === $id && $historial['precio_m3'] === '25.000000'
-        && $historial['volumen_m3'] === '40.000' && $historial['importe_servicio'] === '1000.0000'
+    verificar($historial['prefactura_id'] === $id && $historial['precio_m3'] === '57.470000'
+        && (int)$historial['iva_incluido'] === 1
+        && $historial['volumen_m3'] === '40.000' && $historial['importe_servicio'] === '1981.7200'
         && $historial['fecha_tarifa'] === '2026-12-02', 'historial de la tarifa y el volumen');
+    verificar_rechazo_iva($db, $cierre, $id);
     return ['prefactura' => $id, 'casos' => [
         'vista_previa_40_m3_sin_escrituras', 'tarifa_al_fin_del_periodo_y_fecha_comercial',
         'revalidacion_de_permisos_y_huella', 'reversion_de_folio_y_borrador_al_fallar_origen',
@@ -328,6 +419,16 @@ function comprobar_minima(_aguaban_enlace $enlace, int $cierre): bool
         'sustituye_regla_id' => $id, 'vigente_desde' => '2026-12-04']));
     rechazo(fn() => $enlace->previsualizar($cierre, $fecha), 422);
     $enlace->cambiar_estado($minima['id'], 'inactivo');
+    $imposible = $enlace->guardar_regla(array_replace(regla(), ['precio_m3' => '40',
+        'iva_incluido' => 1, 'vigente_desde' => '2026-12-04']));
+    // Cuatro centavos brutos al 16 % no se alcanzan con una base en centavos y el IVA redondeado.
+    rechazo(fn() => $enlace->previsualizar($cierre, $fecha), 422);
+    $enlace->cambiar_estado($imposible['id'], 'inactivo');
+    $enlace->guardar_regla(array_replace(regla(), ['precio_m3' => '57.47',
+        'iva_incluido' => 1, 'vigente_desde' => '2026-12-04']));
+    $vista = $enlace->previsualizar($cierre, $fecha);
+    verificar($vista['captura']['totales']['total'] === '0.06'
+        && $vista['captura']['totales']['traslados'] === '0.01', 'fracción de m³ con IVA incluido');
     return true;
 }
 

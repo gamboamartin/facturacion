@@ -18,10 +18,10 @@ $anulada = ($fila['prefactura_estado'] ?? '') === 'anulada';
         <div><dt>Periodo</dt><dd><?= $fila['desde'] ? $ae_fecha($fila['desde']).' al '.$ae_fecha($fila['hasta']) : '—' ?></dd></div>
         <div><dt>Volumen conciliado</dt><dd><?= $ae_volumen($fila['volumen_m3']) ?></dd></div>
         <?php if (isset($fila['precio_m3'])): ?>
-            <div><dt>Precio por m³</dt><dd><?= $ae_e($fila['precio_m3']) ?></dd></div>
+            <div><dt>Precio por m³ · <?= $ae_iva($fila) ?></dt><dd><?= $ae_e($fila['precio_m3']) ?></dd></div>
         <?php endif; ?>
         <?php if (isset($fila['importe_servicio'])): ?>
-            <div><dt>Importe del servicio</dt><dd><?= $ae_e($fila['importe_servicio']) ?></dd></div>
+            <div><dt>Importe sin IVA</dt><dd><?= $ae_e($fila['importe_servicio']) ?></dd></div>
             <div><dt>Fecha de la tarifa</dt><dd><?= $ae_fecha($fila['fecha_tarifa']) ?></dd></div>
         <?php endif; ?>
         <?php foreach (['prefactura' => 'Prefactura', 'factura' => 'Factura'] as $tipo => $etiqueta): ?>

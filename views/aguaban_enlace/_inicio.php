@@ -11,6 +11,7 @@ $ae_fecha = static function (mixed $fecha) use ($ae_texto): string {
         ? "$partes[3]/$partes[2]/$partes[1]" : '—';
 };
 $ae_volumen = static fn(mixed $valor): string => $valor === null ? '—' : $ae_e($valor).' m³';
+$ae_iva = static fn(array $regla): string => !empty($regla['iva_incluido']) ? 'IVA incluido' : 'Sin IVA';
 $ae_csrf = $ae_e($ae['csrf'] ?? '');
 ?>
 <link rel="stylesheet" href="css/aguaban_enlace/enlace.css?v=1">

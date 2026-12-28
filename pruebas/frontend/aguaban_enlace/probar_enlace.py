@@ -9,7 +9,7 @@ import unittest
 HERE = Path(__file__).resolve().parent
 ROOT = HERE.parents[2]
 OUT = ROOT / 'pruebas/resultados/aguaban-enlace-ui'
-MODOS = ('lista', 'configurar', 'previsualizar', 'sin_permiso', 'sin_datos', 'error', 'generada')
+MODOS = ('lista', 'configurar', 'previsualizar', 'con_iva', 'sin_permiso', 'sin_datos', 'error', 'generada')
 RECURSOS = ('css/aguaban_enlace/enlace.css', 'js/aguaban_enlace/configuracion.js')
 
 

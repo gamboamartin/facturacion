@@ -361,7 +361,7 @@ final class _aguaban_prefactura
         if (!$instalado) {
             return null;
         }
-        $fila = $this->sql('SELECT o.volumen_m3,o.precio_m3,o.importe_servicio,r.com_producto_id
+        $fila = $this->sql('SELECT o.volumen_m3,o.precio_m3,o.importe_servicio,r.com_producto_id,r.iva_incluido
             FROM aguaban_enlace_origen o JOIN aguaban_enlace_regla r ON r.id=o.regla_id
             WHERE o.cierre_id=?', [$cierre])->fetch(PDO::FETCH_ASSOC);
         return $fila ?: null;
@@ -370,7 +370,7 @@ final class _aguaban_prefactura
     /** Al enviar a RF-04 se contrasta el concepto con el origen congelado, incluso si cambió la vigencia. */
     private function validar_servicio(array $cierre, array $concepto, array $origen): void
     {
-        $importe = _aguaban_enlace_tarifa::importe($origen['volumen_m3'], $origen['precio_m3']);
+        $importe = $this->importe_original($origen, $concepto);
         $concepto += ['com_producto_id' => 0, 'unidad' => '', 'cantidad' => '', 'valor_unitario' => '', 'descuento' => ''];
         if ($this->decimal((string)$cierre['volumen_m3']) !== $this->decimal($origen['volumen_m3'])
             || $importe !== $origen['importe_servicio']
@@ -380,6 +380,22 @@ final class _aguaban_prefactura
             || $this->decimal($concepto['valor_unitario']) !== $this->decimal($importe)
             || $this->decimal($concepto['descuento']) !== '0') {
             throw new RuntimeException('La partida de servicio debe conservar el importe y los datos de su cierre.', 409);
+        }
+    }
+
+    private function importe_original(array $origen, array $concepto): string
+    {
+        $volumen = $origen['volumen_m3'];
+        $tarifa = $origen['precio_m3'];
+        if (!(int)$origen['iva_incluido']) {
+            return _aguaban_enlace_tarifa::importe($volumen, $tarifa);
+        }
+        try {
+            $base = _aguaban_enlace_tarifa::base_iva_incluido($volumen, $tarifa, $concepto);
+            _aguaban_enlace_tarifa::validar_total($volumen, $tarifa, $concepto);
+            return $base;
+        } catch (InvalidArgumentException $error) {
+            throw new RuntimeException('La partida debe conservar el IVA y el total originales del cierre.', 409, $error);
         }
     }
 

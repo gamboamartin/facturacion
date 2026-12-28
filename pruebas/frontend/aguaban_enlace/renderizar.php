@@ -4,7 +4,7 @@ declare(strict_types=1);
 /** Solo las vistas del enlace, sin iniciar la aplicación ni consultar la base. */
 $raiz = dirname(__DIR__, 3);
 $modo = $argv[1] ?? '';
-$casos = ['lista', 'configurar', 'previsualizar', 'sin_permiso', 'sin_datos', 'error', 'generada'];
+$casos = ['lista', 'configurar', 'previsualizar', 'con_iva', 'sin_permiso', 'sin_datos', 'error', 'generada'];
 if (!in_array($modo, $casos, true)) {
     exit(1);
 }
@@ -57,6 +57,11 @@ foreach (['cat_sat_tipo_de_comprobante','cat_sat_uso_cfdi','cat_sat_metodo_pago'
 $regla = ['id' => 19, 'estado' => 'activo', 'vigente_desde' => '2026-11-01',
     'vigente_hasta' => null, 'fecha_tarifa' => 'fin_periodo', 'com_producto_id' => 10,
     'com_cliente_id' => 7, 'cabecera' => ['com_sucursal_id' => 30, 'cat_sat_moneda_id' => 8]] + $base;
+$reglaIva = ['id' => 20, 'punto_id' => 14, 'com_cliente_id' => 8, 'iva_incluido' => 1,
+    'precio_m3' => '57.470000', 'cabecera' => ['com_sucursal_id' => 31, 'cat_sat_moneda_id' => 8]] + $regla;
+$filas[] = ['punto_id' => 14, 'codigo' => 'TOMA-02', 'cierre_id' => 11, 'regla_id' => 20,
+    'estado' => 'con_prefactura', 'iva_incluido' => 1, 'precio_m3' => '57.470000',
+    'importe_servicio' => '1981.7200', 'prefactura_codigo' => 'PF-002', 'prefactura_id' => 64] + $vinculo + $base;
 $vista = [
     'cierre' => ['id' => 7, 'snapshot' => ['evidencias' => [['id' => 22, 'lectura_id' => 5]]]] + $base,
     'fecha_tarifa' => '2026-12-02', 'importe_servicio' => '500.0000',
@@ -69,6 +74,13 @@ $vista = [
             'retenciones' => '0.00', 'total' => '580.00'],
     ],
 ];
+if ($modo === 'con_iva') {
+    $vista['regla'] = $reglaIva;
+    $vista['importe_servicio'] = '1981.7200';
+    $vista['captura']['partidas'][0]['valor_unitario'] = '1981.720000';
+    $vista['captura']['totales'] = ['subtotal' => '1981.72', 'traslados' => '317.08', 'total' => '2298.80']
+        + $vista['captura']['totales'];
+}
 $controlador = new class {
     public array $enlace = [];
     public int $registro_id = 7;
@@ -83,14 +95,14 @@ $controlador->enlace = [
     'permisos' => $permisos, 'csrf' => 'QA-CSRF', 'fecha' => '2026-12-03',
     'resultado' => ['registros' => $filas, 'siguiente' => 25],
     'catalogos' => $modo === 'sin_datos' ? [] : $catalogos,
-    'reglas' => $modo === 'sin_datos' ? [] : [$regla],
+    'reglas' => $modo === 'sin_datos' ? [] : [$regla, $reglaIva],
     'documentos' => ['fc_prefactura' => 'index.php?seccion=fc_prefactura&accion=consulta'],
     'vista' => $vista,
     'error' => $modo === 'error' ? 'Los datos cambiaron. Revisa nuevamente la propuesta.' : '',
     'mensaje' => $modo === 'generada' ? 'La prefactura se creó. PF-001' : '',
 ];
 $vistaNombre = match ($modo) {
-    'sin_permiso' => 'previsualizar',
+    'sin_permiso', 'con_iva' => 'previsualizar',
     'sin_datos' => 'configurar',
     'error', 'generada' => 'generar',
     default => $modo,

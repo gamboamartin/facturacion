@@ -13,6 +13,15 @@ El piloto permite configurar un servicio por punto de control, en m³, y generar
 
 ## Ejemplo con datos ficticios
 
+Para la tarifa de Aguabán captura **57.47 MXN por m³** y selecciona **IVA incluido**. El sistema usa el IVA de la configuración fiscal efectiva del servicio y desglosa el importe de la partida. La tarifa con IVA incluido requiere un único traslado de IVA por tasa positiva y sin retenciones.
+
+| Consumo | Base del servicio E48 | IVA al 16 % | Total |
+| --- | ---: | ---: | ---: |
+| 1 m³ | 49.54 | 7.93 | 57.47 |
+| 40 m³ | 1,981.72 | 317.08 | 2,298.80 |
+
+El sistema multiplica el volumen completo por el precio final, redondea el total a centavos y después obtiene la base. Si el redondeo del impuesto impide reproducir el total pactado, la vista previa informa la diferencia y detiene el alta. Las reglas anteriores conservan su precio antes de impuestos. Para cambiar la modalidad crea una nueva vigencia.
+
 El cierre del 1 al 2 de diciembre contiene 40.000 m³. Con una tarifa del enlace de 25.000000 MXN por m³, la partida lleva cantidad 1, unidad E48 e importe de 1,000.0000 MXN antes de impuestos. El enlace multiplica en enteros y redondea a cuatro decimales. Prefacturas valida la partida y calcula los impuestos. La lista comercial de precios queda fuera del cálculo de la tarifa.
 
 Si el 1 de enero entra en vigor una tarifa de 30 MXN por m³, con el criterio de fin del periodo el cierre de diciembre conserva la tarifa de 25 aunque la emisión sea en enero. Una captura de enero de 40 m³ genera un servicio de 1,200 MXN. Con el criterio de emisión se toma la tarifa vigente en la fecha de emisión. El historial conserva el precio, el volumen, el importe y la fecha aplicados cuando se creó cada borrador.
@@ -29,6 +38,8 @@ La sección `aguaban_enlace` se administra por `adm_accion_grupo`. El instalador
 
 ## Instalación y comprobación
 
+El plan indica `agregar_iva_incluido` para una instalación previa del enlace. La migración añade la columna a `aguaban_enlace_regla` con valor inicial 0 para las reglas existentes. El valor 1 indica IVA incluido. Repite el plan para confirmar que la actualización quedó aplicada.
+
 Verifica la revisión y el ambiente, respalda el esquema, los datos y los permisos. Comprueba que Medición y Prefactura estén instaladas. El plan de solo lectura se ejecuta desde la raíz de la aplicación.
 
 ```sh
@@ -40,6 +51,8 @@ Para aplicar, usa el servidor confirmado por el plan y una cuenta de mantenimien
 La prueba `python3 pruebas/aguaban_enlace/ejecutar.py` utiliza el laboratorio aislado. Comprueba el cierre de 40 m³, la ACL por grupo, la vista previa, la tarifa según fecha, el alta, la reversión ante un fallo, los reintentos concurrentes y el envío a RF-04. El vínculo con factura se simula en la base ficticia. Las pruebas de navegador se ejecutan con `python3 pruebas/frontend/aguaban_enlace/probar_enlace.py`.
 
 ## Reversión
+
+Si existen tarifas con IVA incluido, suspende su uso antes de volver a una versión que solo interpreta tarifas antes de impuestos. Conserva la columna y el historial hasta completar la conciliación.
 
 Si se requiere volver a la revisión anterior, suspende las nuevas operaciones del enlace, deshabilita su sección y conserva los datos y asociaciones para conciliación. Recupera el código probado y comprueba el acceso a Medición y Prefacturas. Si hay borradores o vínculos, conserva las tablas y los archivos. La eliminación de los objetos nuevos solo procede cuando están vacíos y se comprobó el respaldo.
 

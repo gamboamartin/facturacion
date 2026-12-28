@@ -37,7 +37,7 @@ $sucursales = array_column($catalogos['com_sucursal'] ?? [], null, 'id');
                         <div><dt>Punto de control</dt><dd><?= $ae_e($punto['codigo'] ?? '#'.$regla['punto_id']) ?> <?= $ae_e($punto['descripcion'] ?? '') ?></dd></div>
                         <div><dt>Receptor</dt><dd><?= $ae_e($sucursal['descripcion'] ?? '#'.$regla['com_cliente_id']) ?></dd></div>
                         <div><dt>Producto</dt><dd><?= $ae_e($producto['descripcion'] ?? '#'.$regla['com_producto_id']) ?></dd></div>
-                        <div><dt>Precio por m³</dt><dd><?= $ae_e($regla['precio_m3']) ?> <?= $ae_e($moneda['codigo'] ?? $moneda['descripcion'] ?? '') ?></dd></div>
+                        <div><dt>Precio por m³ · <?= $ae_iva($regla) ?></dt><dd><?= $ae_e($regla['precio_m3']) ?> <?= $ae_e($moneda['codigo'] ?? $moneda['descripcion'] ?? '') ?></dd></div>
                         <div><dt>Vigencia</dt><dd><?= $ae_fecha($regla['vigente_desde']) ?> · <?= empty($regla['vigente_hasta']) ? 'Sin fecha final' : $ae_fecha($regla['vigente_hasta']) ?></dd></div>
                         <div><dt>Fecha para la tarifa</dt><dd><?= $regla['fecha_tarifa'] === 'emision' ? 'Emisión' : 'Fin del periodo' ?></dd></div>
                     </dl>

@@ -61,11 +61,12 @@ final class _aguaban_enlace_reglas
             $this->validar_vigencia($regla);
             $this->validar_configuracion($regla);
             $this->sql('INSERT INTO aguaban_enlace_regla
-                (servicio,punto_id,com_cliente_id,com_producto_id,cabecera,vigente_desde,vigente_hasta,fecha_tarifa,precio_m3,estado,usuario_id)
-                VALUES (?,?,?,?,?,?,?,?,?,?,?)', [
+                (servicio,punto_id,com_cliente_id,com_producto_id,cabecera,vigente_desde,vigente_hasta,fecha_tarifa,precio_m3,iva_incluido,estado,usuario_id)
+                VALUES (?,?,?,?,?,?,?,?,?,?,?,?)', [
                 $regla['servicio'], $regla['punto_id'], $regla['com_cliente_id'], $regla['com_producto_id'],
                 json_encode($regla['cabecera'], JSON_THROW_ON_ERROR), $regla['vigente_desde'],
-                $regla['vigente_hasta'], $regla['fecha_tarifa'], $regla['precio_m3'], $regla['estado'], $this->usuario,
+                $regla['vigente_hasta'], $regla['fecha_tarifa'], $regla['precio_m3'], $regla['iva_incluido'],
+                $regla['estado'], $this->usuario,
             ]);
             return $this->regla((int)$this->link->lastInsertId());
         });
@@ -107,21 +108,18 @@ final class _aguaban_enlace_reglas
     public function captura(array $regla, string $volumen, string $fecha, string $hasta): array
     {
         $fechaTarifa = $regla['fecha_tarifa'] === 'fin_periodo' ? $hasta : $fecha;
-        $precio = _aguaban_enlace_tarifa::importe($volumen, $regla['precio_m3']);
-        if ($precio === '0.0000') {
-            throw new InvalidArgumentException('El importe del servicio debe ser mayor que cero con cuatro decimales.');
-        }
-        return $this->captura_comercial($regla, $fecha, $precio)
-            + ['importe_servicio' => $precio, 'fecha_tarifa' => $fechaTarifa];
+        $resultado = $this->captura_comercial($regla, $fecha, $volumen);
+        $precio = $resultado['datos']['partidas'][0]['valor_unitario'];
+        return $resultado + ['importe_servicio' => $precio, 'fecha_tarifa' => $fechaTarifa];
     }
 
     /** Comprueba la cabecera y el concepto sin suponer un consumo para el periodo. */
     private function validar_configuracion(array $regla): void
     {
-        $this->captura_comercial($regla, $regla['vigente_desde'], '1');
+        $this->captura_comercial($regla, $regla['vigente_desde'], null);
     }
 
-    private function captura_comercial(array $regla, string $fecha, string $precio): array
+    private function captura_comercial(array $regla, string $fecha, ?string $volumen): array
     {
         $catalogos = $this->prefacturas->catalogos();
         $producto = self::buscar($catalogos['com_producto'], $regla['com_producto_id'], 'producto');
@@ -132,16 +130,46 @@ final class _aguaban_enlace_reglas
         if (!self::es_servicio($producto)) {
             throw new InvalidArgumentException('El producto debe usar la unidad de servicio E48.');
         }
+        $precio = '1';
+        if ($volumen !== null && !$regla['iva_incluido']) {
+            $precio = _aguaban_enlace_tarifa::importe($volumen, $regla['precio_m3']);
+        }
         $datos = ['cabecera' => $regla['cabecera'] + ['fecha' => $fecha], 'partidas' => [[
             'com_producto_id' => $regla['com_producto_id'], 'cantidad' => '1', 'valor_unitario' => $precio,
         ]]];
+        if ($regla['iva_incluido']) {
+            return $this->captura_con_iva($datos, $catalogos, $regla['precio_m3'], $volumen);
+        }
+        if ($precio === '0.0000') {
+            throw new InvalidArgumentException('El importe del servicio debe ser mayor que cero con cuatro decimales.');
+        }
         return ['datos' => $datos, 'captura' => (new _prefactura())->normalizar($datos, $catalogos)];
+    }
+
+    /** La primera normalización consulta el impuesto efectivo sin usar el importe bruto como base. */
+    private function captura_con_iva(array $datos, array $catalogos, string $tarifa, ?string $volumen): array
+    {
+        $modelo = new _prefactura();
+        $captura = $modelo->normalizar($datos, $catalogos);
+        $partida = $captura['partidas'][0];
+        if ($volumen === null) {
+            _aguaban_enlace_tarifa::tasa_iva($partida);
+            return compact('datos', 'captura');
+        }
+        $base = _aguaban_enlace_tarifa::base_iva_incluido($volumen, $tarifa, $partida);
+        if ($base === '0.0000') {
+            throw new InvalidArgumentException('El importe del servicio con IVA debe ser mayor que cero.');
+        }
+        $datos['partidas'][0]['valor_unitario'] = $base;
+        $captura = $modelo->normalizar($datos, $catalogos);
+        _aguaban_enlace_tarifa::validar_total($volumen, $tarifa, $captura['partidas'][0]);
+        return compact('datos', 'captura');
     }
 
     private function normalizar(array $datos): array
     {
         $campos = ['servicio', 'punto_id', 'com_producto_id', 'cabecera', 'vigente_desde', 'vigente_hasta',
-            'fecha_tarifa', 'precio_m3', 'estado', 'sustituye_regla_id'];
+            'fecha_tarifa', 'precio_m3', 'iva_incluido', 'estado', 'sustituye_regla_id'];
         if (array_diff(array_keys($datos), $campos)) {
             throw new InvalidArgumentException('La regla contiene campos desconocidos.');
         }
@@ -152,7 +180,10 @@ final class _aguaban_enlace_reglas
         $puntoId = _aguaban_medicion::id($datos['punto_id'] ?? null, 'El punto');
         $punto = $this->medicion->punto($puntoId, 'lista', true);
         $this->validar_punto($punto);
-        $datos += ['fecha_tarifa' => 'fin_periodo', 'estado' => 'activo'];
+        $datos += ['fecha_tarifa' => 'fin_periodo', 'estado' => 'activo', 'iva_incluido' => 0];
+        if (!in_array($datos['iva_incluido'], [0, 1, '0', '1'], true)) {
+            throw new InvalidArgumentException('Indica si la tarifa incluye IVA.');
+        }
         $tarifa = $datos['fecha_tarifa'];
         if (!in_array($tarifa, ['fin_periodo', 'emision'], true)) {
             throw new InvalidArgumentException('Selecciona la fecha de referencia de la tarifa.');
@@ -162,7 +193,7 @@ final class _aguaban_enlace_reglas
             'com_producto_id' => _aguaban_medicion::id($datos['com_producto_id'] ?? null, 'El producto'),
             'cabecera' => self::cabecera($datos['cabecera'] ?? null),
             'fecha_tarifa' => $tarifa, 'precio_m3' => _aguaban_enlace_tarifa::precio($datos['precio_m3'] ?? null),
-            'estado' => self::estado($datos['estado']),
+            'estado' => self::estado($datos['estado']), 'iva_incluido' => (int)$datos['iva_incluido'],
         ] + self::vigencia($datos);
     }
 
@@ -283,7 +314,7 @@ final class _aguaban_enlace_reglas
 
     private static function dto(array $fila): array
     {
-        foreach (['id', 'punto_id', 'com_cliente_id', 'com_producto_id', 'usuario_id'] as $campo) {
+        foreach (['id', 'punto_id', 'com_cliente_id', 'com_producto_id', 'usuario_id', 'iva_incluido'] as $campo) {
             $fila[$campo] = (int)$fila[$campo];
         }
         $fila['cabecera'] = self::cabecera(json_decode($fila['cabecera'], true, 16, JSON_THROW_ON_ERROR));
