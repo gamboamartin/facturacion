@@ -1,0 +1,19 @@
+{
+  "id": "aguaban_enlace_integral",
+  "tipo": "integracion_bd_efimera_sin_red",
+  "estado_esperado": "PASS_AGUABAN_ENLACE",
+  "casos": [
+    "configuracion_por_grupo_y_revocacion_de_acl",
+    "regla_vigente_y_receptor_del_punto",
+    "cierre_de_dos_intervalos_con_soportes",
+    "vista_previa_40_m3_sin_escrituras",
+    "tarifa_al_fin_del_periodo_y_fecha_comercial",
+    "revalidacion_de_permisos_y_huella",
+    "reversion_de_folio_y_borrador_al_fallar_origen",
+    "alta_nativa_unica_y_reintento",
+    "seguimiento_de_cierre_y_prefactura",
+    "regla_inactiva_conserva_historial",
+    "rf04_rechazo_reenvio_y_aprobacion",
+    "factura_ficticia_vinculada_sin_timbrado"
+  ]
+}
