@@ -1091,28 +1091,60 @@ class pantallas extends proyecto
         $puntos = $modelo->puntos_consulta_movil();
 
         $componentes = array(
-            $this->boton_regresar_home('btn-regresar-home-puntos'),
             array(
-                'type' => 'Text',
-                'id' => 'txt-puntos-titulo',
-                'content' => 'Puntos de medición',
+                'type' => 'Button',
+                'id' => 'btn-regresar-home-puntos',
+                'label' => 'Volver al menú',
                 'style' => array(
-                    'fontSize' => 24,
-                    'fontWeight' => '700',
-                    'color' => '#082D61',
-                    'marginBottom' => 6,
-                    'dark' => array('color' => '#F4F7FA'),
+                    'backgroundColor' => 'transparent',
+                    'color' => '#087CCA',
+                    'fontSize' => 15,
+                    'fontWeight' => '600',
+                    'alignSelf' => 'flex-start',
+                    'marginBottom' => 12,
+                    'dark' => array(
+                        'color' => '#5AAEC8',
+                    ),
+                ),
+                'action' => array(
+                    'type' => 'NAVIGATE',
+                    'screenId' => 'home',
                 ),
             ),
             array(
-                'type' => 'Text',
-                'id' => 'txt-puntos-total',
-                'content' => 'Puntos disponibles: ' . count($puntos),
+                'type' => 'Container',
+                'id' => 'puntos-resumen',
                 'style' => array(
-                    'fontSize' => 14,
-                    'color' => '#64748B',
-                    'marginBottom' => 16,
-                    'dark' => array('color' => '#A2B2BB'),
+                    'marginBottom' => 18,
+                    'gap' => 4,
+                ),
+                'children' => array(
+                    array(
+                        'type' => 'Text',
+                        'id' => 'txt-puntos-total-label',
+                        'content' => 'Puntos disponibles',
+                        'style' => array(
+                            'fontSize' => 14,
+                            'fontWeight' => '500',
+                            'color' => '#64748B',
+                            'dark' => array(
+                                'color' => '#A2B2BB',
+                            ),
+                        ),
+                    ),
+                    array(
+                        'type' => 'Text',
+                        'id' => 'txt-puntos-total',
+                        'content' => (string) count($puntos),
+                        'style' => array(
+                            'fontSize' => 32,
+                            'fontWeight' => '700',
+                            'color' => '#082D61',
+                            'dark' => array(
+                                'color' => '#FFFFFF',
+                            ),
+                        ),
+                    ),
                 ),
             ),
         );
@@ -1125,7 +1157,11 @@ class pantallas extends proyecto
                 'style' => array(
                     'fontSize' => 15,
                     'color' => '#64748B',
-                    'dark' => array('color' => '#A2B2BB'),
+                    'textAlign' => 'center',
+                    'padding' => 16,
+                    'dark' => array(
+                        'color' => '#A2B2BB',
+                    ),
                 ),
             );
         }
@@ -1146,19 +1182,40 @@ class pantallas extends proyecto
     {
         $id = 'punto-' . $punto['id'];
 
+        $estilo_etiqueta = array(
+            'fontSize' => 11,
+            'fontWeight' => '600',
+            'color' => '#64748B',
+            'marginTop' => 6,
+            'dark' => array(
+                'color' => '#A2B2BB',
+            ),
+        );
+
         $estilo_texto = array(
             'fontSize' => 14,
             'color' => '#475569',
-            'dark' => array('color' => '#CBD5E1'),
+            'dark' => array(
+                'color' => '#CBD5E1',
+            ),
         );
 
+        $direccion = trim((string) $punto['direccion_servicio']);
+        $referencia = trim((string) $punto['referencia_ubicacion']);
+
         $campos = array(
-            'tipo' => 'Tipo: ' . ucfirst($punto['tipo_punto']),
-            'estado' => 'Servicio: ' . ucfirst($punto['status_servicio']),
-            'direccion' => 'Dirección: ' .
-                (trim((string) $punto['direccion_servicio']) ?: 'No registrada'),
-            'referencia' => 'Referencia: ' .
-                (trim((string) $punto['referencia_ubicacion']) ?: 'No registrada'),
+            'direccion' => array(
+                'etiqueta' => 'DIRECCIÓN',
+                'valor' => $direccion !== ''
+                    ? $direccion
+                    : 'No registrada',
+            ),
+            'referencia' => array(
+                'etiqueta' => 'REFERENCIA',
+                'valor' => $referencia !== ''
+                    ? $referencia
+                    : 'No registrada',
+            ),
         );
 
         $hijos = array(
@@ -1167,10 +1224,12 @@ class pantallas extends proyecto
                 'id' => $id . '-codigo',
                 'content' => (string) $punto['codigo'],
                 'style' => array(
-                    'fontSize' => 18,
+                    'fontSize' => 20,
                     'fontWeight' => '700',
                     'color' => '#087CCA',
-                    'dark' => array('color' => '#5AAEC8'),
+                    'dark' => array(
+                        'color' => '#5AAEC8',
+                    ),
                 ),
             ),
             array(
@@ -1181,17 +1240,53 @@ class pantallas extends proyecto
                     'fontSize' => 16,
                     'fontWeight' => '600',
                     'color' => '#082D61',
-                    'marginBottom' => 6,
-                    'dark' => array('color' => '#F4F7FA'),
+                    'dark' => array(
+                        'color' => '#F4F7FA',
+                    ),
                 ),
+            ),
+            array(
+                'type' => 'Text',
+                'id' => $id . '-tipo',
+                'content' => ucfirst($punto['tipo_punto']),
+                'style' => array(
+                    'fontSize' => 13,
+                    'fontWeight' => '600',
+                    'color' => '#087CCA',
+                    'marginTop' => 4,
+                    'marginBottom' => 8,
+                    'dark' => array(
+                        'color' => '#5AAEC8',
+                    ),
+                ),
+            ),
+            array(
+                'type' => 'Container',
+                'id' => $id . '-separador',
+                'style' => array(
+                    'height' => 1,
+                    'backgroundColor' => '#E0E9EE',
+                    'marginBottom' => 4,
+                    'dark' => array(
+                        'backgroundColor' => '#334155',
+                    ),
+                ),
+                'children' => array(),
             ),
         );
 
-        foreach ($campos as $campo => $contenido) {
+        foreach ($campos as $campo => $datos) {
+            $hijos[] = array(
+                'type' => 'Text',
+                'id' => $id . '-' . $campo . '-etiqueta',
+                'content' => $datos['etiqueta'],
+                'style' => $estilo_etiqueta,
+            );
+
             $hijos[] = array(
                 'type' => 'Text',
                 'id' => $id . '-' . $campo,
-                'content' => $contenido,
+                'content' => $datos['valor'],
                 'style' => $estilo_texto,
             );
         }
@@ -1204,9 +1299,9 @@ class pantallas extends proyecto
                 'borderWidth' => 1,
                 'borderColor' => '#E0E9EE',
                 'borderRadius' => 16,
-                'padding' => 16,
+                'padding' => 18,
                 'marginBottom' => 12,
-                'gap' => 6,
+                'gap' => 5,
                 'dark' => array(
                     'backgroundColor' => '#1E293B',
                     'borderColor' => '#334155',
@@ -1248,7 +1343,7 @@ class pantallas extends proyecto
         return array(
             'type'   => 'Button',
             'id'     => $id,
-            'label'  => '← Volver al Menú',
+            'label'  => 'Volver al Menú',
             'style'  => array(
                 'backgroundColor' => 'transparent',
                 'color'           => '#14527F',
