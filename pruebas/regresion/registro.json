@@ -2841,6 +2841,14 @@
       "limites": "Bearer, alcance por ruta, cargas reales, OCR por socket con motor ficticio, configuración de equipos por rol, reportes y cierres con expediente RF-04 con PHP y MySQL aislados."
     },
     {
+      "id": "aguaban_enlace_integral",
+      "tipo": "integracion_bd_efimera_sin_red",
+      "ejecutor": "pruebas/aguaban_enlace/ejecutar.py",
+      "registro": "pruebas/aguaban_enlace/registro.json",
+      "obligatoria": true,
+      "casos": 12
+    },
+    {
       "id": "aguaban_reporte_xlsx",
       "tipo": "xlsx_aislado",
       "ejecutor": "pruebas/aguaban_reporte_xlsx/ejecutar.py",

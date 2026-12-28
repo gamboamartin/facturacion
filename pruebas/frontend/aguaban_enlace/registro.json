@@ -1,0 +1,10 @@
+{
+  "id": "aguaban_enlace_ui",
+  "casos": [
+    "lista_filtra_y_muestra_estados_sin_exponer_facturas",
+    "regla_asocia_punto_emisor_moneda_y_sucursal",
+    "vista_previa_confirma_huella_sin_enviar_al_servidor",
+    "restricciones_y_errores_sin_acciones_indebidas",
+    "navegacion_sin_js_y_adaptacion_movil"
+  ]
+}
