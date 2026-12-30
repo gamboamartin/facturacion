@@ -20,6 +20,10 @@ use PDO;
  *       offlinePrecache: true,        // descargar pantallas para usar sin conexión
  *       offlineIndicator: true,       // #7: franja de "sin conexión" en todas las pantallas
  *       offlineMessage: '...',        // #7: texto de esa franja
+ *       gpsIndicator: true,          // mostrar aviso global si el GPS está apagado
+ *       gpsMessage: '...',           // texto del aviso de GPS
+ *       locationPermissionIndicator: true, // mostrar aviso de permisos de ubicación
+ *       locationPermissionMessage: '...',  // texto del aviso de permisos
  *       pushNotifications: true       // #7: pedir permiso y registrar el dispositivo para notificaciones
  *     }
  *   }
@@ -55,12 +59,20 @@ class app_config
                 'initialScreenId' => self::PANTALLA_INICIAL,
                 'requestTimeoutSeconds' => 15,
                 'offlinePrecache' => true,
+
+                // Aviso global de conectividad.
                 'offlineIndicator' => true,
                 'offlineMessage' => 'Sin conexión, mostrando datos guardados',
-                // #7: la app pide permiso y registra el dispositivo solo si este
-                // servidor tiene Firebase configurado (fcm_cuenta_servicio en
-                // generales). Así cada servidor decide por su configuración,
-                // que no viaja con git, y no hay que tocar este archivo.
+
+                // Aviso global del estado del GPS.
+                'gpsIndicator' => true,
+                'gpsMessage' => 'El sensor de ubicación (GPS) está apagado. Actívalo en los ajustes rápidos de tu teléfono.',
+
+                // Aviso global de permisos de ubicación.
+                'locationPermissionIndicator' => true,
+                'locationPermissionMessage' => 'La aplicación requiere permisos de ubicación.',
+
+                // Notificaciones según la configuración del servidor.
                 'pushNotifications' => $this->notificaciones_configuradas(),
             ),
         );
