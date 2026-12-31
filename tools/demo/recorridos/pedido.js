@@ -48,6 +48,8 @@ async function comprobar(page, partidas, paso) {
 }
 
 module.exports = async function pedido({ page, caso, paso, carpeta, trabajo }) {
+    // La navegación puede mostrar la plantilla antes de que el editor registre la confirmación.
+    await page.locator('#fc-prefactura[data-pf-ready="1"] dialog.pf-dialog').waitFor({ state: 'attached' });
     const ruta = await descargar(page, carpeta, trabajo);
     const archivo = rellenar(ruta, caso.partidas);
     await paso('Plantilla oficial descargada', 'Pedido', 'Pedido', '[data-pf-plantilla]');

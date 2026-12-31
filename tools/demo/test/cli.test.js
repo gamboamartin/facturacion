@@ -172,7 +172,12 @@ test('Vistas nativas con datos ficticios, video y capturas sin conexión', async
         assert.ok(fs.statSync(path.join(carpeta, 'recorrido.mp4')).size > 1000);
         await catalogo['prefactura-consulta'].ejecutar({ page, caso: { ...caso, envio: 50 }, paso });
         assert.equal(trabajo.pasos.length, 5);
-        await page.goto(new URL('index.php?accion=alta', base).href);
+        // Como en la demo, el navegador permite interactuar antes de que llegue el JS diferido.
+        await page.route('**/prefactura.js*', async route => {
+            await new Promise(resolve => setTimeout(resolve, 450));
+            await route.fallback();
+        });
+        await page.goto(new URL('index.php?accion=alta', base).href, { waitUntil: 'commit' });
         const casoPedido = { partidas: [
             { codigo: 'DEMO-MATERIAL', descripcion: 'Material', cantidad: 2, precio: 300 },
             { codigo: 'DEMO-MANO-OBRA', descripcion: 'Mano de obra', cantidad: 1, precio: 200 },
