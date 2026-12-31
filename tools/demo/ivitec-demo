@@ -1,0 +1,95 @@
+#!/usr/bin/env node
+'use strict';
+
+const path = require('node:path');
+const fs = require('node:fs');
+const { isDeepStrictEqual } = require('node:util');
+const { argumentos, normalizar, cargar, datosCaso, disponibilidad, idValido } = require('./solicitud');
+const trabajos = require('./trabajos');
+const catalogo = require('./recorridos/catalogo');
+const { navegador } = require('./navegador');
+
+process.umask(0o077);
+
+async function listar(entrada) {
+    let remoto;
+    const solicitud = { escenario: 'listar', caso: 'floreria' };
+    try {
+        remoto = await navegador(entrada, solicitud, null, () => {});
+    } catch {
+        remoto = { estado: 'no disponible', motivo: 'No se pudo verificar la sesión de documentación.',
+            etapa: solicitud.etapa };
+    }
+    const escenarios = Object.entries(catalogo).map(([id, recorrido]) => {
+        let estado = disponibilidad(entrada, id, remoto.permisos);
+        if (estado.estado === 'disponible' && !remoto.permisos) estado = remoto;
+        return { id, descripcion: recorrido.descripcion, perfil: entrada.perfil, revision: recorrido.revision, ...estado };
+    });
+    return { version: remoto.version ?? entrada.version, instalacion: entrada.instalacion, escenarios };
+}
+
+function existente(solicitud) {
+    const previo = trabajos.leer(solicitud.id);
+    if (!previo) return null;
+    const original = Object.fromEntries(Object.keys(solicitud).map(k => [k, previo[k]]));
+    if (isDeepStrictEqual(original, solicitud)) return previo;
+    return { id: solicitud.id, estado: 'denegado', resultado: 'Identificador ya reservado con otros parámetros.' };
+}
+
+async function ejecutar(entrada, solicitud) {
+    const { escenario, caso } = solicitud;
+    const disponible = disponibilidad(entrada, escenario);
+    if (disponible.estado !== 'disponible') {
+        return { ...solicitud, estado: disponible.estado, resultado: disponible.motivo, version: entrada.version, evidencia: null };
+    }
+    datosCaso(entrada, caso);
+    const trabajo = trabajos.iniciar(solicitud, entrada.version, catalogo[escenario].revision);
+    const verificar = () => trabajos.verificar(trabajo);
+    const cancelar = () => trabajos.cancelar(trabajo.id);
+    process.on('SIGTERM', cancelar);
+    process.on('SIGINT', cancelar);
+    trabajo.estado = 'en curso';
+    trabajos.guardar(trabajo);
+    try {
+        const resultado = await navegador(entrada, trabajo, path.join(trabajos.raiz, trabajo.id), verificar);
+        verificar();
+        return trabajos.terminar(trabajo, resultado);
+    } catch {
+        const estado = trabajo.estado === 'en curso' ? 'fallido' : trabajo.estado;
+        return trabajos.terminar(trabajo, { estado, motivo: 'El recorrido terminó sin evidencia válida.' });
+    } finally {
+        process.off('SIGTERM', cancelar);
+        process.off('SIGINT', cancelar);
+    }
+}
+
+async function principal() {
+    const [accion, datos] = argumentos(process.argv.slice(2));
+    trabajos.preparar();
+    const solicitud = accion === 'ejecutar' ? normalizar(datos) : datos;
+    const bloqueo = trabajos.bloquear();
+    try {
+        const retirados = bloqueo === null ? 0 : trabajos.depurar();
+        if (accion === 'depurar') return { retirados };
+        if (accion === 'cancelar' || accion === 'estado') {
+            if (!idValido(datos.id)) throw new Error();
+            return trabajos[accion === 'estado' ? 'leer' : 'cancelar'](datos.id)
+                ?? { id: datos.id, estado: 'no disponible', resultado: 'Identificador desconocido.' };
+        }
+        if (bloqueo === null) {
+            return (solicitud.id && existente(solicitud)) ?? { estado: 'no disponible', resultado: 'Hay una ejecución activa.' };
+        }
+        if (accion === 'listar') return await listar(cargar(datos.instalacion ?? 'demo-ivitec'));
+        return existente(solicitud) ?? await ejecutar(cargar(solicitud.instalacion), solicitud);
+    } finally {
+        if (bloqueo !== null) fs.closeSync(bloqueo);
+    }
+}
+
+principal().then(resultado => {
+    if (['denegado', 'no disponible', 'fallido', 'cancelado', 'vencido'].includes(resultado.estado)) process.exitCode = 1;
+    console.log(JSON.stringify(resultado));
+}).catch(() => {
+    process.exitCode = 1;
+    console.log(JSON.stringify({ estado: 'denegado', resultado: 'Solicitud o instalación inválida.' }));
+});

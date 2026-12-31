@@ -2849,6 +2849,15 @@
       "casos": 12
     },
     {
+      "id": "demo_documentacion",
+      "tipo": "integracion_bd_efimera_sin_red",
+      "ejecutor": "pruebas/demo_documentacion/ejecutar.py",
+      "registro": "pruebas/demo_documentacion/registro.json",
+      "obligatoria": true,
+      "casos": 6,
+      "limites": "Autorización por sesión y grupo, aislamiento, revocación, expiración, CLI y evidencia de prefacturas en Chromium con datos ficticios."
+    },
+    {
       "id": "aguaban_reporte_xlsx",
       "tipo": "xlsx_aislado",
       "ejecutor": "pruebas/aguaban_reporte_xlsx/ejecutar.py",

@@ -1,0 +1,13 @@
+{
+  "id": "demo_documentacion",
+  "tipo": "integracion_bd_efimera_sin_red",
+  "estado_esperado": "PASS_DEMO_DOCUMENTACION",
+  "casos": [
+    "Aislamiento por sesión, rol, navegador y registro en MySQL efímero",
+    "Los argumentos y el JSON se normalizan igual, sin rutas ni instrucciones libres",
+    "El catálogo distingue ausencia de función y permiso revocado",
+    "El navegador admite únicamente acciones de la demo y sus recursos",
+    "Bloqueo, cancelación, caducidad y aislamiento local",
+    "Vistas nativas con datos ficticios, video y capturas sin conexión"
+  ]
+}
