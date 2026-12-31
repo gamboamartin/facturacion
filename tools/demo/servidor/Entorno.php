@@ -10,7 +10,7 @@ use RuntimeException;
 final class Entorno
 {
     public const DIRECTORIO = '/etc/demo-ivitec-docs';
-    public const ESCENARIOS = ['prefactura-envio', 'prefactura-consulta'];
+    public const ESCENARIOS = ['prefactura-envio', 'prefactura-consulta', 'pedido-excel'];
 
     public static function cargar(): array
     {

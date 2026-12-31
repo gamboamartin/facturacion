@@ -67,6 +67,7 @@ caso_pf('instalacion_optativa_idempotente_sin_tocar_factura',function()use($p,&$
  check_pf($r2['filas_nuevas']===[],'Instalación duplicó catálogo');
  check_pf(fiscal_pf()===$antesFiscal,'Instalación alteró factura');
 });
+require __DIR__.'/pedido_escenarios.php';
 caso_pf('prefactura_guarda_snapshot_sin_folio_ni_pac',function()use($antesFiscal){
  $r=nuevo_pf()->crear(datos_pf());
  check_pf($r['estado']==='borrador'&&$r['revision']===1&&str_starts_with($r['codigo'],'PF-'),'Prefactura no creada');

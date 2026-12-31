@@ -43,13 +43,16 @@ final class Recorrido
             'prefactura-envio' => in_array('prefactura-envio', $permitidos, true)
                 && $acl['consulta'] && $acl['modifica'] && $acl['modifica_bd'],
             'prefactura-consulta' => in_array('prefactura-consulta', $permitidos, true) && $acl['consulta'],
+            'pedido-excel' => in_array('pedido-excel', $permitidos, true)
+                && $acl['alta'] && ($acl['plantilla_pedido'] ?? false) && ($acl['importar_pedido'] ?? false),
         ];
     }
 
     public function autorizar(string $escenario, string $caso): int
     {
         $usuario = $this->identidad();
-        if (!in_array($caso, self::CASOS, true)
+        $casoPermitido = $escenario === 'pedido-excel' ? $caso === 'pedido-demo' : in_array($caso, self::CASOS, true);
+        if (!$casoPermitido
             || ($escenario !== 'listar' && !($this->escenarios($usuario)[$escenario] ?? false))) {
             throw new RuntimeException('Escenario o caso no autorizado.', 403);
         }
@@ -91,7 +94,7 @@ final class Recorrido
     /** La semilla y su vínculo se confirman juntos, antes de mostrar el ejercicio. */
     public function preparar(array $fila, callable $semilla): int
     {
-        if ($fila['escenario'] === 'listar' || $fila['prefactura_id'] !== null) {
+        if (in_array($fila['escenario'], ['listar', 'pedido-excel'], true) || $fila['prefactura_id'] !== null) {
             return (int)$fila['prefactura_id'];
         }
         $this->db->beginTransaction();

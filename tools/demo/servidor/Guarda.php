@@ -19,6 +19,7 @@ final class Guarda
         $this->servicio->depurar();
         $seccion = $_GET['seccion'] ?? 'adm_session';
         $accion = $_GET['accion'] ?? 'login';
+        $this->exigir(!$_FILES || ($seccion === 'fc_prefactura' && $accion === 'importar_pedido'));
         if ($seccion === 'adm_session' && $accion === 'login') {
             $this->exigir($_SERVER['REQUEST_METHOD'] === 'GET' && !isset($_GET['session_id']));
             return;
@@ -36,7 +37,7 @@ final class Guarda
         $this->exigir(($_SERVER['HTTP_HOST'] ?? '') === $this->config['host']
             && ($_SERVER['HTTPS'] ?? '') === 'on'
             && in_array($ruta, [$this->config['ruta'], $this->config['ruta'].'index.php'], true));
-        $this->exigir(!$_FILES && !isset($_SERVER['HTTP_AUTHORIZATION'])
+        $this->exigir(!isset($_SERVER['HTTP_AUTHORIZATION'])
             && !array_diff(array_keys($_GET), ['seccion','accion','session_id','registro_id','adm_menu_id',
                 'mensaje','tipo_mensaje','error']));
         foreach ($_GET as $valor) {
@@ -107,8 +108,12 @@ final class Guarda
             $this->inicio($fila);
             return;
         }
-        $this->exigir($seccion === 'fc_prefactura' && $fila['prefactura_id'] !== null
-            && ($_GET['registro_id'] ?? '') === (string)$fila['prefactura_id']);
+        $this->exigir($seccion === 'fc_prefactura');
+        if ($fila['escenario'] === 'pedido-excel') {
+            $this->exigir(!isset($_GET['registro_id']) && $fila['prefactura_id'] === null);
+        } else {
+            $this->exigir($fila['prefactura_id'] !== null && ($_GET['registro_id'] ?? '') === (string)$fila['prefactura_id']);
+        }
         $this->validarAccion($accion, $fila['escenario']);
     }
 
@@ -117,10 +122,14 @@ final class Guarda
         $acciones = match ($escenario) {
             'prefactura-envio' => ['consulta'=>'GET','modifica'=>'GET','modifica_bd'=>'POST'],
             'prefactura-consulta' => ['consulta'=>'GET'],
+            'pedido-excel' => ['alta'=>'GET','plantilla_pedido'=>'GET','importar_pedido'=>'POST'],
             default => [],
         };
         $this->exigir(isset($acciones[$accion]) && $acciones[$accion] === $_SERVER['REQUEST_METHOD']);
         $this->exigir(!isset($_POST['registro_id']) && !isset($_POST['accion']) && !isset($_POST['seccion']));
+        if ($accion === 'importar_pedido') {
+            $this->exigir(array_keys($_FILES) === ['pedido'] && array_keys($_POST) === ['csrf']);
+        }
     }
 
     private function inicio(array $fila): void
@@ -134,10 +143,15 @@ final class Guarda
             'seccion'=>'fc_prefactura', 'accion'=>$fila['escenario'] === 'prefactura-envio' ? 'modifica' : 'consulta',
             'registro_id'=>$id, 'session_id'=>$fila['name'],
         ]) : '#';
+        if ($fila['escenario'] === 'pedido-excel') {
+            $destino = 'index.php?'.http_build_query([
+                'seccion'=>'fc_prefactura', 'accion'=>'alta', 'session_id'=>$fila['name'],
+            ]);
+        }
         $escapar = static fn(string $s): string => htmlspecialchars($s, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8');
         $enlace = '<a id="demo-recorrido" data-version="'.$escapar($this->config['version'])
             .'" data-escenarios="'.$escapar(json_encode($escenarios, JSON_THROW_ON_ERROR))
-            .'" href="'.$escapar($destino).'">'.($id ? 'Abrir prefactura de demostración' : 'Escenarios disponibles').'</a>';
+            .'" href="'.$escapar($destino).'">'.($destino !== '#' ? 'Abrir prefactura de demostración' : 'Escenarios disponibles').'</a>';
         ob_start(static function (string $html) use ($enlace): string {
             return preg_replace('/(<body\b[^>]*>)/i', '$1'.$enlace, $html, 1) ?? $html;
         });

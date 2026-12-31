@@ -15,7 +15,7 @@ module.exports = Object.freeze({
     },
     'pedido-excel': {
         descripcion: 'Importar dos renglones mediante la plantilla oficial.',
-        motivo: 'Facturación debe aportar el importador de pedidos y su plantilla oficial.',
+        revision: 1, accion: 'alta', ejecutar: require('./pedido'),
     },
     'ticket-unico': {
         descripcion: 'Comprobar la emisión única entre caja y portal.',

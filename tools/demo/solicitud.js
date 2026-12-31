@@ -48,7 +48,7 @@ function argumentos(argv) {
 function normalizar(datos) {
     exigir(datos && typeof datos === 'object' && !Array.isArray(datos));
     exigir(Object.keys(datos).every(k => campos.includes(k)));
-    const { id, escenario, instalacion = 'demo-ivitec', caso = 'floreria', vista = 'escritorio',
+    const { id, escenario, instalacion = 'demo-ivitec', caso = escenario === 'pedido-excel' ? 'pedido-demo' : 'floreria', vista = 'escritorio',
         salidas = ['png', 'mp4', 'json'] } = datos;
     exigir(idValido(id) && demo(instalacion) && idValido(escenario) && idValido(caso));
     exigir(typeof vista === 'string' && Object.hasOwn(vistas, vista));
@@ -79,6 +79,14 @@ function dimensiones(entrada, vista) {
 
 function datosCaso(entrada, caso) {
     const datos = entrada.casos[caso];
+    if (caso === 'pedido-demo') {
+        exigir(Array.isArray(datos?.partidas) && datos.partidas.length === 2);
+        for (const fila of datos.partidas) {
+            exigir(/^DEMO-[A-Z-]{1,30}$/.test(fila.codigo) && /^[\p{L} ]{1,50}$/u.test(fila.descripcion));
+            exigir([fila.cantidad, fila.precio].every(x => Number.isInteger(x) && x >= 1 && x <= 999999));
+        }
+        return datos;
+    }
     exigir(datos && typeof datos.concepto === 'string' && /^[\p{L} ]{1,50}$/u.test(datos.concepto));
     exigir([datos.importe, datos.envio, datos.nuevo].every(x => Number.isInteger(x) && x >= 1 && x <= 999999));
     return datos;

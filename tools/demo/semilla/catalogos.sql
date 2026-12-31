@@ -6,7 +6,7 @@ INSERT INTO adm_accion_grupo (adm_accion_id,adm_grupo_id,status,usuario_alta_id,
 SELECT a.id,1,'activo',1,1,CONCAT('DOC-',a.id),CONCAT('DOC-',a.id),a.descripcion,a.descripcion
 FROM adm_accion a JOIN adm_seccion s ON s.id=a.adm_seccion_id
 WHERE a.seguridad='activo' AND a.status='activo'
-AND ((s.descripcion='fc_prefactura' AND a.descripcion IN ('consulta','modifica','modifica_bd'))
+AND ((s.descripcion='fc_prefactura' AND a.descripcion IN ('consulta','modifica','modifica_bd','alta','plantilla_pedido','importar_pedido'))
     OR (s.descripcion='adm_session' AND a.descripcion IN ('inicio','logout','login','loguea')));
 INSERT INTO fc_prefactura_validacion_config(id,exigir_prefactura,permitir_excepciones,usuario_update_id)
 VALUES (1,0,0,1);
@@ -54,5 +54,6 @@ SELECT 'activo',codigo,concepto,codigo,codigo,concepto,1,1,precio,(SELECT MIN(id
     (SELECT id FROM cat_sat_unidad WHERE codigo='E48'),(SELECT id FROM cat_sat_obj_imp WHERE codigo='01'),
     (SELECT MIN(id) FROM com_tipo_producto),(SELECT MIN(id) FROM cat_sat_conf_imps),'inactivo','01010101'
 FROM (SELECT 'DEMO-ARREGLO' codigo,'Arreglo' concepto,600 precio UNION ALL
-      SELECT 'DEMO-MATERIAL','Material',300 UNION ALL SELECT 'DEMO-ENVIO','Envío',80) productos;
+      SELECT 'DEMO-MATERIAL','Material',300 UNION ALL SELECT 'DEMO-ENVIO','Envío',80 UNION ALL
+      SELECT 'DEMO-MANO-OBRA','Mano de obra',200) productos;
 COMMIT;

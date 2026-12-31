@@ -50,11 +50,12 @@ function cancelar(id) {
 function retirar(trabajo, estado) {
     const carpeta = path.join(raiz, trabajo.id);
     for (const archivo of fs.readdirSync(carpeta)) {
-        if (/^(?:\d{2}\.png|recorrido\.mp4|\.cancelar)$/.test(archivo)) fs.unlinkSync(path.join(carpeta, archivo));
+        if (/^(?:\d{2}\.png|recorrido\.mp4|plantilla-pedido\.xlsx|\.cancelar)$/.test(archivo)) fs.unlinkSync(path.join(carpeta, archivo));
     }
     trabajo.estado = estado;
     trabajo.resultado = 'Evidencia retirada.';
     trabajo.pasos = [];
+    delete trabajo.plantilla;
     trabajo.evidencia = null;
     guardar(trabajo);
 }

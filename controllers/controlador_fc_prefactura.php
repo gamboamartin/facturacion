@@ -12,6 +12,7 @@ use gamboamartin\errores\errores;
 use gamboamartin\facturacion\models\_factura_correccion;
 use gamboamartin\facturacion\models\_prefactura_acceso;
 use gamboamartin\facturacion\models\_prefactura_evidencia_http;
+use gamboamartin\facturacion\models\_prefactura_pedido_excel;
 use gamboamartin\facturacion\models\fc_prefactura;
 use InvalidArgumentException;
 use PDO;
@@ -554,12 +555,77 @@ final class controlador_fc_prefactura extends controler
     public function alta(bool $header = true, bool $ws = false): array|stdClass
     {
         return $this->leer('alta', function (): void {
-            $this->prefactura_config['catalogos'] = $this->prefacturas->catalogos();
-            $this->prefactura_config['registro'] = ['estado' => 'borrador', 'revision' => 0,
-                'cabecera' => ['fecha' => date('Y-m-d'), 'exportacion' => '01'],
-                'partidas' => [], 'correos' => [], 'relaciones' => [], 'totales' => []];
+            $this->preparar_alta();
             $this->recuperar_captura('alta');
         });
+    }
+
+    private function preparar_alta(): void
+    {
+        $this->prefactura_config['catalogos'] = $this->prefacturas->catalogos();
+        $this->prefactura_config['registro'] = ['estado' => 'borrador', 'revision' => 0,
+            'cabecera' => ['fecha' => date('Y-m-d'), 'exportacion' => '01'],
+            'partidas' => [], 'correos' => [], 'relaciones' => [], 'totales' => []];
+    }
+
+    /** La plantilla y el lector comparten la misma definición de columnas. */
+    public function plantilla_pedido(bool $header = true, bool $ws = false): never
+    {
+        try {
+            $this->exigir('plantilla_pedido');
+            $this->exigir('alta');
+            if (($_SERVER['REQUEST_METHOD'] ?? '') !== 'GET') {
+                throw new RuntimeException('Descarga la plantilla desde Nueva prefactura.', 405);
+            }
+            $contenido = _prefactura_pedido_excel::plantilla();
+            while (ob_get_level() > 0) {
+                ob_end_clean();
+            }
+            header('Content-Type: application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');
+            header('Content-Disposition: attachment; filename="plantilla-pedido.xlsx"');
+            header('X-Content-Type-Options: nosniff');
+            header('Cache-Control: private, no-store');
+            header('Content-Length: '.strlen($contenido));
+            exit($contenido);
+        } catch (Throwable $error) {
+            $resultado = $this->error($error);
+            header('Content-Type: text/plain; charset=utf-8');
+            exit($resultado['mensaje']);
+        }
+    }
+
+    /** Precarga el editor. El alta definitiva conserva sus validaciones y permisos. */
+    public function importar_pedido(bool $header = true, bool $ws = false): array
+    {
+        return $this->leer('importar_pedido', function (): void {
+            $this->exigir('alta');
+            $this->validar_post();
+            $this->preparar_alta();
+            $productos = $this->prefactura_config['catalogos']['com_producto'];
+            $partidas = _prefactura_pedido_excel::leer($this->archivo_pedido(), $productos);
+            $porId = array_column($productos, null, 'id');
+            $campos = array_flip(['cat_sat_obj_imp_id', 'cat_sat_conf_imps_id', 'unidad', 'clave_sat']);
+            foreach ($partidas as &$partida) {
+                $partida += array_intersect_key($porId[$partida['com_producto_id']], $campos);
+            }
+            unset($partida);
+            $this->prefactura_config['registro']['partidas'] = $partidas;
+            $this->prefactura_config['pedido_importado'] = true;
+        });
+    }
+
+    private function archivo_pedido(): string
+    {
+        $archivo = $_FILES['pedido'] ?? null;
+        if (array_keys($_FILES) !== ['pedido'] || array_keys($_POST) !== ['csrf']
+            || !is_array($archivo) || ($archivo['error'] ?? null) !== UPLOAD_ERR_OK
+            || !is_string($archivo['tmp_name'] ?? null) || !is_uploaded_file($archivo['tmp_name'])) {
+            throw new InvalidArgumentException('Selecciona un archivo de pedido en formato XLSX.');
+        }
+        if (!is_string($archivo['name'] ?? null) || !str_ends_with(strtolower($archivo['name']), '.xlsx')) {
+            throw new InvalidArgumentException('Usa la plantilla de pedido en formato XLSX.');
+        }
+        return $archivo['tmp_name'];
     }
 
     public function modifica(bool $header = true, bool $ws = false): array|stdClass
@@ -789,14 +855,7 @@ final class controlador_fc_prefactura extends controler
         $capturaConservada = false;
         try {
             $this->exigir($accion);
-            if (($_SERVER['REQUEST_METHOD'] ?? 'GET') !== 'POST') {
-                throw new RuntimeException('Esta operación requiere enviar el formulario.', 405);
-            }
-            $csrf = $_POST['csrf'] ?? null;
-            if (!is_string($csrf) || !is_string($_SESSION['fc_prefactura_csrf'] ?? null)
-                || !hash_equals($_SESSION['fc_prefactura_csrf'], $csrf)) {
-                throw new RuntimeException('La sesión del formulario venció. Actualiza la pantalla.', 403);
-            }
+            $this->validar_post();
             $capturaAutorizada = true;
             $registro = $escribir();
             $this->prefactura_config['registro'] = $registro;
@@ -854,6 +913,18 @@ final class controlador_fc_prefactura extends controler
                 exit($resultado['mensaje']);
             }
             return $resultado;
+        }
+    }
+
+    private function validar_post(): void
+    {
+        if (($_SERVER['REQUEST_METHOD'] ?? 'GET') !== 'POST') {
+            throw new RuntimeException('Esta operación requiere enviar el formulario.', 405);
+        }
+        $csrf = $_POST['csrf'] ?? null;
+        if (!is_string($csrf) || !is_string($_SESSION['fc_prefactura_csrf'] ?? null)
+            || !hash_equals($_SESSION['fc_prefactura_csrf'], $csrf)) {
+            throw new RuntimeException('La sesión del formulario venció. Actualiza la pantalla.', 403);
         }
     }
 

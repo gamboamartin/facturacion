@@ -2686,7 +2686,7 @@
       "registro": "pruebas/prefactura_integracion/registro.json",
       "ejecutor": "pruebas/prefactura_integracion/ejecutar.py",
       "obligatoria_antes_commit": true,
-      "casos": 57
+      "casos": 85
     },
     {
       "id": "pdf_ivitec",

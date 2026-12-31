@@ -16,7 +16,7 @@ function credencial(instalacion) {
     }
 }
 
-function permitida(base, request) {
+function permitida(base, request, escenario) {
     const url = new URL(request.url);
     if (url.origin !== base.origin || !url.pathname.startsWith(base.pathname)) return false;
     const ruta = url.pathname.slice(base.pathname.length);
@@ -27,6 +27,11 @@ function permitida(base, request) {
     }
     const accion = url.searchParams.get('accion');
     const seccion = url.searchParams.get('seccion');
+    if (seccion === 'fc_prefactura' && escenario === 'pedido-excel') {
+        return (request.method === 'GET' && ['alta', 'plantilla_pedido'].includes(accion))
+            || (request.method === 'POST' && accion === 'importar_pedido');
+    }
+    if (seccion === 'fc_prefactura' && ['alta', 'plantilla_pedido', 'importar_pedido'].includes(accion)) return false;
     if (request.method === 'POST') {
         return (seccion === 'adm_session' && accion === 'loguea')
             || (seccion === 'fc_prefactura' && accion === 'modifica_bd');
@@ -35,11 +40,11 @@ function permitida(base, request) {
         || (seccion === 'fc_prefactura' && ['consulta', 'modifica'].includes(accion)));
 }
 
-async function restringir(page, entrada) {
+async function restringir(page, entrada, escenario) {
     const base = new URL(entrada.url);
     const cdp = await page.context().newCDPSession(page);
     cdp.on('Fetch.requestPaused', ({ request, requestId }) => {
-        const permitido = permitida(base, request);
+        const permitido = permitida(base, request, escenario);
         const metodo = permitido ? 'Fetch.continueRequest' : 'Fetch.failRequest';
         const parametros = permitido ? { requestId } : { requestId, errorReason: 'BlockedByClient' };
         cdp.send(metodo, parametros).catch(() => {});
@@ -104,7 +109,7 @@ async function recorrer(page, entrada, trabajo, carpeta, verificar) {
         trabajo.etapa = 'abrir prefactura';
         await enlace.click();
         trabajo.etapa = 'comprobar conceptos';
-        await recorrido.ejecutar({ page, caso: datosCaso(entrada, trabajo.caso),
+        await recorrido.ejecutar({ page, caso: datosCaso(entrada, trabajo.caso), carpeta, trabajo,
             paso: registrar(page, carpeta, trabajo, verificar) });
         return { estado: 'completado', motivo: 'Valores verificados en la interfaz.' };
     } finally {
@@ -119,9 +124,9 @@ async function navegador(entrada, trabajo, carpeta, verificar) {
         headless: true, args: ['--disable-dev-shm-usage'] });
     try {
         const page = await browser.newPage({ viewport: dimensiones(entrada, trabajo.vista ?? 'escritorio'),
-            serviceWorkers: 'block', acceptDownloads: false });
+            serviceWorkers: 'block', acceptDownloads: trabajo.escenario === 'pedido-excel' });
         page.setDefaultTimeout(12000);
-        await restringir(page, entrada);
+        await restringir(page, entrada, trabajo.escenario);
         verificar();
         const codigo = await ingresar(page, entrada, trabajo);
         const url = new URL(page.url());

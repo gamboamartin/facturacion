@@ -48,9 +48,12 @@ function laboratorio(string $socket): PDO
         INSERT INTO adm_menu VALUES (1,'activo');
         INSERT INTO adm_seccion VALUES (1,1,'fc_prefactura','activo');
         INSERT INTO adm_accion VALUES (1,1,'consulta','activo','activo'),(2,1,'modifica','activo','activo'),
-            (3,1,'modifica_bd','activo','activo');
-        INSERT INTO adm_accion_grupo VALUES (4,1,'activo'),(4,2,'activo'),(4,3,'activo');
-        INSERT INTO adm_session VALUES (1,'1234567890',7,'activo'),(2,'1234567891',7,'activo');
+            (3,1,'modifica_bd','activo','activo'),(4,1,'alta','activo','activo'),
+            (5,1,'plantilla_pedido','activo','activo'),(6,1,'importar_pedido','activo','activo');
+        INSERT INTO adm_accion_grupo VALUES (4,1,'activo'),(4,2,'activo'),(4,3,'activo'),
+            (4,4,'activo'),(4,5,'activo'),(4,6,'activo');
+        INSERT INTO adm_session VALUES (1,'1234567890',7,'activo'),(2,'1234567891',7,'activo'),
+            (3,'1234567892',7,'activo');
         INSERT INTO fc_prefactura VALUES (100,7,'borrador')");
     $db->exec(file_get_contents(__DIR__.'/schema.sql'));
     return $db;
@@ -119,6 +122,34 @@ function comprobar(PDO $db, array $config): void
     rechaza(fn() => $r->validar('1234567891', $cookie), 401);
     $r->depurar();
     exige($r->activo() === null);
+    comprobar_pedido($db, $config, $r, $cookie);
+}
+
+function comprobar_pedido(PDO $db, array $config, Recorrido $r, string $cookie): void
+{
+    $usuario = $r->autorizar('pedido-excel', 'pedido-demo');
+    rechaza(fn() => $r->autorizar('pedido-excel', 'papeleria'), 403);
+    $r->reservar($usuario, '1234567892', $cookie, 'pedido-excel', 'pedido-demo');
+    exige($r->preparar($r->activo(), fn() => throw new RuntimeException()) === 0);
+    $guardia = new Guarda($r, $config);
+    $_SERVER = ['HTTP_HOST'=>$config['host'], 'HTTPS'=>'on', 'REQUEST_METHOD'=>'GET',
+        'REQUEST_URI'=>$config['ruta'].'index.php'];
+    $_GET = ['seccion'=>'fc_prefactura', 'accion'=>'alta', 'session_id'=>'1234567892'];
+    $_COOKIE = [Recorrido::COOKIE=>$cookie];
+    $guardia->aplicar();
+    $_GET['accion'] = 'plantilla_pedido';
+    $guardia->aplicar();
+    $_GET['accion'] = 'importar_pedido';
+    $_SERVER['REQUEST_METHOD'] = 'POST';
+    $_POST = ['csrf'=>str_repeat('a', 64)];
+    $_FILES = ['pedido'=>['name'=>'pedido-demo.xlsx']];
+    $guardia->aplicar();
+    $_GET['accion'] = 'alta_bd';
+    rechaza(fn() => $guardia->aplicar(), 403);
+    $db->exec("UPDATE adm_accion_grupo SET status='inactivo' WHERE adm_accion_id=6");
+    rechaza(fn() => $r->autorizar('pedido-excel', 'pedido-demo'), 403);
+    $r->depurar();
+    exige($r->activo() === null && (int)$db->query('SELECT COUNT(*) FROM fc_prefactura')->fetchColumn() === 1);
 }
 
 comprobar(laboratorio($argv[1]), configuracion());

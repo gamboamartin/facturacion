@@ -17,6 +17,7 @@ const solicitud = { id: 'doc-001', escenario: 'prefactura-envio', vista: 'movil'
 test('Los argumentos y el JSON se normalizan igual, sin rutas ni instrucciones libres', () => {
     const [, args] = argumentos(['ejecutar', '--id', 'doc-001', '--escenario', 'prefactura-envio', '--vista', 'movil']);
     assert.deepEqual(normalizar(args), normalizar(solicitud));
+    assert.equal(normalizar({ ...solicitud, escenario: 'pedido-excel' }).caso, 'pedido-demo');
     assert.throws(() => argumentos(['ejecutar', '--solicitud', '../solicitud.json']));
     assert.throws(() => argumentos(['estado', '--id', 'doc-001', '--id', 'doc-001']));
     for (const campos of [{ id: '../doc' }, { vista: 'otra' }, { url: 'https://otro.test' },
@@ -30,6 +31,7 @@ test('El catálogo distingue ausencia de función y permiso revocado', () => {
     assert.equal(disponibilidad(entrada, 'prefactura-envio', { 'prefactura-envio': false }).estado, 'denegado');
     assert.equal(disponibilidad(entrada, 'prefactura-consulta').estado, 'denegado');
     assert.equal(disponibilidad(entrada, 'ticket-unico').estado, 'no disponible');
+    assert.equal(disponibilidad(entrada, 'pedido-excel').estado, 'denegado');
     assert.equal(disponibilidad(entrada, 'prefactura-envio', { 'prefactura-envio': true }).estado, 'disponible');
 });
 
@@ -38,6 +40,14 @@ test('El navegador admite únicamente acciones de la demo y sus recursos', () =>
     assert.ok(permiso('index.php?seccion=adm_session&accion=loguea', 'POST'));
     assert.ok(permiso('index.php?seccion=fc_prefactura&accion=modifica_bd', 'POST'));
     assert.ok(permiso('css/fc_prefactura/prefactura.css'));
+    const pedido = (accion, method) => permitida(base,
+        { url: new URL('index.php?seccion=fc_prefactura&accion=' + accion, base).href, method }, 'pedido-excel');
+    assert.ok(pedido('alta', 'GET'));
+    assert.ok(pedido('plantilla_pedido', 'GET'));
+    assert.ok(pedido('importar_pedido', 'POST'));
+    assert.equal(pedido('alta_bd', 'POST'), false);
+    assert.equal(pedido('modifica_bd', 'POST'), false);
+    assert.equal(permiso('index.php?seccion=fc_prefactura&accion=importar_pedido', 'POST'), false);
     for (const url of ['../../index.php', '/demo-ivitec/index.php', 'https://otro.invalid/',
         'index.php?seccion=fc_factura&accion=timbra_xml', 'index.php?seccion=adm_usuario&accion=lista',
         'index.php?seccion=fc_prefactura&accion=crear_factura', 'api/sesion']) {
@@ -61,6 +71,10 @@ test('Bloqueo, cancelación, caducidad y aislamiento local', () => {
         trabajos.cancelar(primero.id);
         assert.throws(() => trabajos.verificar(primero));
         assert.equal(primero.estado, 'cancelado');
+        const plantilla = path.join(trabajos.raiz, primero.id, 'plantilla-pedido.xlsx');
+        fs.writeFileSync(plantilla, 'ficticia');
+        trabajos.terminar(primero, { estado: 'cancelado', motivo: 'Cancelado' });
+        assert.equal(fs.existsSync(plantilla), false);
         trabajos.verificar(segundo);
         segundo.inicio = Date.now() - 1200001;
         assert.throws(() => trabajos.verificar(segundo));
@@ -73,13 +87,45 @@ test('Bloqueo, cancelación, caducidad y aislamiento local', () => {
     }
 });
 
-function vista(modo, envio) {
+function vista(modo, envio, pedido = null) {
     const raiz = path.resolve(__dirname, '../../..');
     const fuente = fs.readFileSync(path.join(raiz, 'pruebas/frontend/prefactura/renderizar.php'), 'utf8');
     const datos = "$d['partidas']=[['com_producto_id'=>1,'descripcion'=>'Arreglo','cantidad'=>'1','valor_unitario'=>'600'],"
         + "['com_producto_id'=>2,'descripcion'=>'Envío','cantidad'=>'1','valor_unitario'=>'" + envio + "']];";
-    const php = fuente.replace('$registro=(new', datos + '$registro=(new');
+    let php = fuente.replace('$registro=(new', datos + '$registro=(new');
+    if (pedido) {
+        const importacion = "require $root.'/vendor/autoload.php';"
+            + "$catalogos['com_producto'][0]['codigo']='DEMO-MATERIAL';"
+            + "$catalogos['com_producto'][1]['codigo']='DEMO-MANO-OBRA';"
+            + "$controlador->prefactura_config['catalogos']=$catalogos;"
+            + "$controlador->prefactura_config['pedido_importado']=true;"
+            + "$controlador->prefactura_config['registro']['partidas']="
+            + "\\gamboamartin\\facturacion\\models\\_prefactura_pedido_excel::leer($argv[3],$catalogos['com_producto']);";
+        php = php.replace('$controlador->prefactura_config[\'folios\']=', importacion + '$controlador->prefactura_config[\'folios\']=');
+        return execFileSync('php', ['--', raiz, modo, pedido], { input: php, encoding: 'utf8' });
+    }
     return execFileSync('php', ['--', raiz, modo], { input: php, encoding: 'utf8' });
+}
+
+function pedidoExcel(raiz, carpeta) {
+    const plantilla = execFileSync('php', ['-r', "require 'vendor/autoload.php';"
+        + "echo \\gamboamartin\\facturacion\\models\\_prefactura_pedido_excel::plantilla();"], { cwd: raiz });
+    return async (route, accion) => {
+        if (accion === 'plantilla_pedido') {
+            return route.fulfill({ headers: { 'content-disposition': 'attachment; filename=pedido.xlsx' },
+                contentType: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet', body: plantilla });
+        }
+        if (accion === 'importar_pedido') {
+            const body = route.request().postDataBuffer();
+            const inicio = body.indexOf('PK\x03\x04');
+            const fin = body.lastIndexOf('PK\x05\x06');
+            assert.ok(inicio > 0 && fin > inicio);
+            const archivo = path.join(carpeta, 'prueba.xlsx');
+            fs.writeFileSync(archivo, body.subarray(inicio, fin + 22));
+            return route.fulfill({ contentType: 'text/html', body: vista('alta', 0, archivo) });
+        }
+        return route.fulfill({ contentType: 'text/html', body: vista('alta', 0) });
+    };
 }
 
 test('Vistas nativas con datos ficticios, video y capturas sin conexión', async () => {
@@ -90,12 +136,14 @@ test('Vistas nativas con datos ficticios, video y capturas sin conexión', async
     try {
         const page = await browser.newPage({ viewport: { width: 390, height: 844 } });
         const raiz = path.resolve(__dirname, '../../..');
+        const pedido = pedidoExcel(raiz, carpeta);
         await page.route('**/*', async route => {
             const url = new URL(route.request().url());
             if (url.origin !== base.origin) return route.abort();
             const recurso = url.pathname.slice(base.pathname.length);
             if (recurso === 'index.php') {
                 const accion = url.searchParams.get('accion');
+                if (['alta', 'importar_pedido', 'plantilla_pedido'].includes(accion)) return pedido(route, accion);
                 if (accion === 'modifica_bd') {
                     assert.match(route.request().postData(), /valor_unitario%5D=50/);
                     return route.fulfill({ status: 303, headers: { location: 'index.php?accion=consulta' } });
@@ -124,6 +172,14 @@ test('Vistas nativas con datos ficticios, video y capturas sin conexión', async
         assert.ok(fs.statSync(path.join(carpeta, 'recorrido.mp4')).size > 1000);
         await catalogo['prefactura-consulta'].ejecutar({ page, caso: { ...caso, envio: 50 }, paso });
         assert.equal(trabajo.pasos.length, 5);
+        await page.goto(new URL('index.php?accion=alta', base).href);
+        const casoPedido = { partidas: [
+            { codigo: 'DEMO-MATERIAL', descripcion: 'Material', cantidad: 2, precio: 300 },
+            { codigo: 'DEMO-MANO-OBRA', descripcion: 'Mano de obra', cantidad: 1, precio: 200 },
+        ] };
+        await catalogo['pedido-excel'].ejecutar({ page, caso: casoPedido, paso, carpeta, trabajo });
+        assert.equal(trabajo.pasos.at(-1).observado.importe, 800);
+        assert.equal(fs.existsSync(path.join(carpeta, 'plantilla-pedido.xlsx')), true);
     } finally {
         await browser.close();
         fs.rmSync(carpeta, { recursive: true, force: true });
