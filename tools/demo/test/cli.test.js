@@ -18,6 +18,21 @@ test('Los argumentos y el JSON se normalizan igual, sin rutas ni instrucciones l
     const [, args] = argumentos(['ejecutar', '--id', 'doc-001', '--escenario', 'prefactura-envio', '--vista', 'movil']);
     assert.deepEqual(normalizar(args), normalizar(solicitud));
     assert.equal(normalizar({ ...solicitud, escenario: 'pedido-excel' }).caso, 'pedido-demo');
+    const fila = { codigo: 'DEMO-ENVIO', cantidad: '1', precio: '0.00' };
+    const pedido = { ...solicitud, escenario: 'pedido-excel', plantilla: 'revision_prefactura',
+        parametros: { partidas: [fila] }, salidas: ['pdf'] };
+    const [, parametros] = argumentos(['ejecutar','--id','doc-001','--escenario','pedido-excel','--vista','movil',
+        '--plantilla','revision_prefactura','--parametros', JSON.stringify(pedido.parametros),'--salidas','pdf']);
+    assert.deepEqual(normalizar(parametros), normalizar(pedido));
+    const ceros = normalizar({ ...pedido, parametros: { partidas: [{ ...fila, cantidad: '0002', precio: '00149.50' }] } });
+    assert.equal(ceros.parametros.partidas[0].cantidad, '2');
+    assert.equal(ceros.parametros.partidas[0].precio, '149.50');
+    assert.throws(() => normalizar({ ...pedido, caso: 'pedido-demo' }));
+    assert.throws(() => normalizar({ ...pedido, plantilla: 'otro' }));
+    assert.throws(() => normalizar({ ...pedido, parametros: { partidas: Array(101).fill(fila) } }));
+    for (const cambio of [{ cantidad: 1 }, { precio: '1.00001' }, { precio: '=1+2' }, { ruta: '/tmp' }]) {
+        assert.throws(() => normalizar({ ...pedido, parametros: { partidas: [{ ...fila, ...cambio }] } }));
+    }
     assert.throws(() => argumentos(['ejecutar', '--solicitud', '../solicitud.json']));
     assert.throws(() => argumentos(['estado', '--id', 'doc-001', '--id', 'doc-001']));
     for (const campos of [{ id: '../doc' }, { vista: 'otra' }, { url: 'https://otro.test' },
@@ -67,19 +82,39 @@ test('Bloqueo, cancelación, caducidad y aislamiento local', () => {
         assert.ok(fd);
         assert.equal(trabajos.bloquear(), null);
         const primero = trabajos.iniciar(normalizar(solicitud), 'qa', 1);
+        const pedido = normalizar({ id: 'doc-003', escenario: 'pedido-excel', salidas: ['pdf'],
+            parametros: { partidas: [{ codigo: 'DEMO-MATERIAL', cantidad: '1', precio: '0' }] } });
+        const revision = trabajos.iniciar(pedido, 'qa', 2);
+        revision.valores = { partidas: [{ codigo: 'DEMO-MATERIAL', descripcion: 'Material', cantidad: '1',
+            precio: '0.00', importe: '0.00' }], subtotal: '0.00', moneda: 'MXN', estimado: true };
+        const terminado = trabajos.terminar(revision, { estado: 'completado', motivo: 'Verificado' }, 1);
+        assert.deepEqual(terminado.archivos.map(a => a.tipo), ['application/pdf', 'application/json']);
+        assert.equal(terminado.vence, terminado.fin + 3600000);
+        const pdf = path.join(trabajos.raiz, pedido.id, 'revision-prefactura.pdf');
+        assert.equal(fs.readFileSync(pdf).subarray(0, 5).toString(), '%PDF-');
+        terminado.vence = Date.now() - 1;
+        trabajos.guardar(terminado);
         const segundo = trabajos.iniciar(normalizar({ ...solicitud, id: 'doc-002' }), 'qa', 1);
         trabajos.cancelar(primero.id);
         assert.throws(() => trabajos.verificar(primero));
         assert.equal(primero.estado, 'cancelado');
         const plantilla = path.join(trabajos.raiz, primero.id, 'plantilla-pedido.xlsx');
         fs.writeFileSync(plantilla, 'ficticia');
+        const captura = path.join(trabajos.raiz, primero.id, '103.png');
+        fs.writeFileSync(captura, 'ficticia');
         trabajos.terminar(primero, { estado: 'cancelado', motivo: 'Cancelado' });
         assert.equal(fs.existsSync(plantilla), false);
+        assert.equal(fs.existsSync(captura), false);
         trabajos.verificar(segundo);
         segundo.inicio = Date.now() - 1200001;
         assert.throws(() => trabajos.verificar(segundo));
         assert.equal(segundo.estado, 'vencido');
         fs.closeSync(fd);
+        trabajos.depurar();
+        assert.equal(fs.existsSync(pdf), false);
+        const vencido = trabajos.leer(pedido.id);
+        assert.equal(vencido.parametros, undefined);
+        assert.equal(vencido.solicitudHash, trabajos.huella(pedido));
         assert.throws(() => trabajos.leer('../doc'));
     } finally {
         process.env.HOME = previo;
@@ -93,11 +128,22 @@ function vista(modo, envio, pedido = null) {
     const datos = "$d['partidas']=[['com_producto_id'=>1,'descripcion'=>'Arreglo','cantidad'=>'1','valor_unitario'=>'600'],"
         + "['com_producto_id'=>2,'descripcion'=>'Envío','cantidad'=>'1','valor_unitario'=>'" + envio + "']];";
     let php = fuente.replace('$registro=(new', datos + '$registro=(new');
+    if (modo !== 'alta') {
+        php = php.replace('$registro=(new', "$catalogos['com_producto'][0]['codigo']='DEMO-ARREGLO';"
+            + "$catalogos['com_producto'][1]['codigo']='DEMO-ENVIO';$registro=(new");
+    }
+    if (modo === 'alta') {
+        const productos = "$catalogos['com_producto'][0]['codigo']='DEMO-MATERIAL';"
+            + "$catalogos['com_producto'][0]['descripcion']='Material';"
+            + "$catalogos['com_producto'][1]['codigo']='DEMO-MANO-OBRA';"
+            + "$catalogos['com_producto'][1]['descripcion']='Mano de obra';"
+            + "$catalogos['com_producto'][]=array_replace($catalogos['com_producto'][0],"
+            + "['id'=>3,'codigo'=>'DEMO-ENVIO','descripcion'=>'Envío']);"
+            + "$catalogos['com_sucursal']=[$catalogos['com_sucursal'][0]];$controlador->prefactura_config['catalogos']=$catalogos;";
+        php = php.replace("$controlador->prefactura_config['folios']=", productos + "$controlador->prefactura_config['folios']=");
+    }
     if (pedido) {
         const importacion = "require $root.'/vendor/autoload.php';"
-            + "$catalogos['com_producto'][0]['codigo']='DEMO-MATERIAL';"
-            + "$catalogos['com_producto'][1]['codigo']='DEMO-MANO-OBRA';"
-            + "$controlador->prefactura_config['catalogos']=$catalogos;"
             + "$controlador->prefactura_config['pedido_importado']=true;"
             + "$controlador->prefactura_config['registro']['partidas']="
             + "\\gamboamartin\\facturacion\\models\\_prefactura_pedido_excel::leer($argv[3],$catalogos['com_producto']);";

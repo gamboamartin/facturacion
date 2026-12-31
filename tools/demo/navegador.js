@@ -71,7 +71,7 @@ async function ingresar(page, entrada, solicitud) {
             Object.assign(input, { type: 'hidden', name, value });
             f.appendChild(input);
         }
-    }, { demo_escenario: solicitud.escenario, demo_caso: solicitud.caso });
+    }, { demo_escenario: solicitud.escenario, demo_caso: solicitud.caso ?? 'pedido-demo' });
     solicitud.etapa = 'ingreso nativo';
     const [respuesta] = await Promise.all([
         page.waitForNavigation({ waitUntil: 'domcontentloaded' }),
@@ -94,6 +94,7 @@ async function recorrer(page, entrada, trabajo, carpeta, verificar) {
     const version = await enlace.getAttribute('data-version');
     if (!version || !/^[a-zA-Z0-9.-]{1,64}$/.test(version)) throw new Error('Versión desconocida');
     if (trabajo.escenario === 'listar') return { permisos, version };
+    if (version !== entrada.version) return { estado: 'denegado', motivo: 'Revisión de la demo desactualizada.' };
     const resultado = disponibilidad(entrada, trabajo.escenario, permisos);
     if (resultado.estado !== 'disponible') return resultado;
     trabajo.version = version;
@@ -109,7 +110,7 @@ async function recorrer(page, entrada, trabajo, carpeta, verificar) {
         trabajo.etapa = 'abrir prefactura';
         await enlace.click();
         trabajo.etapa = 'comprobar conceptos';
-        await recorrido.ejecutar({ page, caso: datosCaso(entrada, trabajo.caso), carpeta, trabajo,
+        await recorrido.ejecutar({ page, caso: datosCaso(entrada, trabajo.caso, trabajo.parametros), carpeta, trabajo,
             paso: registrar(page, carpeta, trabajo, verificar) });
         return { estado: 'completado', motivo: 'Valores verificados en la interfaz.' };
     } finally {

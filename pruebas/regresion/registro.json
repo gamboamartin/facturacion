@@ -2854,8 +2854,8 @@
       "ejecutor": "pruebas/demo_documentacion/ejecutar.py",
       "registro": "pruebas/demo_documentacion/registro.json",
       "obligatoria": true,
-      "casos": 6,
-      "limites": "Autorización por sesión y grupo, aislamiento, revocación, expiración, CLI y evidencia de prefacturas en Chromium con datos ficticios."
+      "casos": 14,
+      "limites": "Autorización por sesión y grupo, aislamiento, revocación, expiración, CLI y evidencia de prefacturas en Chromium con datos ficticios, pedidos variables y entrega simulada."
     },
     {
       "id": "aguaban_reporte_xlsx",

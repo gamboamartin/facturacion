@@ -8,6 +8,14 @@
     "El catálogo distingue ausencia de función y permiso revocado",
     "El navegador admite únicamente acciones de la demo y sus recursos",
     "Bloqueo, cancelación, caducidad y aislamiento local",
-    "Vistas nativas con datos ficticios, video y capturas sin conexión"
+    "Vistas nativas con datos ficticios, video y capturas sin conexión",
+    "El pedido variable conserva decimales y admite de una a cien filas",
+    "El pedido completo se rechaza por filas inválidas o archivos inseguros",
+    "La revisión compara los tres productos y bloquea discrepancias en la interfaz",
+    "La cola vincula solicitud, cuenta y turno sin duplicar trabajos",
+    "El canal simulado confirma solo los formatos autorizados",
+    "La entrega se detiene ante acuses inciertos o parciales",
+    "Revocación, caducidad, cancelación y toma humana impiden la entrega",
+    "La integridad y el alcance se verifican antes de cada archivo"
   ]
 }

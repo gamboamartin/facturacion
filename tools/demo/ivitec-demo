@@ -23,14 +23,26 @@ async function listar(entrada) {
     const escenarios = Object.entries(catalogo).map(([id, recorrido]) => {
         let estado = disponibilidad(entrada, id, remoto.permisos);
         if (estado.estado === 'disponible' && !remoto.permisos) estado = remoto;
-        return { id, descripcion: recorrido.descripcion, perfil: entrada.perfil, revision: recorrido.revision, ...estado };
+        if (estado.estado === 'disponible' && remoto.version !== entrada.version) {
+            estado = { estado: 'denegado', motivo: 'Revisión de la demo desactualizada.' };
+        }
+        const capacidades = id === 'pedido-excel'
+            ? { plantilla: 'revision_prefactura', formatos: ['pdf','mp4','png','json'], maxPartidas: 100,
+                maxBytes: 2097152, decimales: 4, permisos: ['alta','plantilla_pedido','importar_pedido'] }
+            : {};
+        return { id, descripcion: recorrido.descripcion, perfil: entrada.perfil, revision: recorrido.revision,
+            ...capacidades, ...estado };
     });
-    return { version: remoto.version ?? entrada.version, instalacion: entrada.instalacion, escenarios };
+    return { version: remoto.version ?? entrada.version, instalacion: entrada.instalacion, retencionHoras: entrada.retencionHoras, escenarios };
 }
 
 function existente(solicitud) {
     const previo = trabajos.leer(solicitud.id);
     if (!previo) return null;
+    if (previo.solicitudHash) {
+        return previo.solicitudHash === trabajos.huella(solicitud) ? previo
+            : { id: solicitud.id, estado: 'denegado', resultado: 'Identificador ya reservado con otros parámetros.' };
+    }
     const original = Object.fromEntries(Object.keys(solicitud).map(k => [k, previo[k]]));
     if (isDeepStrictEqual(original, solicitud)) return previo;
     return { id: solicitud.id, estado: 'denegado', resultado: 'Identificador ya reservado con otros parámetros.' };
@@ -42,7 +54,9 @@ async function ejecutar(entrada, solicitud) {
     if (disponible.estado !== 'disponible') {
         return { ...solicitud, estado: disponible.estado, resultado: disponible.motivo, version: entrada.version, evidencia: null };
     }
-    datosCaso(entrada, caso);
+    if (escenario === 'pedido-excel' && caso && caso !== 'pedido-demo') throw new Error();
+    if (escenario !== 'pedido-excel' && !['floreria','papeleria'].includes(caso)) throw new Error();
+    datosCaso(entrada, caso, solicitud.parametros);
     const trabajo = trabajos.iniciar(solicitud, entrada.version, catalogo[escenario].revision);
     const verificar = () => trabajos.verificar(trabajo);
     const cancelar = () => trabajos.cancelar(trabajo.id);
@@ -53,10 +67,10 @@ async function ejecutar(entrada, solicitud) {
     try {
         const resultado = await navegador(entrada, trabajo, path.join(trabajos.raiz, trabajo.id), verificar);
         verificar();
-        return trabajos.terminar(trabajo, resultado);
-    } catch {
+        return trabajos.terminar(trabajo, resultado, entrada.retencionHoras);
+    } catch (error) {
         const estado = trabajo.estado === 'en curso' ? 'fallido' : trabajo.estado;
-        return trabajos.terminar(trabajo, { estado, motivo: 'El recorrido terminó sin evidencia válida.' });
+        return trabajos.terminar(trabajo, { estado, motivo: error.motivo ?? 'El recorrido terminó sin evidencia válida.' });
     } finally {
         process.off('SIGTERM', cancelar);
         process.off('SIGINT', cancelar);
@@ -89,7 +103,7 @@ async function principal() {
 principal().then(resultado => {
     if (['denegado', 'no disponible', 'fallido', 'cancelado', 'vencido'].includes(resultado.estado)) process.exitCode = 1;
     console.log(JSON.stringify(resultado));
-}).catch(() => {
+}).catch(error => {
     process.exitCode = 1;
-    console.log(JSON.stringify({ estado: 'denegado', resultado: 'Solicitud o instalación inválida.' }));
+    console.log(JSON.stringify({ estado: 'denegado', resultado: error.motivo ?? 'Solicitud o instalación inválida.' }));
 });
