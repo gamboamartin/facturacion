@@ -5,7 +5,7 @@ php=['/usr/bin/php8.3','-n']
 for ext in ['mysqlnd','pdo','pdo_mysql','mbstring','dom','xml','xmlwriter','xmlreader','zip','iconv','fileinfo','tokenizer','ctype','simplexml']:php+=['-d','extension='+ext]
 php+=['-d','allow_url_fopen=0','-d','allow_url_include=0','-d','memory_limit=256M','-d','disable_functions=shell_exec,exec,system,passthru,proc_open,popen,fsockopen,pfsockopen,stream_socket_client,curl_exec,curl_multi_exec,socket_create,socket_connect,ftp_connect']
 client=['/usr/bin/mysql','--no-defaults','--socket=/run/mysqld/mysqld.sock','--user=root','--batch','--skip-column-names']
-def call(cmd,**kwargs):return subprocess.run(cmd,capture_output=True,text=True,check=True,timeout=60,**kwargs)
+def call(cmd,timeout=60,**kwargs):return subprocess.run(cmd,capture_output=True,text=True,check=True,timeout=timeout,**kwargs)
 def wait_file(path,processes):
  end=time.monotonic()+15
  while time.monotonic()<end:
@@ -34,7 +34,7 @@ try:
  assert identity=='1\t0\tOFF\t918273'
  call(client,input='CREATE DATABASE qa_csd_integral;')
  pathlib.Path('/tmp/qa-instance-id').write_text('QA-CORREOS-EFIMERO')
- result=call(php+['/tests/escenario.php']);assert result.stderr=='',result.stderr
+ result=call(php+['/tests/escenario.php'],timeout=120);assert result.stderr=='',result.stderr
  try:cases=json.loads(result.stdout)
  except ValueError:raise RuntimeError('Salida PHP sin JSON: '+result.stdout[:8000])
  assert cases['estado']=='PASS_CORREOS_CLIENTE_SQL_CASOS',cases

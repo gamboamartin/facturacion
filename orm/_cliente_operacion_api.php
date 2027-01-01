@@ -31,8 +31,8 @@ final class _cliente_operacion_api
         Closure $autorizaRepeticion
     ): array {
         $autoriza();
-        $serializaRfc = $operacion === 'POST:::' || array_key_exists('rfc', $datos['datos'] ?? []);
-        $candado = $serializaRfc ? $this->bloqueaAltas() : null;
+        $serializaRfc = in_array($operacion, ['POST:::', 'IMPORTAR_EXCEL'], true) || array_key_exists('rfc', $datos['datos'] ?? []);
+        $candado = $serializaRfc ? $this->bloqueaAltas($operacion === 'IMPORTAR_EXCEL' ? 60 : 3) : null;
         try {
             return $this->transaccion($operacion, $cliente, $datos, $clave, $correlacion,
                 $autoriza, $modifica, $autorizaRepeticion);
@@ -43,12 +43,12 @@ final class _cliente_operacion_api
         }
     }
 
-    private function bloqueaAltas(): string
+    private function bloqueaAltas(int $espera): string
     {
         $base = (string)$this->link->query('SELECT DATABASE()')->fetchColumn();
         $candado = 'clientes_api:' . substr(hash('sha256', $base), 0, 50);
-        $q = $this->link->prepare('SELECT GET_LOCK(?, 3)');
-        $q->execute([$candado]);
+        $q = $this->link->prepare('SELECT GET_LOCK(?, ?)');
+        $q->execute([$candado, $espera]);
         if ((int)$q->fetchColumn() !== 1) {
             throw new _cliente_error_api('Hay otro cambio de RFC en curso. Reintenta la solicitud.', 409, 'CLIENTE_EN_PROCESO');
         }

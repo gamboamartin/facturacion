@@ -1,0 +1,88 @@
+.cliente-excel { --excel-green: #176747; --excel-warning: #875000; --excel-bad: #97253f; overflow-wrap: anywhere; }
+.cliente-excel [hidden] { display: none !important; }
+.cliente-excel p { margin: 0 0 14px; line-height: 1.65; }
+.cliente-excel .com-cliente-card { padding: clamp(18px, 3vw, 30px); min-width: 0; margin-bottom: 18px; }
+.cliente-excel .com-cliente-card h2 { margin-bottom: 10px; font-size: 20px; }
+.cliente-excel form, .cliente-excel dl { margin: 0; }
+.cliente-excel .excel-destino {
+    display: flex; align-items: center; gap: 8px 20px; flex-wrap: wrap;
+    margin-bottom: 18px; padding: 15px 20px; border: 1px solid #ded5ef;
+    background: var(--cliente-soft); border-radius: 12px;
+}
+.excel-destino span { color: var(--cliente-accent-dark); font-size: 13px; }
+.excel-destino strong { font-size: 16px; color: var(--cliente-ink); }
+.excel-inicio { display: grid; grid-template-columns: minmax(0, 2fr) minmax(0, 3fr); gap: 18px; }
+.excel-guia p, .excel-carga p { color: #554d66; }
+.excel-guia a { margin-top: 8px; }
+.excel-carga label, .excel-filtros label { display: block; margin: 0 0 8px; font-weight: 600; }
+.excel-carga .excel-archivo {
+    padding: 18px; border: 1px dashed #b59ad9; background: #faf9ff;
+    border-radius: 12px; margin: 20px 0; color: var(--cliente-ink);
+}
+.excel-archivo:focus-within { border-color: var(--cliente-accent); box-shadow: 0 0 0 3px #7038d817; }
+.excel-archivo input { display: block; width: 100%; min-width: 0; font-size: 14px; font-weight: 400; margin: 9px 0; }
+.excel-archivo input::file-selector-button {
+    border: 1px solid #ddcdf7; padding: 10px; border-radius: 7px;
+    background: #fff; font-weight: 600; color: var(--cliente-accent-dark); cursor: pointer;
+    margin-right: 8px;
+}
+.excel-archivo span { display: block; font-size: 13px; line-height: 1.5; color: #554d66; font-weight: 400; }
+.cliente-excel .excel-fila { display: flex; align-items: center; flex-wrap: wrap; gap: 14px; justify-content: space-between; }
+.cliente-excel .excel-conteos { display: grid; grid-template-columns: repeat(4, 1fr); gap: 10px; margin: 20px 0; }
+.excel-conteos > div { background: #f6f5fa; border-radius: 10px; padding: 13px 16px; min-width: 0; }
+.excel-conteos dt { margin: 0; font-size: 13px; color: #4c435d; font-weight: 500; }
+.excel-conteos dd { margin: 5px 0 0; font-size: 26px; font-weight: 700; font-variant-numeric: tabular-nums; }
+.excel-conteos .excel-listas, .cliente-excel .excel-listo, [data-estado="lista"] .excel-estado { background: #eaf8f2; color: var(--excel-green); }
+.excel-conteos .excel-duplicadas, .cliente-excel .excel-aviso, [data-estado="duplicada"] .excel-estado { background: #fff5e0; color: var(--excel-warning); }
+.excel-conteos .excel-errores, [data-estado="error"] .excel-estado { background: #fff0f3; color: var(--excel-bad); }
+.cliente-excel .excel-listo, .cliente-excel .excel-aviso { padding: 12px 16px; border-radius: 9px; margin-bottom: 18px; }
+.cliente-excel .excel-filtros { justify-content: flex-start; align-items: flex-end; margin-bottom: 14px; }
+.excel-filtros label { font-size: 13px; margin: 0; }
+.excel-filtros input, .excel-filtros select {
+    display: block; width: 170px; margin-top: 5px; font-size: 14px; font-weight: 400;
+    padding: 8px 10px; min-height: 42px; border-radius: 8px; border: 1px solid #d8d0e5;
+    color: var(--cliente-ink); background: #fff;
+}
+#excel-rango { margin-left: auto; color: #554d66; font-size: 13px; padding: 10px 0; }
+.excel-filas details { border-top: 1px solid var(--cliente-line); }
+.excel-filas summary {
+    display: grid; grid-template-columns: 100px 115px minmax(0, 1fr) 16px; align-items: center;
+    gap: 14px; cursor: pointer; padding: 14px 6px; list-style: none;
+}
+.excel-filas summary::-webkit-details-marker { display: none; }
+.excel-filas summary::after { content: ''; width: 9px; height: 9px; border: solid var(--cliente-accent); border-width: 0 2px 2px 0; transform: rotate(45deg); }
+.excel-filas details[open] summary::after { transform: rotate(225deg); }
+.excel-filas summary:hover, .excel-filas details[open] { background: #faf9fd; }
+.excel-estado { font-size: 12px; font-weight: 600; border-radius: 7px; text-align: center; padding: 6px; }
+.excel-mensaje, .excel-valores { display: grid; grid-template-columns: 1fr 2fr 2fr; gap: 14px; padding: 14px 18px; line-height: 1.5; }
+.excel-mensaje span, .excel-valores dt { color: #554d66; }
+.excel-mensaje + .excel-mensaje { border-top: 1px solid var(--cliente-line); }
+.excel-filas h3 { margin: 10px 18px 0; font-size: 14px; font-weight: 600; }
+.excel-valores { grid-template-columns: repeat(auto-fit, minmax(min(100%, 150px), 1fr)); }
+.excel-valores dt { font-size: 12px; font-weight: 400; }
+.excel-valores dd { margin: 3px 0; font-weight: 600; }
+.excel-paginas { display: flex; justify-content: flex-end; gap: 10px; padding-top: 15px; border-top: 1px solid var(--cliente-line); }
+.excel-confirmar .excel-aceptar { display: flex; gap: 10px; align-items: flex-start; margin-bottom: 21px; font-weight: 400; cursor: pointer; }
+.excel-aceptar input { flex-shrink: 0; width: 18px; height: 18px; accent-color: var(--cliente-accent); margin: 2px 0 0; }
+.excel-confirmar .com-cliente-button { margin-right: 8px; }
+.excel-fin { border-left: 4px solid var(--excel-green); }
+.cliente-excel .excel-fin h2 { color: var(--excel-green); }
+@media (max-width: 800px) {
+    .excel-inicio { grid-template-columns: minmax(0, 1fr); gap: 0; }
+    .cliente-excel .excel-conteos { grid-template-columns: repeat(2, 1fr); }
+    .excel-mensaje { grid-template-columns: 1fr; gap: 6px; }
+    .excel-filas summary { grid-template-columns: minmax(0, 1fr) 100px 16px; gap: 8px; }
+    .excel-filas summary span:last-child { grid-column: 1 / -1; grid-row: 2; font-size: 13px; }
+    .excel-filas summary::after { grid-column: 3; grid-row: 1; }
+}
+@media (max-width: 520px) {
+    .cliente-excel .excel-filtros { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+    .excel-filtros input, .excel-filtros select { width: 100%; min-width: 0; font-size: 16px; }
+    #excel-rango { grid-column: 1 / -1; margin: 0; padding: 0; }
+    .excel-filtros label { min-width: 0; }
+    .excel-carga .excel-archivo { padding: 12px; }
+    .excel-confirmar .com-cliente-button { margin: 0 0 8px; }
+    .cliente-excel .com-cliente-button, .excel-revision form { width: 100%; }
+    .excel-conteos > div { padding: 12px; }
+    .excel-conteos dd { font-size: 22px; }
+}

@@ -2607,7 +2607,7 @@
       "registro": "pruebas/correos_cliente_integracion/registro.json",
       "ejecutor": "pruebas/correos_cliente_integracion/ejecutar.py",
       "obligatoria_antes_commit": true,
-      "casos": 20
+      "casos": 28
     },
     {
       "id": "indicadores_listado_integracion",

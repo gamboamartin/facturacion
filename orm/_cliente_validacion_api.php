@@ -42,6 +42,30 @@ final class _cliente_validacion_api
     ) {
     }
 
+    /** Cada lote conserva solo las consultas comunes a sus altas y se descarta después. */
+    private ?com_cliente $modeloLote = null;
+    private array $defectosLote = [];
+    private array $municipiosLote = [];
+    private array $catalogosLote = [];
+    private array $fiscalesLote = [];
+    private array $rfcLote = [];
+
+    public function iniciarLote(array $filas): void
+    {
+        $this->permiso('alta_bd');
+        $this->modeloLote = new com_cliente($this->link);
+        $this->defectosLote = $this->predeterminados();
+        $this->municipiosLote = $this->catalogosLote = $this->fiscalesLote = [];
+        $this->rfcLote = [];
+        $rfcs = array_unique(array_map(static fn($fila)=>mb_strtoupper($fila['rfc']), $filas));
+        foreach (array_chunk($rfcs, 500) as $grupo) {
+            $marcas = implode(',', array_fill(0, count($grupo), '?'));
+            $q = $this->link->prepare("SELECT rfc FROM com_cliente WHERE rfc IN ($marcas)");
+            $q->execute($grupo);
+            foreach ($q->fetchAll(PDO::FETCH_COLUMN) as $rfc) $this->rfcLote[mb_strtoupper($rfc)] = true;
+        }
+    }
+
     public function validar(array $entrada): array
     {
         $operacion = $entrada['operacion'] ?? null;
@@ -69,14 +93,14 @@ final class _cliente_validacion_api
         if (!$alta && ($operacion !== 'modificacion' || $id === null || $id < 1)) {
             throw new _cliente_error_api('Indique alta o modificación con ID válido.', 400, 'OPERACION_INVALIDA');
         }
-        $this->permiso($alta ? 'alta_bd' : 'modifica_bd');
+        if (!$alta || !$this->modeloLote) $this->permiso($alta ? 'alta_bd' : 'modifica_bd');
         $lectura = new _cliente_lectura_api($this->link, $this->grupo, $this->usuario);
         $anterior = $alta ? [] : $lectura->registroVisible($id);
         if ($version !== null && $id !== null) {
             _cliente_version_api::verifica(_cliente_version_api::desde($anterior, $this->link), $version);
         }
 
-        $modelo = new com_cliente($this->link);
+        $modelo = $this->modeloLote ?? new com_cliente($this->link);
         $textos = in_array('nombre_comercial', $modelo->campos_tabla, true)
             ? [...self::TEXTOS, 'nombre_comercial'] : self::TEXTOS;
         $campos = [...$textos, ...array_keys(self::CATALOGOS)];
@@ -85,7 +109,7 @@ final class _cliente_validacion_api
         }
         [$normalizados, $errores] = $this->normalizar($datos, $campos, $textos);
         $registro = array_replace(array_intersect_key($anterior, array_fill_keys($campos, true)), $normalizados);
-        $predeterminados = $alta ? $this->predeterminados() : [];
+        $predeterminados = $alta ? ($this->modeloLote ? $this->defectosLote : $this->predeterminados()) : [];
         $predeterminados = array_diff_key($predeterminados, $datos);
         $registro += $predeterminados;
         $domicilio = $alta || array_intersect(['cp', 'dp_municipio_id', 'colonia'], array_keys($normalizados));
@@ -205,9 +229,9 @@ final class _cliente_validacion_api
         if (self::sin_valor($registro['cp'] ?? null)) {
             return null;
         }
-        $q = $this->link->prepare("SELECT DISTINCT dp_municipio_id FROM dp_cp WHERE descripcion=? AND status='activo'");
-        $q->execute([$registro['cp']]);
-        $municipios = array_map('intval', $q->fetchAll(PDO::FETCH_COLUMN));
+        $municipios = $this->municipiosLote[$registro['cp']] ?? $this->municipios($registro['cp']);
+        if ($this->modeloLote) $this->municipiosLote[$registro['cp']] = $municipios;
+
         if (!$municipios) {
             $errores[] = self::error('cp', 'CODIGO_POSTAL_INVALIDO', 'El código postal no existe en el catálogo activo.');
         } elseif (!self::sin_valor($registro['dp_municipio_id'] ?? null)
@@ -215,6 +239,13 @@ final class _cliente_validacion_api
             $errores[] = self::error('dp_municipio_id', 'MUNICIPIO_NO_CORRESPONDE', 'El municipio no corresponde al código postal.');
         }
         return count($municipios) === 1 ? $municipios[0] : null;
+    }
+
+    private function municipios(string $cp): array
+    {
+        $q = $this->link->prepare("SELECT DISTINCT dp_municipio_id FROM dp_cp WHERE descripcion=? AND status='activo'");
+        $q->execute([$cp]);
+        return array_map('intval', $q->fetchAll(PDO::FETCH_COLUMN));
     }
 
     private function sugerencias(array $registro, ?int $municipio): array
@@ -250,11 +281,19 @@ final class _cliente_validacion_api
         if (!$selects) {
             return;
         }
-        $q = $this->link->prepare(implode(' UNION ALL ', $selects));
-        $q->execute($params);
-        foreach ($q->fetchAll(PDO::FETCH_COLUMN) as $campo) {
+        $clave = implode('|', $selects).'|'.implode(',', $params);
+        $invalidos = $this->catalogosLote[$clave] ?? $this->catalogosInvalidos($selects, $params);
+        if ($this->modeloLote) $this->catalogosLote[$clave] = $invalidos;
+        foreach ($invalidos as $campo) {
             $errores[] = self::error($campo, 'CATALOGO_INVALIDO', 'La opción no existe o está inactiva.');
         }
+    }
+
+    private function catalogosInvalidos(array $selects, array $params): array
+    {
+        $q = $this->link->prepare(implode(' UNION ALL ', $selects));
+        $q->execute($params);
+        return $q->fetchAll(PDO::FETCH_COLUMN);
     }
 
     private function valida_fiscal(array $registro, array &$errores): void
@@ -269,9 +308,12 @@ final class _cliente_validacion_api
             if (array_diff($campos, array_keys(array_filter($registro))) || array_intersect($campos, $invalidos)) {
                 continue;
             }
+            $clave = $metodo.':'.$registro[$campos[0]].':'.$registro[$campos[1]];
             errores::$error = false;
             try {
-                if ($validador->{$metodo}($this->link, $registro) !== true || errores::$error) {
+                $valido = $this->fiscalesLote[$clave] ?? ($validador->{$metodo}($this->link, $registro) === true && !errores::$error);
+                if ($this->modeloLote) $this->fiscalesLote[$clave] = $valido;
+                if (!$valido) {
                     $errores[] = self::error($campos[0], 'COMBINACION_FISCAL_INVALIDA', 'La combinación no está permitida.');
                 }
             } finally {
@@ -285,6 +327,7 @@ final class _cliente_validacion_api
         if ($rfc === null || $rfc === '' || $rfc === ($anterior['rfc'] ?? null)) {
             return [[], false];
         }
+        if ($this->modeloLote) return [[], isset($this->rfcLote[$rfc])];
         $visibles = $lectura->duplicados($rfc, $id);
         $archivo = dirname(__DIR__) . '/config/escenario/alta_cliente.toml';
         $bloquear = !is_file($archivo) || (Toml::parseFile($archivo)['comportamiento']['verificar_duplicado'] ?? true);

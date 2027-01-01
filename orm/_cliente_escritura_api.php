@@ -159,7 +159,16 @@ final class _cliente_escritura_api
 
     private function alta(array $datos): array
     {
-        $registro = $this->normaliza('alta', $datos);
+        return $this->altaValidada($this->normaliza('alta', $datos));
+    }
+
+    /** El lote reutiliza el alta real tras validar todas las filas en la misma transacción. */
+    public function altaValidada(array $registro): array
+    {
+        if (!$this->link->inTransaction()) {
+            throw new \LogicException('El alta requiere una transacción abierta');
+        }
+        $this->autoriza('POST', null, '', null);
         // El alta heredada espera el campo del formulario. La API JSON no registra documentos.
         $archivos = $_FILES;
         $_FILES = ['documento' => ['name' => '', 'error' => UPLOAD_ERR_NO_FILE]];

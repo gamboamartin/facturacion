@@ -20,7 +20,15 @@
     "migracion_diario_fallido_revierte_todo",
     "migracion_solo_grupos_explicitos_idempotente_y_metadata_correcta",
     "migracion_no_revive_permisos_revocados",
-    "migracion_no_concede_sin_administracion_previa"
+    "migracion_no_concede_sin_administracion_previa",
+    "excel_alta_real_y_reintento",
+    "excel_validacion_sin_altas_y_diagnostico",
+    "excel_archivo_inseguro_y_estructura",
+    "excel_vinculo_y_revocacion",
+    "excel_ambiguedad_y_revalidacion",
+    "excel_fallo_correo_y_reintento",
+    "excel_lote_100",
+    "excel_lote_900"
   ],
   "limites": "Sin transporte SMTP ni PAC, configuración ficticia, motor efímero sin red, permisos sólo en catálogo ficticio."
 }

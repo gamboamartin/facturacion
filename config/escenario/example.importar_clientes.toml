@@ -1,0 +1,4 @@
+# Copia a importar_clientes.toml en la instalación que requiera otros límites.
+# El servidor web y PHP deben permitir el tamaño configurado.
+filas = 1000
+bytes = 2097152

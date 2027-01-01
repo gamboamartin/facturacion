@@ -3,6 +3,7 @@
 $cliente_titulos = [
     'lista' => ['Clientes', 'Tu directorio de clientes, claro y organizado.'],
     'alta' => ['Nuevo cliente', 'Carga su CIF o captura sus datos. Revisa la información antes de guardar.'],
+    'importar_excel' => ['Importar clientes desde Excel', 'Revisa el archivo antes de registrar clientes nuevos.'],
     'modifica' => ['Editar cliente', 'Mantén al día sus datos de contacto, domicilio e información fiscal.'],
 ];
 [$cliente_titulo, $cliente_descripcion] = $cliente_titulos[$controlador->accion] ?? ['Clientes', 'Administración de clientes.'];
@@ -17,6 +18,12 @@ $cliente_titulos = [
         </div>
     </div>
     <nav class="com-cliente-actions" aria-label="Acciones de clientes">
+        <?php if ($controlador->accion === 'lista' && !empty($controlador->importador_cliente_url)): ?>
+            <a class="com-cliente-button com-cliente-button-secondary"
+               href="<?= htmlspecialchars($controlador->importador_cliente_url, ENT_QUOTES, 'UTF-8') ?>">
+                <i class="bi bi-file-earmark-excel" aria-hidden="true"></i> Importar desde Excel
+            </a>
+        <?php endif; ?>
         <?php foreach ($controlador->acciones_visibles_permitidas as $cliente_accion): ?>
             <?php echo $cliente_accion->boton; ?>
         <?php endforeach; ?>

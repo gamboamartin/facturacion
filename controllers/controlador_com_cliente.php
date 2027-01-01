@@ -84,12 +84,45 @@ class controlador_com_cliente extends \gamboamartin\comercial\controllers\contro
             $this->link_modifica_telefono_contacto_bd .= "&adm_menu_id=" . $_GET['adm_menu_id'];
         }
         try {
+            if ($this->accion === 'lista' && $this->correo_cliente_puede('importar_excel')) {
+                $this->importadorCliente();
+            }
             if ($this->registro_id > 0 && $this->correo_cliente_puede('correo')) {
                 $this->link_correo_cliente = $this->correo_cliente_url('correo');
             }
         } catch (\Throwable $e) {
             // La tarjeta es opcional; ante un fallo de permisos no se ofrece la acción.
             $this->link_correo_cliente = '';
+        }
+    }
+
+    public string $importador_cliente_url = '';
+    public array $importador_cliente = [];
+
+    private function importadorCliente(): _cliente_excel_http
+    {
+        $query = ['seccion'=>'com_cliente', 'accion'=>'importar_excel'];
+        foreach (['session_id','adm_menu_id'] as $key) {
+            if (is_scalar($_GET[$key] ?? null)) $query[$key] = (string)$_GET[$key];
+        }
+        $url = 'index.php?'.http_build_query($query);
+        $this->importador_cliente_url = $url;
+        return new _cliente_excel_http($this->link, (new generales())->url_base, $url);
+    }
+
+    public function importar_excel(bool $header = true, bool $ws = false): array
+    {
+        try {
+            if ($ws || isset($_GET['ws']) || !$this->correo_cliente_puede('importar_excel')) {
+                throw new \InvalidArgumentException('No tienes acceso al importador.');
+            }
+            $this->importador_cliente = $this->importadorCliente()->procesar();
+            return ['ok'=>true];
+        } catch (\Throwable $error) {
+            http_response_code($error instanceof \InvalidArgumentException ? 403 : 503);
+            header('Content-Type: text/plain; charset=UTF-8');
+            exit($error instanceof \InvalidArgumentException ? $error->getMessage()
+                : 'No fue posible completar la operación. Revisa el acceso y vuelve a intentarlo.');
         }
     }
 
